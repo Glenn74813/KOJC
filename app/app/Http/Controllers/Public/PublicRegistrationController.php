@@ -24,8 +24,12 @@ class PublicRegistrationController extends Controller
     {
         return Inertia::render('public/home', [
             'events' => Event::whereIn('status', ['registration_open', 'registration_closed', 'live'])->orderBy('starts_at')
-                ->get(['id', 'name', 'slug', 'starts_at', 'status', 'registration_closes_at'])
-                ->map(fn ($e) => $e->toArray() + ['open' => $e->isRegistrationOpen() && $e->registrationProblems() === []]),
+                ->with('venue:id,name')->get(['id', 'name', 'slug', 'starts_at', 'status', 'registration_closes_at', 'poster_path', 'venue_id'])
+                ->map(fn ($e) => $e->only(['id', 'name', 'slug', 'starts_at', 'status', 'registration_closes_at']) + [
+                    'open' => $e->isRegistrationOpen() && $e->registrationProblems() === [],
+                    'poster_url' => $e->posterUrl(),
+                    'venue' => $e->venue?->name,
+                ]),
         ]);
     }
 
@@ -36,7 +40,7 @@ class PublicRegistrationController extends Controller
         $open = $form !== null && $event->isRegistrationOpen() && $event->registrationProblems() === [];
 
         return Inertia::render('public/register', [
-            'event' => $event->only(['name', 'slug', 'description', 'starts_at', 'ends_at', 'registration_opens_at', 'registration_closes_at']) + ['venue' => $event->venue?->name],
+            'event' => $event->only(['name', 'slug', 'description', 'starts_at', 'ends_at', 'registration_opens_at', 'registration_closes_at']) + ['venue' => $event->venue?->name, 'poster_url' => $event->posterUrl()],
             'open' => $open,
             // Why it is not open, in attendee terms.
             'notice' => $open ? null : match (true) {

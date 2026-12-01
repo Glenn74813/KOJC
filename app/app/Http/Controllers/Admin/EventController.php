@@ -60,6 +60,7 @@ class EventController extends Controller
 
         return Inertia::render('events/show', [
             'event' => $event,
+            'posterUrl' => $event->posterUrl(),
             'venues' => Venue::orderBy('name')->get(['id', 'name', 'approved_capacity']),
             'statuses' => Event::STATUSES,
             'policies' => Event::REENTRY_POLICIES,

@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EventController;
+use App\Http\Controllers\Admin\EventPosterController;
 use App\Http\Controllers\Admin\FormTemplateController;
 use App\Http\Controllers\Admin\GateController;
 use App\Http\Controllers\Admin\GateSetupController;
@@ -32,6 +33,7 @@ Route::get('e/{event:slug}', [PublicRegistrationController::class, 'show'])->nam
 Route::post('e/{event:slug}', [PublicRegistrationController::class, 'store'])->middleware('throttle:public-registration')->name('public.register.store');
 Route::get('e/{event:slug}/done/{registration}', [PublicRegistrationController::class, 'done'])->middleware('signed')->name('public.done');
 Route::get('e/{event:slug}/resend', [PublicRegistrationController::class, 'resendForm'])->name('public.resend');
+Route::get('e/{event:slug}/poster', [EventPosterController::class, 'show'])->name('public.poster');
 Route::post('e/{event:slug}/resend', [PublicRegistrationController::class, 'resend'])->middleware('throttle:ticket-resend')->name('public.resend.store');
 Route::get('t/{ticket}', [PublicRegistrationController::class, 'ticket'])->middleware('signed')->name('tickets.public');
 
@@ -122,6 +124,10 @@ Route::middleware(['auth'])->group(function () {
         Route::put('gates/{gate}/status', [GateSetupController::class, 'toggleGate'])->name('gates.toggle');
         Route::post('emergency-access', [GateSetupController::class, 'grantEmergency'])->name('emergency.store');
         Route::delete('emergency-access/{access}', [GateSetupController::class, 'endEmergency'])->name('emergency.end');
+
+        // Poster shown on the public pages
+        Route::post('poster', [EventPosterController::class, 'store'])->name('poster.store');
+        Route::delete('poster', [EventPosterController::class, 'destroy'])->name('poster.destroy');
 
         // Registration form builder
         Route::get('form', [RegistrationFormController::class, 'edit'])->name('form.edit');

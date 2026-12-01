@@ -120,6 +120,12 @@ class Event extends Model
         return $problems;
     }
 
+    /** Public URL of the poster (changes with every upload, so it can be cached forever), or null. */
+    public function posterUrl(): ?string
+    {
+        return $this->poster_path ? route('public.poster', $this->slug).'?v='.substr(md5($this->poster_path), 0, 10) : null;
+    }
+
     /** Bump whenever gates, seat groups or gate access change, so devices refetch config. */
     public function bumpConfigVersion(): void
     {

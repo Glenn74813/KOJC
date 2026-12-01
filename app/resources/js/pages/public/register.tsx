@@ -30,6 +30,7 @@ interface Props {
         venue: string | null;
         registration_opens_at: string | null;
         registration_closes_at: string | null;
+        poster_url: string | null;
     };
     open: boolean;
     notice: 'not_yet' | 'closed' | 'unavailable' | null;
@@ -53,7 +54,10 @@ export default function Register({ event, open, notice, form, fields }: Props) {
 
     if (!open || !form) {
         return (
-            <PublicLayout title={event.name}>
+            <PublicLayout title={event.name} image={event.poster_url}>
+                {event.poster_url && (
+                    <img src={event.poster_url} alt={`${event.name} poster`} className="mb-4 max-h-[70vh] w-full rounded-xl object-contain" />
+                )}
                 <h1 className="text-2xl font-bold">{event.name}</h1>
                 <p className="mt-4 rounded-lg bg-amber-100 p-4">
                     {notice === 'not_yet' && event.registration_opens_at
@@ -176,7 +180,10 @@ export default function Register({ event, open, notice, form, fields }: Props) {
     };
 
     return (
-        <PublicLayout title={`Register – ${event.name}`}>
+        <PublicLayout title={`Register – ${event.name}`} image={event.poster_url}>
+            {event.poster_url && (
+                <img src={event.poster_url} alt={`${event.name} poster`} className="mb-4 max-h-[70vh] w-full rounded-xl object-contain" />
+            )}
             <h1 className="text-2xl font-bold">{event.name}</h1>
             <p className="text-slate-600">
                 {fmtDate(event.starts_at)} {event.venue && `· ${event.venue}`}

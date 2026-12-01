@@ -1,6 +1,7 @@
 import { EventFormFields, eventPayload, eventToForm } from '@/components/ems/event-form';
 import EventLayout from '@/components/ems/event-layout';
 import { Field } from '@/components/ems/field';
+import { PosterUpload } from '@/components/ems/poster-upload';
 import { Section, StatCard, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, fromLocalInput, n, useCan, useTz } from '@/lib/ems';
@@ -15,6 +16,7 @@ interface Props {
         sessions: { id: string; name: string; starts_at: string; ends_at: string }[];
     };
     venues: { id: string; name: string }[];
+    posterUrl: string | null;
     statuses: string[];
     policies: string[];
     summary: {
@@ -35,7 +37,7 @@ interface Props {
     };
 }
 
-export default function EventShow({ event, venues, statuses, policies, summary }: Props) {
+export default function EventShow({ event, venues, statuses, policies, summary, posterUrl }: Props) {
     const tz = useTz();
     const can = useCan();
     const form = useForm(eventToForm(event, tz));
@@ -60,8 +62,8 @@ export default function EventShow({ event, venues, statuses, policies, summary }
             </div>
             {summary.capacity_mismatch && !event.capacity_override && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    The zones that are on hold {n(summary.configured_capacity)} seats but the approved venue capacity is {n(event.approved_capacity)}. Adjust
-                    seats per zone on the Seating tab, or tick the authorized override below with a reason.
+                    The zones that are on hold {n(summary.configured_capacity)} seats but the approved venue capacity is {n(event.approved_capacity)}.
+                    Adjust seats per zone on the Seating tab, or tick the authorized override below with a reason.
                 </p>
             )}
             {summary.registration_problems.length > 0 ? (
@@ -96,6 +98,13 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                     This event is archived and read-only. Change its status from an un-archived copy, or ask a Super Admin.
                 </p>
             )}
+            <PosterUpload
+                eventId={event.id}
+                posterUrl={posterUrl}
+                publicUrl={summary.public_url}
+                editable={can('events.manage') && event.status !== 'archived'}
+            />
+
             {can('events.manage') && event.status !== 'archived' && (
                 <Section title="Event settings">
                     <form
