@@ -41,7 +41,7 @@ class TicketService
                 'attendee_id' => $attendee->id,
                 'ticket_type_id' => $type->id,
                 'seat_group_id' => $seatGroup->id,
-                'assigned_gate_id' => $seatGroup->primaryGate()?->id,
+                'assigned_gate_id' => $seatGroup->ticketGate($attendee->registration_id)?->id,
                 'short_code' => $this->uniqueShortCode(),
                 'status' => 'active',
                 'credential_version' => 1,
@@ -106,7 +106,7 @@ class TicketService
             $this->capacity->reserve($to->id);
             $this->capacity->release($from);
             $ticket->seat_group_id = $to->id;
-            $ticket->assigned_gate_id = $to->primaryGate()?->id;
+            $ticket->assigned_gate_id = $to->ticketGate($ticket->attendee?->registration_id)?->id;
             $ticket->credential_version++;
             $this->signer->sign($ticket)->save();
             $this->logChange($ticket, 'active', 'active', 'seat group changed');

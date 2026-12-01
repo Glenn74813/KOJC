@@ -70,9 +70,11 @@ class PublicRegistrationController extends Controller
             'reference' => $reg->reference_code,
             'status' => $reg->status,
             'tickets' => $reg->status === 'approved'
-                ? $reg->tickets()->with('attendee:id,first_name,last_name')->get()->map(fn ($t) => [
+                ? $reg->tickets()->with('attendee:id,first_name,last_name', 'assignedGate:id,gate_code,name')->get()->map(fn ($t) => [
                     'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
                     'url' => URL::signedRoute('tickets.public', ['ticket' => $t->id]),
+                    'gate' => $t->assignedGate ? $t->assignedGate->gate_code.' – '.$t->assignedGate->name : null,
+                    'sent_to' => $t->deliveries()->latest()->first(['channel', 'destination_masked'])?->only(['channel', 'destination_masked']),
                 ])
                 : [],
         ]);

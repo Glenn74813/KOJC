@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
 use Tests\Support\Scenario;
 
-it('registers through the public form, sends the ticket by SMS and email, and shows the QR page', function () {
+it('registers through the public form, emails the ticket (no SMS when an email is given), and shows the QR page', function () {
     Mail::fake();
     LogSmsGateway::$sent = [];
     $s = Scenario::make();
@@ -24,11 +24,11 @@ it('registers through the public form, sends the ticket by SMS and email, and sh
     ]);
     $reg = Registration::firstOrFail();
     $r->assertRedirect();
-    $this->get($r->headers->get('Location'))->assertOk();
+    $this->get($r->headers->get('Location'))->assertOk()->assertSee('an***@example.com');
 
     expect($reg->status)->toBe('approved')->and($reg->tickets()->count())->toBe(2)
         ->and($reg->leader->custom_fields)->toBe(['church' => 'Davao'])
-        ->and(collect(LogSmsGateway::$sent)->pluck('to')->all())->toBe(['+639171234567']);
+        ->and(LogSmsGateway::$sent)->toBe([]);
     Mail::assertSent(TicketMail::class, 1);
 
     $ticket = $reg->tickets()->first();

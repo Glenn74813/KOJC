@@ -112,7 +112,7 @@ export default function Register({ event, open, notice, form, fields }: Props) {
                     <InputError message={errors[`${prefix}.phone`]} />
                 </label>
                 <label className="grid gap-1 text-sm">
-                    Email {who === 'leader' && form.email_required ? '*' : '(optional)'}
+                    Email {who === 'leader' && form.email_required ? '*' : '(recommended — your ticket is emailed here)'}
                     <input
                         className={input}
                         type="email"
@@ -245,7 +245,7 @@ export default function Register({ event, open, notice, form, fields }: Props) {
 
                 {form.requires_approval && (
                     <p className="text-sm text-slate-600">
-                        Registrations are reviewed by the organizers. You will receive your ticket by SMS once approved.
+                        Registrations are reviewed by the organizers. You will receive your ticket by email (or by SMS if you give no email) once approved.
                     </p>
                 )}
                 <button

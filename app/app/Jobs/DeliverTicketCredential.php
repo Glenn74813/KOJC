@@ -59,10 +59,14 @@ class DeliverTicketCredential implements ShouldQueue
         CredentialDelivery::whereKey($this->deliveryId)->update(['status' => 'failed', 'last_error' => substr($e->getMessage(), 0, 1000)]);
     }
 
-    /** Queue SMS and/or email for a ticket based on what contact data the attendee has. */
-    public static function queueFor(Ticket $ticket, array $channels = ['sms', 'email']): array
+    /**
+     * Queue delivery for a ticket. Without explicit channels, email is used (more reliable,
+     * carries the QR image) and SMS only when the attendee gave no email address.
+     */
+    public static function queueFor(Ticket $ticket, ?array $channels = null): array
     {
         $attendee = $ticket->attendee;
+        $channels ??= [self::defaultChannel($ticket)];
         $created = [];
         foreach ($channels as $channel) {
             $destination = $channel === 'sms' ? $attendee->phone : $attendee->email;
@@ -82,7 +86,13 @@ class DeliverTicketCredential implements ShouldQueue
         return $created;
     }
 
-    private static function maskEmail(string $email): string
+    /** The channel automatic delivery uses for this ticket: email, else SMS. */
+    public static function defaultChannel(Ticket $ticket): string
+    {
+        return $ticket->attendee?->email ? 'email' : 'sms';
+    }
+
+    public static function maskEmail(string $email): string
     {
         [$user, $domain] = array_pad(explode('@', $email, 2), 2, '');
 

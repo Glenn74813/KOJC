@@ -4,10 +4,12 @@ interface Props {
     event: { name: string; slug: string; starts_at: string };
     reference: string;
     status: string;
-    tickets: { name: string; url: string }[];
+    tickets: { name: string; url: string; gate: string | null; sent_to: { channel: 'email' | 'sms'; destination_masked: string } | null }[];
 }
 
 export default function Done({ event, reference, status, tickets }: Props) {
+    const destinations = [...new Set(tickets.map((t) => t.sent_to?.destination_masked).filter(Boolean))];
+
     return (
         <PublicLayout title="Registered">
             <h1 className="text-2xl font-bold">
@@ -19,23 +21,35 @@ export default function Done({ event, reference, status, tickets }: Props) {
             {status === 'approved' && (
                 <>
                     <p className="mt-4">
-                        Your ticket(s) are also being sent by SMS{tickets.length > 1 ? '' : ''}. Open each ticket and take a screenshot — mobile data
-                        may not work inside the arena.
+                        {destinations.length > 0 ? (
+                            <>
+                                Your ticket(s) are also being sent to <strong>{destinations.join(', ')}</strong>.{' '}
+                            </>
+                        ) : (
+                            <>We have no email or phone number to send your ticket(s) to, so save them now. </>
+                        )}
+                        Open each ticket and take a screenshot — mobile data may not work inside the arena.
                     </p>
                     <ul className="mt-4 space-y-2">
                         {tickets.map((t) => (
                             <li key={t.url}>
-                                <a href={t.url} className="block rounded-lg border bg-white p-3 font-medium underline">
-                                    Ticket for {t.name} →
+                                <a href={t.url} className="block rounded-lg border bg-white p-3 underline-offset-4 hover:underline">
+                                    <span className="font-medium">Ticket for {t.name} →</span>
+                                    {t.gate && <span className="block text-sm text-neutral-600">Enter at gate {t.gate}</span>}
                                 </a>
                             </li>
                         ))}
                     </ul>
                 </>
             )}
-            {status === 'waitlisted' && <p className="mt-4">The section is full right now. We will send your ticket by SMS if a place opens up.</p>}
+            {status === 'waitlisted' && (
+                <p className="mt-4">The section is full right now. We will email your ticket (or text it, if you gave no email) if a place opens up.</p>
+            )}
             {status === 'pending' && (
-                <p className="mt-4">The organizers will review your registration. You will receive your ticket by SMS once it is approved.</p>
+                <p className="mt-4">
+                    The organizers will review your registration. You will receive your ticket by email (or by SMS if you gave no email) once it is
+                    approved.
+                </p>
             )}
         </PublicLayout>
     );
