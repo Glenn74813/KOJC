@@ -82,19 +82,27 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     };
 
     const [editingGate, setEditingGate] = useState<Gate | null>(null);
+    const [showGateForm, setShowGateForm] = useState(false);
+    const onlyZone = zones.length === 1 ? zones[0].id : '';
     const gateForm = useForm({ gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: '' });
     const startGateEdit = (g: Gate | null) => {
         setEditingGate(g);
+        setShowGateForm(true);
         gateForm.clearErrors();
         gateForm.setData(
             g
                 ? { gate_code: g.gate_code, name: g.name, location_description: g.location_description ?? '', gate_type: g.gate_type, status: g.status, venue_zone_id: g.venue_zone_id ?? '' }
-                : { gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: '' },
+                : { gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: onlyZone },
         );
+    };
+    const closeGateForm = () => {
+        setShowGateForm(false);
+        setEditingGate(null);
+        gateForm.clearErrors();
     };
     const saveGate = (e: React.FormEvent) => {
         e.preventDefault();
-        const opts = { preserveScroll: true, onSuccess: () => startGateEdit(null) };
+        const opts = { preserveScroll: true, onSuccess: closeGateForm };
         if (editingGate) gateForm.put(`${base}/gates/${editingGate.id}`, opts);
         else gateForm.post(`${base}/gates`, opts);
     };
@@ -107,6 +115,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     };
 
     const [editingGroup, setEditingGroup] = useState<SeatGroup | null>(null);
+    const [showGroupForm, setShowGroupForm] = useState(false);
     const groupForm = useForm<{ code: string; name: string; color: string; capacity: number; allow_walkin: boolean; status: string; venue_zone_id: string }>({
         code: '',
         name: '',
@@ -118,16 +127,22 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     });
     const startGroupEdit = (g: SeatGroup | null) => {
         setEditingGroup(g);
+        setShowGroupForm(true);
         groupForm.clearErrors();
         groupForm.setData(
             g
                 ? { code: g.code, name: g.name, color: g.color ?? '#2563eb', capacity: g.capacity, allow_walkin: g.allow_walkin, status: g.status, venue_zone_id: g.venue_zone_id ?? '' }
-                : { code: '', name: '', color: '#2563eb', capacity: 0, allow_walkin: false, status: 'active', venue_zone_id: '' },
+                : { code: '', name: '', color: '#2563eb', capacity: 0, allow_walkin: false, status: 'active', venue_zone_id: onlyZone },
         );
+    };
+    const closeGroupForm = () => {
+        setShowGroupForm(false);
+        setEditingGroup(null);
+        groupForm.clearErrors();
     };
     const saveGroup = (e: React.FormEvent) => {
         e.preventDefault();
-        const opts = { preserveScroll: true, onSuccess: () => startGroupEdit(null) };
+        const opts = { preserveScroll: true, onSuccess: closeGroupForm };
         if (editingGroup) groupForm.put(`${base}/seat-groups/${editingGroup.id}`, opts);
         else groupForm.post(`${base}/seat-groups`, opts);
     };
@@ -290,7 +305,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                         </tr>
                     ))}
                 </Table>
-                {editable && (editingGroup !== null || groupForm.data.code !== '' || groupForm.isDirty) && (
+                {editable && showGroupForm && (
                     <form onSubmit={saveGroup} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
                         <Field label="Code" id="sg_code" required value={groupForm.data.code} error={groupForm.errors.code} onChange={(v) => groupForm.setData('code', v)} />
                         <Field label="Name" id="sg_name" required value={groupForm.data.name} error={groupForm.errors.name} onChange={(v) => groupForm.setData('name', v)} />
@@ -321,7 +336,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                         </div>
                         <div className="ems-action flex items-start gap-2">
                             <Button disabled={groupForm.processing}>{editingGroup ? 'Save seat group' : 'Create seat group'}</Button>
-                            <Button type="button" variant="ghost" onClick={() => { startGroupEdit(null); groupForm.reset(); }}>
+                            <Button type="button" variant="ghost" onClick={closeGroupForm}>
                                 Cancel
                             </Button>
                         </div>
@@ -436,7 +451,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                         </tr>
                     ))}
                 </Table>
-                {editable && (editingGate !== null || gateForm.isDirty) && (
+                {editable && showGateForm && (
                     <form onSubmit={saveGate} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
                         <Field label="Gate number / code" id="g_code" required value={gateForm.data.gate_code} error={gateForm.errors.gate_code} onChange={(v) => gateForm.setData('gate_code', v)} />
                         <Field label="Display name" id="g_name" required value={gateForm.data.name} error={gateForm.errors.name} onChange={(v) => gateForm.setData('name', v)} />
@@ -452,7 +467,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                         </Field>
                         <div className="flex gap-2 md:col-span-3">
                             <Button disabled={gateForm.processing}>{editingGate ? 'Save gate' : 'Create gate'}</Button>
-                            <Button type="button" variant="ghost" onClick={() => { startGateEdit(null); gateForm.reset(); }}>
+                            <Button type="button" variant="ghost" onClick={closeGateForm}>
                                 Cancel
                             </Button>
                         </div>
