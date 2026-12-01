@@ -26,6 +26,9 @@ class GateAccessManager
         if ($group->event_id !== $gate->event_id) {
             throw new InvalidArgumentException('Gate and seat group belong to different events.');
         }
+        if (! $group->venue_zone_id || $group->venue_zone_id !== $gate->venue_zone_id) {
+            throw new InvalidArgumentException("Gate {$gate->gate_code} is not in the same zone as seat group {$group->name}. A seat group can only use gates of its own zone.");
+        }
         if ($until && $from && $until <= $from) {
             throw new InvalidArgumentException('End must be after start.');
         }

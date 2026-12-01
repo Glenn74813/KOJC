@@ -57,8 +57,9 @@ it('configures gates and seat groups, bumping the scanner config version and aud
     $e = $s->event;
     $before = $e->fresh()->config_version;
 
-    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'North', 'gate_type' => 'entry', 'status' => 'active'])->assertRedirect();
-    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'Dup', 'gate_type' => 'entry', 'status' => 'active'])->assertSessionHasErrors('gate_code');
+    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'North', 'gate_type' => 'entry', 'status' => 'active'])->assertSessionHasErrors('venue_zone_id');
+    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'North', 'gate_type' => 'entry', 'status' => 'active', 'venue_zone_id' => $s->vipZone->id])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'Dup', 'gate_type' => 'entry', 'status' => 'active', 'venue_zone_id' => $s->vipZone->id])->assertSessionHasErrors('gate_code');
     $g9 = EventGate::where('gate_code', 'G9')->first();
 
     // Temporary reassignment needs a reason.
@@ -76,7 +77,7 @@ it('configures gates and seat groups, bumping the scanner config version and aud
         ->and(AuditLog::where('action', 'gate_access.temporary_reassignment')->where('reason', 'G1 overcrowded')->exists())->toBeTrue();
 
     // Capacity cannot be reduced below what is already allocated.
-    $this->actingAs($admin)->put("/events/{$e->id}/seat-groups/{$s->vip->id}", ['code' => 'VIP', 'name' => 'VIP', 'capacity' => 0, 'status' => 'active'])
+    $this->actingAs($admin)->put("/events/{$e->id}/seat-groups/{$s->vip->id}", ['code' => 'VIP', 'name' => 'VIP', 'capacity' => 0, 'status' => 'active', 'venue_zone_id' => $s->vipZone->id])
         ->assertSessionHasErrors('capacity');
 });
 
@@ -129,16 +130,16 @@ it('restricts Horizon and Pulse dashboards to Super Admins', function () {
 it('edits and deletes venue zones, refusing to delete zones still in use', function () {
     $admin = Scenario::admin();
     $venue = Venue::factory()->create();
-    $free = $venue->zones()->create(['code' => 'FL', 'name' => 'Floor']);
-    $used = $venue->zones()->create(['code' => 'LB', 'name' => 'Lower Bowl']);
+    $free = $venue->zones()->create(['code' => 'FL', 'name' => 'Floor', 'capacity' => 100]);
+    $used = $venue->zones()->create(['code' => 'LB', 'name' => 'Lower Bowl', 'capacity' => 100]);
     $event = Event::factory()->create(['venue_id' => $venue->id]);
     EventGate::create(['event_id' => $event->id, 'gate_code' => 'G1', 'name' => 'Gate 1', 'venue_zone_id' => $used->id]);
 
-    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'FLR', 'name' => 'Floor area', 'description' => 'Standing'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'FLR', 'name' => 'Floor area', 'description' => 'Standing', 'capacity' => 200])->assertSessionHasNoErrors();
     expect($free->fresh()->code)->toBe('FLR')
         ->and(AuditLog::where('action', 'venue_zone.updated')->exists())->toBeTrue();
 
-    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'LB', 'name' => 'Dup'])->assertSessionHasErrors('code');
+    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'LB', 'name' => 'Dup', 'capacity' => 1])->assertSessionHasErrors('code');
 
     $this->actingAs($admin)->delete("/venues/{$venue->id}/zones/{$used->id}")->assertSessionHas('error');
     expect($used->fresh())->not->toBeNull();

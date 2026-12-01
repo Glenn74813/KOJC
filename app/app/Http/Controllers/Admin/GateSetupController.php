@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Setup\GateAccessManager;
+use App\Actions\Setup\ZoneCapacity;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\GateRequest;
 use App\Http\Requests\Admin\SeatGroupRequest;
@@ -40,7 +41,8 @@ class GateSetupController extends Controller
             ->map(function (SeatGroup $g) use ($ticketStats, $checkedIn, $now) {
                 $active = (int) ($ticketStats[$g->id]->active ?? 0);
 
-                return $g->toArray() + [
+                // array_merge, not +: toArray() already has an 'access' key that must be replaced.
+                return array_merge($g->toArray(), [
                     'issued' => $active,
                     'voided' => (int) ($ticketStats[$g->id]->inactive ?? 0),
                     'checked_in' => (int) ($checkedIn[$g->id] ?? 0),
@@ -49,7 +51,7 @@ class GateSetupController extends Controller
                         'active' => (! $a->effective_from || $a->effective_from <= $now) && (! $a->effective_until || $a->effective_until > $now),
                         'temporary' => $a->effective_until !== null && $a->effective_until > $now,
                     ]),
-                ];
+                ]);
             });
 
         return Inertia::render('events/setup', [
@@ -57,7 +59,9 @@ class GateSetupController extends Controller
             'gates' => $gates,
             'seatGroups' => $groups,
             'ticketTypes' => $event->ticketTypes()->with('defaultSeatGroup:id,name')->get(),
-            'zones' => $event->venue->zones()->get(['id', 'code', 'name']),
+            'zones' => $event->venue->zones()->orderBy('code')->get(['id', 'code', 'name', 'capacity'])
+                ->map(fn ($z) => $z->toArray() + ['used' => ZoneCapacity::eventUsage($z->id, $event->id)]),
+            'venue' => $event->venue->only(['id', 'name', 'approved_capacity']),
             'gateTypes' => EventGate::TYPES,
             'configuredCapacity' => $event->configuredCapacity(),
         ]);

@@ -46,9 +46,21 @@ class DemoSeeder extends Seeder
             }
         }
 
-        $venue = Venue::firstOrCreate(['name' => 'KOJC King Dome Arena'], ['address' => 'Davao City', 'approved_capacity' => 75000]);
-        $zones = collect(['LB' => 'Lower Bowl', 'UB' => 'Upper Bowl', 'FL' => 'Floor'])
-            ->map(fn ($name, $code) => $venue->zones()->firstOrCreate(['code' => $code], ['name' => $name]));
+        $total = (int) env('DEMO_ATTENDEES', 100000);
+        $loadTest = (bool) env('DEMO_LOADTEST', false);
+        $scale = $loadTest ? max(1, $total / 75000) : 1;
+
+        // Zones and their seats (sum = venue approved capacity). Load tests use a separate, scaled venue.
+        $venue = Venue::firstOrCreate(
+            ['name' => $loadTest ? 'Load-test Arena' : 'KOJC King Dome Arena'],
+            ['address' => 'Davao City', 'approved_capacity' => (int) ceil(75000 * $scale)],
+        );
+        $zones = collect([
+            'VIP' => ['VIP Section', 500],
+            'UBX' => ['Upper Box', 300],
+            'LB' => ['Lower Box', 30000],
+            'GA' => ['General Admission', 44200],
+        ])->map(fn ($z, $code) => $venue->zones()->updateOrCreate(['code' => $code], ['name' => $z[0], 'capacity' => (int) floor($z[1] * $scale)]));
 
         $event = Event::create([
             'venue_id' => $venue->id,
@@ -57,38 +69,39 @@ class DemoSeeder extends Seeder
             'starts_at' => now()->addDays(14)->setTime(9, 0),
             'ends_at' => now()->addDays(14)->setTime(18, 0),
             'status' => 'registration_open',
-            'approved_capacity' => 75000,
+            'approved_capacity' => $venue->approved_capacity,
             'reentry_policy' => 'exit_scan_required',
             'registration_closes_at' => now()->addDays(13),
         ]);
-
-        $gates = [];
-        foreach (range(1, 10) as $i) {
-            $gates[$i] = EventGate::create(['event_id' => $event->id, 'gate_code' => "G{$i}", 'name' => "Gate {$i}", 'gate_type' => 'entry', 'sort_order' => $i,
-                'venue_zone_id' => $zones[$i <= 2 ? 'FL' : ($i <= 6 ? 'LB' : 'UB')]->id]);
-        }
-        EventGate::create(['event_id' => $event->id, 'gate_code' => 'X1', 'name' => 'Main exit', 'gate_type' => 'exit', 'sort_order' => 11]);
-        EventGate::create(['event_id' => $event->id, 'gate_code' => 'C1', 'name' => 'VIP lounge checkpoint', 'gate_type' => 'internal_checkpoint', 'sort_order' => 12]);
-
-        // name, code, capacity, gates (first = primary), walk-ins
-        $plan = [
-            ['VIP', 'VIP', 500, [1], false],
-            ['Upper Box', 'UBX', 300, [2], false],
-            ['Lower Box A', 'LBA', 15000, [3, 4], false],
-            ['Lower Box B', 'LBB', 15000, [5, 6], false],
-            ['General Admission A', 'GAA', 22000, [7, 8], true],
-            ['General Admission B', 'GAB', 22200, [9, 10], true],
-        ];
-        $total = (int) env('DEMO_ATTENDEES', 100000);
-        $loadTest = (bool) env('DEMO_LOADTEST', false);
-        $scale = $loadTest ? max(1, $total / 75000) : 1;
         if ($loadTest) {
             $event->update(['capacity_override' => true, 'capacity_override_reason' => 'Load-test data (DEMO_LOADTEST=1), not a real seating plan']);
         }
+
+        // Every gate belongs to a zone and only admits seat groups of that zone.
+        $gateZone = fn (int $i) => match (true) {
+            $i === 1 => 'VIP', $i === 2 => 'UBX', $i <= 6 => 'LB', default => 'GA'
+        };
+        $gates = [];
+        foreach (range(1, 10) as $i) {
+            $gates[$i] = EventGate::create(['event_id' => $event->id, 'gate_code' => "G{$i}", 'name' => "Gate {$i}", 'gate_type' => 'entry', 'sort_order' => $i,
+                'venue_zone_id' => $zones[$gateZone($i)]->id]);
+        }
+        EventGate::create(['event_id' => $event->id, 'gate_code' => 'X1', 'name' => 'Main exit', 'gate_type' => 'exit', 'sort_order' => 11, 'venue_zone_id' => $zones['GA']->id]);
+        EventGate::create(['event_id' => $event->id, 'gate_code' => 'C1', 'name' => 'VIP lounge checkpoint', 'gate_type' => 'internal_checkpoint', 'sort_order' => 12, 'venue_zone_id' => $zones['VIP']->id]);
+
+        // name, code, capacity, zone, gates (first = primary), walk-ins
+        $plan = [
+            ['VIP', 'VIP', 500, 'VIP', [1], false],
+            ['Upper Box', 'UBX', 300, 'UBX', [2], false],
+            ['Lower Box A', 'LBA', 15000, 'LB', [3, 4], false],
+            ['Lower Box B', 'LBB', 15000, 'LB', [5, 6], false],
+            ['General Admission A', 'GAA', 22000, 'GA', [7, 8], true],
+            ['General Admission B', 'GAB', 22200, 'GA', [9, 10], true],
+        ];
         $groups = [];
-        foreach ($plan as $i => [$name, $code, $cap, $gateNos, $walkin]) {
-            $cap = (int) ceil($cap * $scale);
-            $g = SeatGroup::create(['event_id' => $event->id, 'code' => $code, 'name' => $name, 'capacity' => $cap, 'allow_walkin' => $walkin, 'sort_order' => $i,
+        foreach ($plan as $i => [$name, $code, $cap, $zone, $gateNos, $walkin]) {
+            $cap = (int) floor($cap * $scale);
+            $g = SeatGroup::create(['event_id' => $event->id, 'venue_zone_id' => $zones[$zone]->id, 'code' => $code, 'name' => $name, 'capacity' => $cap, 'allow_walkin' => $walkin, 'sort_order' => $i,
                 'color' => ['#a855f7', '#f59e0b', '#2563eb', '#0891b2', '#16a34a', '#65a30d'][$i]]);
             foreach ($gateNos as $j => $no) {
                 SeatGroupGateAccess::create(['seat_group_id' => $g->id, 'gate_id' => $gates[$no]->id, 'is_primary' => $j === 0]);

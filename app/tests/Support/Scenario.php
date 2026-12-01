@@ -13,6 +13,7 @@ use App\Models\SeatGroupGateAccess;
 use App\Models\Ticket;
 use App\Models\TicketType;
 use App\Models\User;
+use App\Models\VenueZone;
 use App\Services\Credentials\KeyStore;
 use App\Support\Permissions;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -20,14 +21,17 @@ use Illuminate\Support\Str;
 
 /**
  * A small, realistic event used across tests:
- *   Gate G1 (entry), G2 (entry), G3 (entry), G4 (exit)
- *   VIP  (cap 5)   -> G1 primary
- *   UB   (cap 300) -> G2 primary
- *   GA   (cap 1000)-> G3 primary + G2 alternate, walk-ins allowed
+ *   Zone VIPZ (10 seats):    gate G1;            seat group VIP (cap 5) -> G1
+ *   Zone MAIN (1,300 seats): gates G2, G3, X1;   seat groups UB (cap 300) -> G2,
+ *                                                GA (cap 1000) -> G3 primary + G2 alternate, walk-ins
  */
 class Scenario
 {
     public Event $event;
+
+    public VenueZone $vipZone;
+
+    public VenueZone $mainZone;
 
     public EventGate $g1;
 
@@ -59,19 +63,23 @@ class Scenario
         }
         $s = new self;
         $s->event = Event::factory()->create($event);
-        $gate = fn ($code, $type = 'entry', $order = 0) => EventGate::create([
+        $venue = $s->event->venue;
+        $s->vipZone = $venue->zones()->create(['code' => 'VIPZ', 'name' => 'VIP zone', 'capacity' => 10]);
+        $s->mainZone = $venue->zones()->create(['code' => 'MAIN', 'name' => 'Main bowl', 'capacity' => 1300]);
+        $gate = fn ($code, $zone, $type = 'entry', $order = 0) => EventGate::create([
             'event_id' => $s->event->id, 'gate_code' => $code, 'name' => "Gate {$code}", 'gate_type' => $type, 'sort_order' => $order,
+            'venue_zone_id' => $zone->id,
         ]);
-        $s->g1 = $gate('G1', 'entry', 1);
-        $s->g2 = $gate('G2', 'entry', 2);
-        $s->g3 = $gate('G3', 'entry', 3);
-        $s->exit = $gate('X1', 'exit', 4);
-        $group = fn ($code, $name, $cap, $walkin = false) => SeatGroup::create([
-            'event_id' => $s->event->id, 'code' => $code, 'name' => $name, 'capacity' => $cap, 'allow_walkin' => $walkin,
+        $s->g1 = $gate('G1', $s->vipZone, 'entry', 1);
+        $s->g2 = $gate('G2', $s->mainZone, 'entry', 2);
+        $s->g3 = $gate('G3', $s->mainZone, 'entry', 3);
+        $s->exit = $gate('X1', $s->mainZone, 'exit', 4);
+        $group = fn ($code, $name, $cap, $zone, $walkin = false) => SeatGroup::create([
+            'event_id' => $s->event->id, 'code' => $code, 'name' => $name, 'capacity' => $cap, 'allow_walkin' => $walkin, 'venue_zone_id' => $zone->id,
         ]);
-        $s->vip = $group('VIP', 'VIP', 5);
-        $s->ub = $group('UB', 'Upper Box', 300);
-        $s->ga = $group('GA', 'General Admission', 1000, true);
+        $s->vip = $group('VIP', 'VIP', 5, $s->vipZone);
+        $s->ub = $group('UB', 'Upper Box', 300, $s->mainZone);
+        $s->ga = $group('GA', 'General Admission', 1000, $s->mainZone, true);
         $access = fn ($sg, $g, $primary) => SeatGroupGateAccess::create(['seat_group_id' => $sg->id, 'gate_id' => $g->id, 'is_primary' => $primary]);
         $access($s->vip, $s->g1, true);
         $access($s->ub, $s->g2, true);
