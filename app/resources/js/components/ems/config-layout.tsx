@@ -11,7 +11,10 @@ export default function ConfigLayout({ title, description, children, actions }: 
     const path = usePage().url.split('?')[0];
     const tabs = [
         { href: '/config/settings', label: 'System settings', show: can('settings.manage') },
-        { href: '/config/venues', label: 'Venues & zones', show: can('events.manage') },
+        { href: '/config/venues', label: 'Venues, zones & gates', show: can('events.manage') },
+        { href: '/config/seating-plans', label: 'Seating plans', show: can('gates.manage') },
+        { href: '/config/forms', label: 'Registration forms', show: can('events.manage') },
+        { href: '/config/devices', label: 'Devices', show: can('devices.view') },
         { href: '/config/users', label: 'Users', show: can('users.manage') },
         { href: '/config/roles', label: 'Roles & permissions', show: can('users.manage') },
         { href: '/config/sync', label: 'Cloud ↔ on-site sync', show: can('sync.manage') },

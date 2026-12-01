@@ -4,7 +4,6 @@ import { Meter, Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, fromLocalInput, n, useCan, useTz } from '@/lib/ems';
 import { router, useForm } from '@inertiajs/react';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 
 interface Gate {
@@ -64,6 +63,9 @@ interface Props {
     zones: { id: string; code: string; name: string; capacity: number; used: number }[];
     venue: { id: string; name: string; approved_capacity: number };
     gateTypes: string[];
+    plans: { id: string; name: string }[];
+    currentPlan: { id: string; name: string } | null;
+    hasTickets: boolean;
     configuredCapacity: number;
 }
 
@@ -74,7 +76,7 @@ const gateTypeLabel: Record<string, string> = {
     internal_checkpoint: 'Internal checkpoint',
 };
 
-export default function Setup({ event, gates, seatGroups, ticketTypes, zones, venue, gateTypes, configuredCapacity }: Props) {
+export default function Setup({ event, gates, seatGroups, ticketTypes, zones, venue, configuredCapacity, plans, currentPlan, hasTickets }: Props) {
     const can = useCan();
     const tz = useTz();
     const editable = can('gates.manage') && event.status !== 'archived';
@@ -88,45 +90,19 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
         return z ? `${z.code} – ${z.name}` : null;
     };
 
-    const [editingGate, setEditingGate] = useState<Gate | null>(null);
-    const [showGateForm, setShowGateForm] = useState(false);
     const onlyZone = zones.length === 1 ? zones[0].id : '';
-    const gateForm = useForm({ gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: '' });
-    const startGateEdit = (g: Gate | null) => {
-        setEditingGate(g);
-        setShowGateForm(true);
-        revealForm('gate-form', 'g_code');
-        gateForm.clearErrors();
-        gateForm.setData(
-            g
-                ? {
-                      gate_code: g.gate_code,
-                      name: g.name,
-                      location_description: g.location_description ?? '',
-                      gate_type: g.gate_type,
-                      status: g.status,
-                      venue_zone_id: g.venue_zone_id ?? '',
-                  }
-                : { gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: onlyZone },
-        );
-    };
-    const closeGateForm = () => {
-        setShowGateForm(false);
-        setEditingGate(null);
-        gateForm.clearErrors();
-    };
-    const saveGate = (e: React.FormEvent) => {
-        e.preventDefault();
-        const opts = { preserveScroll: true, onSuccess: closeGateForm };
-        if (editingGate) gateForm.put(`${base}/gates/${editingGate.id}`, opts);
-        else gateForm.post(`${base}/gates`, opts);
-    };
-    const move = (index: number, dir: -1 | 1) => {
-        const ids = gates.map((g) => g.id);
-        const j = index + dir;
-        if (j < 0 || j >= ids.length) return;
-        [ids[index], ids[j]] = [ids[j], ids[index]];
-        router.post(`${base}/gates/reorder`, { ids }, { preserveScroll: true });
+    // Gates are configured on the venue; here a gate can only be switched on/off for this event.
+    const toggleGate = (g: Gate) =>
+        router.put(`${base}/gates/${g.id}/status`, { status: g.status === 'active' ? 'inactive' : 'active' }, { preserveScroll: true });
+    const [planId, setPlanId] = useState(currentPlan?.id ?? '');
+    const applyPlan = () => {
+        const p = plans.find((x) => x.id === planId);
+        if (
+            p &&
+            confirm(`Copy seating plan "${p.name}" into this event?\n\nThis replaces the event's current seat groups, gate mapping and ticket types.`)
+        ) {
+            router.post(`${base}/seating-plan`, { seating_plan_id: p.id }, { preserveScroll: true });
+        }
     };
 
     const [editingGroup, setEditingGroup] = useState<SeatGroup | null>(null);
@@ -249,9 +225,59 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     return (
         <EventLayout
             event={event}
-            title="Gates & seat groups"
+            title="Seating & gates"
             actions={<span className="text-muted-foreground text-sm">Scanner config version {event.config_version}</span>}
         >
+            {/* Pre-created seating plan */}
+            {editable && (
+                <Section
+                    title="Seating plan"
+                    description={
+                        <>
+                            Copy a pre-made plan (seat groups, gate mapping, ticket types) from{' '}
+                            <a href="/config/seating-plans" className="underline">
+                                Configuration → Seating plans
+                            </a>
+                            . The event keeps its own copy, which you can adjust below.
+                            {currentPlan && (
+                                <>
+                                    {' '}
+                                    Currently based on <strong>{currentPlan.name}</strong>.
+                                </>
+                            )}
+                        </>
+                    }
+                >
+                    {hasTickets ? (
+                        <p className="text-muted-foreground text-sm">
+                            Tickets have been issued, so the seating plan can no longer be replaced. Adjust the seat groups below instead.
+                        </p>
+                    ) : plans.length === 0 ? (
+                        <p className="text-muted-foreground text-sm">
+                            No seating plans for {venue.name} yet.{' '}
+                            <a href="/config/seating-plans" className="underline">
+                                Create one
+                            </a>{' '}
+                            or set up seat groups below.
+                        </p>
+                    ) : (
+                        <div className="flex flex-wrap items-center gap-2">
+                            <NativeSelect
+                                id="sp_pick"
+                                className="w-72"
+                                value={planId}
+                                onChange={setPlanId}
+                                options={plans.map((p) => ({ value: p.id, label: p.name }))}
+                                placeholder="Choose a seating plan…"
+                            />
+                            <Button variant="outline" disabled={!planId} onClick={applyPlan}>
+                                Copy into this event
+                            </Button>
+                        </div>
+                    )}
+                </Section>
+            )}
+
             {/* Zones (seats are set on the Venues page) */}
             <Section
                 title={`Zones of ${venue.name}`}
@@ -466,32 +492,22 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 )}
             </Section>
 
-            {/* Gates */}
+            {/* Gates (configured on the venue) */}
             <Section
                 title="Gates"
-                actions={
-                    editable && (
-                        <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>
-                            New gate
-                        </Button>
-                    )
+                description={
+                    <>
+                        The gates of {venue.name}. Add, rename or move gates between zones in{' '}
+                        <a href="/config/venues" className="underline">
+                            Configuration → Venues, zones &amp; gates
+                        </a>
+                        ; here you can switch a gate off for this event only.
+                    </>
                 }
             >
-                <Table head={['', 'Gate', 'Zone', 'Seat groups', 'Type', 'Location', 'Status', 'Devices / staff', '']} empty={gates.length === 0}>
-                    {gates.map((g, i) => (
+                <Table head={['Gate', 'Zone', 'Seat groups', 'Type', 'Location', 'This event', 'Devices / staff']} empty={gates.length === 0}>
+                    {gates.map((g) => (
                         <tr key={g.id}>
-                            <td className="w-16">
-                                {editable && (
-                                    <div className="flex">
-                                        <button aria-label="Move up" onClick={() => move(i, -1)} className="p-1">
-                                            <ArrowUp className="size-3" />
-                                        </button>
-                                        <button aria-label="Move down" onClick={() => move(i, 1)} className="p-1">
-                                            <ArrowDown className="size-3" />
-                                        </button>
-                                    </div>
-                                )}
-                            </td>
                             <td>
                                 <span className="font-mono font-semibold">{g.gate_code}</span> {g.name}
                             </td>
@@ -510,8 +526,16 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             </td>
                             <td>{gateTypeLabel[g.gate_type] ?? g.gate_type}</td>
                             <td className="text-muted-foreground">{g.location_description}</td>
-                            <td>
-                                <StatusBadge status={g.status} />
+                            <td className="whitespace-nowrap">
+                                <StatusBadge
+                                    status={g.status === 'active' ? 'on' : 'off'}
+                                    className={g.status === 'active' ? 'bg-emerald-100 text-emerald-800' : ''}
+                                />
+                                {editable && (
+                                    <Button size="sm" variant="ghost" onClick={() => toggleGate(g)}>
+                                        {g.status === 'active' ? 'Switch off' : 'Switch on'}
+                                    </Button>
+                                )}
                             </td>
                             <td className="text-xs">
                                 {g.assignments.length === 0
@@ -522,81 +546,17 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                           </div>
                                       ))}
                             </td>
-                            <td className="text-right">
-                                {editable && (
-                                    <Button size="sm" variant="ghost" onClick={() => startGateEdit(g)}>
-                                        Edit
-                                    </Button>
-                                )}
-                            </td>
                         </tr>
                     ))}
                 </Table>
-                {editable && showGateForm && (
-                    <form id="gate-form" onSubmit={saveGate} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
-                        <Field
-                            label="Gate number / code"
-                            id="g_code"
-                            required
-                            value={gateForm.data.gate_code}
-                            error={gateForm.errors.gate_code}
-                            onChange={(v) => gateForm.setData('gate_code', v)}
-                        />
-                        <Field
-                            label="Display name"
-                            id="g_name"
-                            required
-                            value={gateForm.data.name}
-                            error={gateForm.errors.name}
-                            onChange={(v) => gateForm.setData('name', v)}
-                        />
-                        <Field label="Type" id="g_type" error={gateForm.errors.gate_type}>
-                            <NativeSelect
-                                id="g_type"
-                                value={gateForm.data.gate_type}
-                                onChange={(v) => gateForm.setData('gate_type', v)}
-                                options={gateTypes.map((t) => ({ value: t, label: gateTypeLabel[t] ?? t }))}
-                            />
-                        </Field>
-                        <Field
-                            label="Location / description"
-                            id="g_loc"
-                            value={gateForm.data.location_description}
-                            onChange={(v) => gateForm.setData('location_description', v)}
-                        />
-                        <Field
-                            label="Zone"
-                            id="g_zone"
-                            required
-                            error={gateForm.errors.venue_zone_id}
-                            hint="The gate only admits seat groups of this zone."
-                        >
-                            <NativeSelect
-                                id="g_zone"
-                                value={gateForm.data.venue_zone_id}
-                                onChange={(v) => gateForm.setData('venue_zone_id', v)}
-                                options={zoneOptions}
-                                placeholder="Choose zone…"
-                            />
-                        </Field>
-                        <Field label="Status" id="g_status" error={gateForm.errors.status} hint="Inactive gates reject all scans.">
-                            <NativeSelect
-                                id="g_status"
-                                value={gateForm.data.status}
-                                onChange={(v) => gateForm.setData('status', v)}
-                                options={[
-                                    { value: 'active', label: 'Active' },
-                                    { value: 'inactive', label: 'Inactive' },
-                                ]}
-                            />
-                        </Field>
-                        <div className="flex gap-2 md:col-span-3">
-                            <Button disabled={gateForm.processing}>{editingGate ? 'Save gate' : 'Create gate'}</Button>
-                            <Button type="button" variant="ghost" onClick={closeGateForm}>
-                                Cancel
-                            </Button>
-                        </div>
-                    </form>
+                {gates.length === 0 && (
+                    <p className="mt-2 text-sm">
+                        This venue has no gates yet.{' '}
+                        <a href="/config/venues" className="underline">
+                            Add gates to {venue.name}
+                        </a>
+                        .
+                    </p>
                 )}
             </Section>
 
@@ -627,8 +587,8 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                     </Button>
                                 )}
                                 {gates.length === 0 && (
-                                    <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>
-                                        New gate
+                                    <Button asChild size="sm" variant="outline">
+                                        <a href="/config/venues">Add gates to the venue</a>
                                     </Button>
                                 )}
                             </div>
@@ -647,17 +607,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                     placeholder="Choose…"
                                 />
                             </Field>
-                            <Field
-                                label="Gate"
-                                id="ac_gate"
-                                error={accessForm.errors.gate_id}
-                                hint={(() => {
-                                    const g = gates.find((x) => x.id === accessForm.data.gate_id);
-                                    const sg = seatGroups.find((x) => x.id === accessForm.data.seat_group_id);
-                                    if (!g || !sg || g.venue_zone_id === sg.venue_zone_id) return undefined;
-                                    return `${g.gate_code} will move to zone ${zoneById(sg.venue_zone_id)?.code ?? ''}.`;
-                                })()}
-                            >
+                            <Field label="Gate" id="ac_gate" error={accessForm.errors.gate_id}>
                                 <GatePicker
                                     gates={gates}
                                     seatGroup={seatGroups.find((x) => x.id === accessForm.data.seat_group_id) ?? null}
@@ -868,12 +818,10 @@ function GatePicker({
     const label = (g: Gate) => `${g.gate_code} – ${g.name}`;
     const sameZone = gates.filter((g) => g.venue_zone_id === seatGroup.venue_zone_id);
     const otherZones = gates.filter((g) => g.venue_zone_id !== seatGroup.venue_zone_id);
-    const free = otherZones.filter((g) => g.used_by.length === 0);
-    const taken = otherZones.filter((g) => g.used_by.length > 0);
 
     return (
         <select id="ac_gate" className={cls} value={value} onChange={(e) => onChange(e.target.value)}>
-            <option value="">{sameZone.length + free.length === 0 ? 'No free gate — add one with "New gate"' : 'Choose…'}</option>
+            <option value="">{sameZone.length === 0 ? 'No gate in this zone — add one in Configuration → Venues' : 'Choose…'}</option>
             {sameZone.length > 0 && (
                 <optgroup label={`Zone ${zoneLabel(seatGroup.venue_zone_id) ?? ''}`}>
                     {sameZone.map((g) => (
@@ -884,20 +832,12 @@ function GatePicker({
                     ))}
                 </optgroup>
             )}
-            {free.length > 0 && (
-                <optgroup label="Free gates in other zones (will move to this zone)">
-                    {free.map((g) => (
-                        <option key={g.id} value={g.id}>
-                            {label(g)} (now {zoneLabel(g.venue_zone_id) ?? 'no zone'})
-                        </option>
-                    ))}
-                </optgroup>
-            )}
-            {taken.length > 0 && (
-                <optgroup label="Used by another zone (remove it there first)">
-                    {taken.map((g) => (
+            {otherZones.length > 0 && (
+                <optgroup label="Other zones (change a gate's zone in Configuration → Venues)">
+                    {otherZones.map((g) => (
                         <option key={g.id} value={g.id} disabled>
-                            {label(g)} — {g.used_by.map((u) => u.name).join(', ')}
+                            {label(g)} — zone {zoneLabel(g.venue_zone_id) ?? '?'}
+                            {g.used_by.length > 0 ? ` · ${g.used_by.map((u) => u.name).join(', ')}` : ' · free'}
                         </option>
                     ))}
                 </optgroup>

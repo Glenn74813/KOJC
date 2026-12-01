@@ -20,21 +20,30 @@ class DeviceController extends Controller
 {
     public function __construct(private DeviceManager $devices) {}
 
-    public function index(Request $request, Event $event)
+    /** Configuration -> Devices: every scanner phone and kiosk, optionally filtered by event. */
+    public function index(Request $request)
     {
         abort_unless($request->user()->can('devices.view'), 403);
-        $devices = ScannerDevice::whereHas('assignments', fn ($q) => $q->where('event_id', $event->id))
-            ->with('currentAssignment.gate', 'currentAssignment.staff')->orderBy('name')->get()
-            ->map(fn ($d) => DeviceHealth::present($d, $event->config_version));
+        $events = Event::whereNotIn('status', ['archived'])->orderByDesc('starts_at')->get(['id', 'name', 'status', 'config_version']);
+        $eventId = $request->query('event') ?: ($events->firstWhere('status', 'live') ?? $events->first())?->id;
+        $event = $events->firstWhere('id', $eventId);
 
-        return Inertia::render('events/devices/index', [
-            'event' => $event->only(['id', 'name', 'slug', 'config_version']),
+        $devices = ScannerDevice::with('currentAssignment.gate', 'currentAssignment.staff', 'currentAssignment.event:id,name')
+            ->when($request->query('scope') !== 'all' && $event, fn ($q) => $q->whereHas('currentAssignment', fn ($a) => $a->where('event_id', $event->id)))
+            ->orderBy('name')->get()
+            ->map(fn ($d) => DeviceHealth::present($d, $d->currentAssignment?->event_id === $event?->id ? $event?->config_version : null)
+                + ['event' => $d->currentAssignment?->event?->name]);
+
+        return Inertia::render('config/devices', [
+            'events' => $events->map->only(['id', 'name', 'status']),
+            'event' => $event?->only(['id', 'name', 'config_version']),
+            'scope' => $request->query('scope') === 'all' ? 'all' : 'event',
             'devices' => $devices,
-            'invitations' => DeviceEnrollmentToken::where('event_id', $event->id)->with('gate:id,gate_code,name')->latest()->limit(30)->get()
+            'invitations' => $event ? DeviceEnrollmentToken::where('event_id', $event->id)->with('gate:id,gate_code,name')->latest()->limit(30)->get()
                 ->map(fn ($t) => $t->only(['id', 'label', 'device_type', 'expires_at', 'used_at', 'failed_attempts', 'created_at']) + [
                     'state' => $t->state(), 'gate' => $t->gate?->gate_code, 'code_hint' => $t->lookup.'-••••-••••',
-                ]),
-            'gates' => $event->gates()->get(['id', 'gate_code', 'name', 'status']),
+                ]) : [],
+            'gates' => $event ? EventGate::where('event_id', $event->id)->orderBy('sort_order')->get(['id', 'gate_code', 'name', 'status']) : [],
             'staff' => User::where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'canManage' => $request->user()->can('devices.manage'),
             'canEnroll' => $request->user()->can('devices.enroll'),
@@ -59,7 +68,7 @@ class DeviceController extends Controller
         );
 
         // The plaintext code is shown exactly once and never stored.
-        return back()->with('pairing', [
+        return redirect('/config/devices?event='.$event->id)->with('pairing', [
             'code' => $code,
             'qr' => QrImage::svg('KOJC-PAIR:'.$code),
             'expires_at' => $token->expires_at,

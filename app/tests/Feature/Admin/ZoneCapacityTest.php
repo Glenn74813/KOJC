@@ -1,8 +1,6 @@
 <?php
 
-use App\Models\AuditLog;
 use App\Models\Event;
-use App\Models\SeatGroupGateAccess;
 use App\Models\Venue;
 use Tests\Support\Scenario;
 
@@ -41,33 +39,24 @@ it('caps seat groups by the seats of their zone, per event', function () {
     $this->actingAs($admin)->put("/config/venues/{$s->event->venue_id}/zones/{$s->mainZone->id}", ['code' => 'MAIN', 'name' => 'Main', 'capacity' => 1299])->assertSessionHasErrors('capacity');
 });
 
-it('maps free gates from any zone (moving them) but refuses gates used by another zone', function () {
+it('maps only gates of the seat group\'s zone; a gate changes zone on the venue', function () {
     $s = Scenario::make();
     $admin = Scenario::admin();
     $url = "/events/{$s->event->id}/access";
 
-    // G3 (zone MAIN) is used by GA -> cannot be given to VIP (zone VIPZ).
-    $this->actingAs($admin)->post($url, ['seat_group_id' => $s->vip->id, 'gate_id' => $s->g3->id])->assertSessionHasErrors('gate_id');
-    expect(SeatGroupGateAccess::where('seat_group_id', $s->vip->id)->where('gate_id', $s->g3->id)->exists())->toBeFalse();
+    // VIP (zone VIPZ) cannot use X1 (zone MAIN), even though X1 is free.
+    $this->actingAs($admin)->post($url, ['seat_group_id' => $s->vip->id, 'gate_id' => $s->exit->id])->assertSessionHasErrors('gate_id');
 
-    // X1 (zone MAIN) is free -> mapping it to VIP moves it into zone VIPZ, audited.
+    // Move X1 to the VIP zone on the venue: allowed (no MAIN seat group uses it), and the event follows.
+    $vx = $s->exit->venueGate;
+    $this->actingAs($admin)->put("/config/venues/{$s->event->venue_id}/gates/{$vx->id}", ['gate_code' => 'X1', 'name' => 'Gate X1', 'gate_type' => 'exit', 'status' => 'active', 'venue_zone_id' => $s->vipZone->id])
+        ->assertSessionHasNoErrors();
+    expect($s->exit->fresh()->venue_zone_id)->toBe($s->vipZone->id);
     $this->actingAs($admin)->post($url, ['seat_group_id' => $s->vip->id, 'gate_id' => $s->exit->id])->assertSessionHasNoErrors();
-    expect($s->exit->fresh()->venue_zone_id)->toBe($s->vipZone->id)
-        ->and(AuditLog::where('action', 'gate.zone_moved')->where('subject_id', $s->exit->id)->exists())->toBeTrue();
 
-    // Now X1 belongs to VIP, so GA (zone MAIN) cannot take it.
-    $this->actingAs($admin)->post($url, ['seat_group_id' => $s->ga->id, 'gate_id' => $s->exit->id])->assertSessionHasErrors('gate_id');
-
-    // After removing a gate from its seat group it is free again and can move.
-    $access = SeatGroupGateAccess::where('gate_id', $s->g2->id)->where('seat_group_id', $s->ga->id)->first();
-    $this->actingAs($admin)->delete("/events/{$s->event->id}/access/{$access->id}");
-    $access = SeatGroupGateAccess::where('gate_id', $s->g2->id)->where('seat_group_id', $s->ub->id)->first();
-    $this->actingAs($admin)->delete("/events/{$s->event->id}/access/{$access->id}");
-    $this->actingAs($admin)->post($url, ['seat_group_id' => $s->vip->id, 'gate_id' => $s->g2->id])->assertSessionHasNoErrors();
-    expect($s->g2->fresh()->venue_zone_id)->toBe($s->vipZone->id);
-
-    // Changing a gate's zone directly is still blocked while another zone's seat group uses it.
-    $this->actingAs($admin)->put("/events/{$s->event->id}/gates/{$s->g1->id}", ['gate_code' => 'G1', 'name' => 'G1', 'gate_type' => 'entry', 'status' => 'active', 'venue_zone_id' => $s->mainZone->id])
+    // G1 is used by VIP, so it can't move to MAIN until that mapping ends.
+    $v1 = $s->g1->venueGate;
+    $this->actingAs($admin)->put("/config/venues/{$s->event->venue_id}/gates/{$v1->id}", ['gate_code' => 'G1', 'name' => 'Gate G1', 'gate_type' => 'entry', 'status' => 'active', 'venue_zone_id' => $s->mainZone->id])
         ->assertSessionHasErrors('venue_zone_id');
 });
 

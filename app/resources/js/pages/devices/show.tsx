@@ -83,7 +83,7 @@ export default function DeviceShow({ device: d, assignments, history, credential
                 ...(d.event
                     ? [
                           { title: d.event.name, href: `/events/${d.event.id}` },
-                          { title: 'Devices', href: `/events/${d.event.id}/devices` },
+                          { title: 'Devices', href: `/config/devices?event=${d.event.id}` },
                       ]
                     : []),
                 { title: d.name, href: '#' },
@@ -167,7 +167,7 @@ export default function DeviceShow({ device: d, assignments, history, credential
                             label="Gate"
                             id="as_gate"
                             error={assign.errors.gate_id}
-                            hint={assign.data.event_id && eventGates.length === 0 ? 'This event has no gates yet (Gates & seat groups).' : undefined}
+                            hint={assign.data.event_id && eventGates.length === 0 ? 'This event has no gates yet (Seating & gates).' : undefined}
                         >
                             <NativeSelect
                                 id="as_gate"

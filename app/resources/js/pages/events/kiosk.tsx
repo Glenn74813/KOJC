@@ -119,7 +119,7 @@ export default function Kiosk({ event, seatGroups, printer, canSign, hasWalkinTy
                         )}
                         {seatGroups.length === 0 && (
                             <p className="text-sm text-amber-700 md:col-span-2">
-                                No seat group has free walk-in places. Enable walk-ins under Gates & seat groups.
+                                No seat group has free walk-in places. Enable walk-ins under Seating & gates.
                             </p>
                         )}
                     </form>

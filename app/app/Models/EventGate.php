@@ -23,6 +23,11 @@ class EventGate extends Model
         return $this->belongsTo(VenueZone::class, 'venue_zone_id');
     }
 
+    public function venueGate()
+    {
+        return $this->belongsTo(VenueGate::class);
+    }
+
     public function access()
     {
         return $this->hasMany(SeatGroupGateAccess::class, 'gate_id');

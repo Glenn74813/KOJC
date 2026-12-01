@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Setup\FormTemplateApplier;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
+use App\Models\FormTemplate;
 use App\Models\RegistrationForm;
 use App\Models\RegistrationFormField;
 use App\Services\AuditLogger;
@@ -30,7 +32,20 @@ class RegistrationFormController extends Controller
             'ticketTypes' => $event->ticketTypes()->where('is_walkin', false)->get(['id', 'name']),
             'fieldTypes' => RegistrationFormField::TYPES,
             'publicUrl' => route('public.register', $event->slug),
+            'templates' => FormTemplate::orderBy('name')->get(['id', 'name']),
+            'currentTemplate' => $event->formTemplate?->only(['id', 'name']),
+            'hasRegistrations' => $event->registrations()->exists(),
         ]);
+    }
+
+    /** Copy a form template (settings, privacy notice, questions) into this event's form. */
+    public function applyTemplate(Request $request, Event $event, FormTemplateApplier $applier)
+    {
+        $this->authorize('update', $event);
+        $template = FormTemplate::findOrFail($request->validate(['form_template_id' => ['required', 'string']])['form_template_id']);
+        $applier->apply($event, $template);
+
+        return back()->with('success', "Form template \"{$template->name}\" copied into this event. Edit it here without changing the template.");
     }
 
     public function update(Request $request, Event $event, RegistrationForm $form, AuditLogger $audit)

@@ -4,7 +4,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, Sid
 import { useCan } from '@/lib/ems';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Building2, CalendarDays, LayoutGrid, RefreshCw, ScrollText, Settings2, ShieldCheck, Users } from 'lucide-react';
+import { Armchair, Building2, CalendarDays, ClipboardList, LayoutGrid, RefreshCw, ScrollText, Settings2, ShieldCheck, Smartphone, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
@@ -17,7 +17,10 @@ export function AppSidebar() {
     // Configuration module: everything system-wide.
     const config: (NavItem & { show: boolean })[] = [
         { title: 'System settings', url: '/config/settings', icon: Settings2, show: can('settings.manage') },
-        { title: 'Venues & zones', url: '/config/venues', icon: Building2, show: can('events.manage') },
+        { title: 'Venues, zones & gates', url: '/config/venues', icon: Building2, show: can('events.manage') },
+        { title: 'Seating plans', url: '/config/seating-plans', icon: Armchair, show: can('gates.manage') },
+        { title: 'Registration forms', url: '/config/forms', icon: ClipboardList, show: can('events.manage') },
+        { title: 'Devices', url: '/config/devices', icon: Smartphone, show: can('devices.view') },
         { title: 'Users', url: '/config/users', icon: Users, show: can('users.manage') },
         { title: 'Roles & permissions', url: '/config/roles', icon: ShieldCheck, show: can('users.manage') },
         { title: 'Sync', url: '/config/sync', icon: RefreshCw, show: can('sync.manage') },

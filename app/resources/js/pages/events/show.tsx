@@ -31,6 +31,8 @@ interface Props {
         devices: number;
         public_url: string;
         registration_problems: string[];
+        seating_plan: string | null;
+        form_template: string | null;
     };
 }
 
@@ -77,6 +79,13 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                     Online registration is open.
                 </p>
             )}
+            <p className="text-sm">
+                Seating plan: <strong>{summary.seating_plan ?? 'none'}</strong> · Registration form template:{' '}
+                <strong>{summary.form_template ?? 'none'}</strong> ·{' '}
+                <a href={`/events/${event.id}/setup`} className="underline">
+                    Seating &amp; gates
+                </a>
+            </p>
             <p className="text-sm">
                 Public registration link:{' '}
                 <a href={summary.public_url} className="font-mono underline" target="_blank" rel="noreferrer">

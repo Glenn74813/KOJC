@@ -13,6 +13,7 @@ use App\Models\SeatGroupGateAccess;
 use App\Models\Ticket;
 use App\Models\TicketType;
 use App\Models\User;
+use App\Models\VenueGate;
 use App\Models\VenueZone;
 use App\Services\Credentials\KeyStore;
 use App\Support\Permissions;
@@ -66,10 +67,16 @@ class Scenario
         $venue = $s->event->venue;
         $s->vipZone = $venue->zones()->create(['code' => 'VIPZ', 'name' => 'VIP zone', 'capacity' => 10]);
         $s->mainZone = $venue->zones()->create(['code' => 'MAIN', 'name' => 'Main bowl', 'capacity' => 1300]);
-        $gate = fn ($code, $zone, $type = 'entry', $order = 0) => EventGate::create([
-            'event_id' => $s->event->id, 'gate_code' => $code, 'name' => "Gate {$code}", 'gate_type' => $type, 'sort_order' => $order,
-            'venue_zone_id' => $zone->id,
-        ]);
+        // Gates belong to the venue; the event uses linked copies (like the real app).
+        $gate = function ($code, $zone, $type = 'entry', $order = 0) use ($s, $venue) {
+            $vg = VenueGate::create(['venue_id' => $venue->id, 'venue_zone_id' => $zone->id, 'gate_code' => $code, 'name' => "Gate {$code}",
+                'gate_type' => $type, 'sort_order' => $order]);
+
+            return EventGate::create([
+                'event_id' => $s->event->id, 'venue_gate_id' => $vg->id, 'gate_code' => $code, 'name' => "Gate {$code}", 'gate_type' => $type,
+                'sort_order' => $order, 'venue_zone_id' => $zone->id,
+            ]);
+        };
         $s->g1 = $gate('G1', $s->vipZone, 'entry', 1);
         $s->g2 = $gate('G2', $s->mainZone, 'entry', 2);
         $s->g3 = $gate('G3', $s->mainZone, 'entry', 3);

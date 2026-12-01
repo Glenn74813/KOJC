@@ -32,6 +32,16 @@ class Event extends Model
         return $this->belongsTo(Venue::class);
     }
 
+    public function seatingPlan()
+    {
+        return $this->belongsTo(SeatingPlan::class);
+    }
+
+    public function formTemplate()
+    {
+        return $this->belongsTo(FormTemplate::class);
+    }
+
     public function sessions()
     {
         return $this->hasMany(EventSession::class)->orderBy('starts_at');

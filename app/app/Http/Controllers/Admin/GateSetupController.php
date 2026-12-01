@@ -3,14 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Setup\GateAccessManager;
+use App\Actions\Setup\SeatingPlanApplier;
+use App\Actions\Setup\VenueGateSync;
 use App\Actions\Setup\ZoneCapacity;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\GateRequest;
 use App\Http\Requests\Admin\SeatGroupRequest;
 use App\Models\Event;
 use App\Models\EventGate;
 use App\Models\SeatGroup;
 use App\Models\SeatGroupGateAccess;
+use App\Models\SeatingPlan;
 use App\Models\TicketType;
 use App\Services\AuditLogger;
 use Carbon\Carbon;
@@ -25,9 +27,12 @@ class GateSetupController extends Controller
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function index(Event $event)
+    public function index(Event $event, VenueGateSync $sync)
     {
         $this->authorize('view', $event);
+        if (! in_array($event->status, ['closed', 'archived'], true)) {
+            $sync->syncEvent($event);
+        }
         $now = now();
         $ticketStats = DB::table('tickets')->where('event_id', $event->id)
             ->selectRaw("seat_group_id, SUM(status = 'active') as active, SUM(status <> 'active') as inactive")
@@ -66,38 +71,41 @@ class GateSetupController extends Controller
             'zones' => $event->venue->zones()->orderBy('code')->get(['id', 'code', 'name', 'capacity'])
                 ->map(fn ($z) => $z->toArray() + ['used' => ZoneCapacity::eventUsage($z->id, $event->id)]),
             'venue' => $event->venue->only(['id', 'name', 'approved_capacity']),
+            'plans' => SeatingPlan::where('venue_id', $event->venue_id)->orderBy('name')->get(['id', 'name']),
+            'currentPlan' => $event->seatingPlan?->only(['id', 'name']),
+            'hasTickets' => $event->tickets()->exists(),
             'gateTypes' => EventGate::TYPES,
             'configuredCapacity' => $event->configuredCapacity(),
         ]);
     }
 
-    public function storeGate(GateRequest $request, Event $event)
-    {
-        $gate = $event->gates()->create($request->validated() + ['sort_order' => (int) $event->gates()->max('sort_order') + 1]);
-        $event->bumpConfigVersion();
-        $this->audit->log('gate.created', $gate, [], $request->validated(), null, $event->id);
-
-        return back()->with('success', "Gate {$gate->gate_code} created.");
-    }
-
-    public function updateGate(GateRequest $request, Event $event, EventGate $gate)
-    {
-        $this->audit->update($gate, $request->validated(), 'gate.updated', $request->input('reason'));
-        $event->bumpConfigVersion();
-
-        return back()->with('success', "Gate {$gate->gate_code} saved.");
-    }
-
-    public function reorderGates(Request $request, Event $event)
+    /** Gates are configured on the venue; an event can only switch its copy of a gate on or off. */
+    public function toggleGate(Request $request, Event $event, EventGate $gate)
     {
         $this->authorize('configureGates', $event);
-        $ids = $request->validate(['ids' => ['required', 'array'], 'ids.*' => ['string']])['ids'];
-        foreach ($ids as $i => $id) {
-            EventGate::where('event_id', $event->id)->whereKey($id)->update(['sort_order' => $i + 1]);
+        abort_unless($gate->event_id === $event->id, 404);
+        $status = $request->validate(['status' => ['required', Rule::in(['active', 'inactive'])]])['status'];
+        if ($status === 'active' && $gate->venueGate && $gate->venueGate->status !== 'active') {
+            return back()->with('error', "Gate {$gate->gate_code} is switched off for the whole venue (Configuration → Venues).");
         }
+        $this->audit->update($gate, ['status' => $status], 'gate.'.($status === 'active' ? 'enabled' : 'disabled'), $request->input('reason'));
         $event->bumpConfigVersion();
 
-        return back();
+        return back()->with('success', "Gate {$gate->gate_code} is ".($status === 'active' ? 'on' : 'off').' for this event.');
+    }
+
+    /** Copy a seating plan (seat groups, gate mapping, ticket types) into this event. */
+    public function applyPlan(Request $request, Event $event, SeatingPlanApplier $applier)
+    {
+        $this->authorize('configureGates', $event);
+        $plan = SeatingPlan::where('venue_id', $event->venue_id)->findOrFail($request->validate(['seating_plan_id' => ['required', 'string']])['seating_plan_id']);
+        try {
+            $applier->apply($event, $plan);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Seating plan \"{$plan->name}\" copied into this event. You can now adjust it here without changing the plan.");
     }
 
     public function storeSeatGroup(SeatGroupRequest $request, Event $event)

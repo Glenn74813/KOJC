@@ -29,15 +29,9 @@ class GateAccessManager
         if (! $group->venue_zone_id) {
             throw new InvalidArgumentException("Seat group {$group->name} has no zone yet. Edit it and choose a zone first.");
         }
-        // A gate admits one zone only. A free gate from another zone moves to this zone;
-        // a gate still used by another zone's seat groups must be released first.
-        $moveGate = $gate->venue_zone_id !== $group->venue_zone_id;
-        if ($moveGate) {
-            $users = self::activeUsers($gate)->filter(fn ($a) => $a->seatGroup->venue_zone_id !== $group->venue_zone_id);
-            if ($users->isNotEmpty()) {
-                $names = $users->map(fn ($a) => $a->seatGroup->name)->unique()->implode(', ');
-                throw new InvalidArgumentException("Gate {$gate->gate_code} is used by {$names} (another zone). Remove it there first (× on that seat group's gate), then add it here.");
-            }
+        // A gate admits one zone only; its zone is set on the venue (Configuration -> Venues).
+        if ($gate->venue_zone_id !== $group->venue_zone_id) {
+            throw new InvalidArgumentException("Gate {$gate->gate_code} serves another zone. Change the gate's zone in Configuration → Venues, zones & gates, then map it here.");
         }
         if ($until && $from && $until <= $from) {
             throw new InvalidArgumentException('End must be after start.');
@@ -47,13 +41,7 @@ class GateAccessManager
             throw new InvalidArgumentException('A reason is required for temporary reassignments.');
         }
 
-        return DB::transaction(function () use ($group, $gate, $primary, $from, $until, $reason, $temporary, $moveGate) {
-            if ($moveGate) {
-                $fromZone = $gate->venue_zone_id;
-                $gate->update(['venue_zone_id' => $group->venue_zone_id]);
-                $this->audit->log('gate.zone_moved', $gate, ['venue_zone_id' => $fromZone], ['venue_zone_id' => $group->venue_zone_id],
-                    "Mapped to seat group {$group->code}", $group->event_id);
-            }
+        return DB::transaction(function () use ($group, $gate, $primary, $from, $until, $reason, $temporary) {
             if ($primary && ! $temporary) {
                 // Replace the current permanent primary gate.
                 SeatGroupGateAccess::where('seat_group_id', $group->id)->where('is_primary', true)->whereNull('effective_until')

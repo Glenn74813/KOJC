@@ -18,11 +18,10 @@ export default function EventLayout({ event, title, children, actions }: { event
     const base = `/events/${event.id}`;
     const tabs = [
         { href: base, label: 'Overview', show: true },
-        { href: `${base}/setup`, label: 'Gates & seat groups', show: can('events.view') },
+        { href: `${base}/setup`, label: 'Seating & gates', show: can('events.view') },
         { href: `${base}/form`, label: 'Registration form', show: can('events.manage') },
         { href: `${base}/registrations`, label: 'Registrations', show: can('registrations.view') },
         { href: `${base}/imports`, label: 'CSV import', show: can('imports.manage') },
-        { href: `${base}/devices`, label: 'Devices', show: can('devices.view') },
         { href: `${base}/live`, label: 'Live', show: can('dashboard.view') },
         { href: `${base}/reports`, label: 'Reports', show: can('reports.view') },
         { href: `${base}/kiosk`, label: 'Walk-in kiosk', show: can('kiosk.use') },

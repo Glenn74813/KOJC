@@ -1,5 +1,5 @@
+import ConfigLayout from '@/components/ems/config-layout';
 import { Battery, DeviceFlags } from '@/components/ems/device-flags';
-import EventLayout from '@/components/ems/event-layout';
 import { Field, NativeSelect } from '@/components/ems/field';
 import { Section, StatCard, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ interface Device {
     gate: { id: string; label: string } | null;
     staff: string | null;
     flags: string[];
+    event: string | null;
 }
 interface Invitation {
     id: string;
@@ -36,7 +37,9 @@ interface Invitation {
     code_hint: string;
 }
 interface Props {
-    event: { id: string; name: string; config_version: number };
+    events: { id: string; name: string; status: string }[];
+    event: { id: string; name: string; config_version: number } | null;
+    scope: 'event' | 'all';
     devices: Device[];
     invitations: Invitation[];
     gates: { id: string; gate_code: string; name: string; status: string }[];
@@ -46,22 +49,43 @@ interface Props {
     pairing: { code: string; qr: string; expires_at: string; label: string | null } | null;
 }
 
-export default function Devices({ event, devices, invitations, gates, staff, canEnroll, pairing }: Props) {
+export default function Devices({ events, event, scope, devices, invitations, gates, staff, canEnroll, pairing }: Props) {
     const tz = useTz();
-    const base = `/events/${event.id}/devices`;
+    const base = event ? `/config/devices/${event.id}` : '';
+    const go = (params: Record<string, string>) =>
+        router.get('/config/devices', { event: event?.id ?? '', scope, ...params }, { preserveState: false });
     const invite = useForm({ gate_id: '', staff_user_id: '', label: '', ttl_minutes: 30, device_type: 'scanner' });
     const attention = devices.filter((d) => d.flags.length > 0);
 
     return (
-        <EventLayout
-            event={event}
+        <ConfigLayout
             title="Devices"
+            description="Every scanner phone and kiosk: enroll them with a pairing code, assign them to an event gate and operator, and watch their health."
             actions={
                 <Button variant="outline" onClick={() => router.reload()}>
                     Refresh
                 </Button>
             }
         >
+            <div className="flex flex-wrap items-end gap-3">
+                <Field label="Event" id="d_event">
+                    <NativeSelect
+                        id="d_event"
+                        className="w-72"
+                        value={event?.id ?? ''}
+                        onChange={(v) => go({ event: v })}
+                        options={events.map((e) => ({ value: e.id, label: e.name }))}
+                    />
+                </Field>
+                <div className="flex gap-1">
+                    <Button size="sm" variant={scope === 'event' ? 'default' : 'outline'} onClick={() => go({ scope: 'event' })}>
+                        At this event
+                    </Button>
+                    <Button size="sm" variant={scope === 'all' ? 'default' : 'outline'} onClick={() => go({ scope: 'all' })}>
+                        All devices
+                    </Button>
+                </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-4">
                 <StatCard label="Registered phones" value={devices.length} />
                 <StatCard label="Need attention" value={attention.length} tone={attention.length ? 'warn' : 'good'} />
@@ -70,7 +94,7 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                     value={n(devices.reduce((s, d) => s + d.pending_queue_count, 0))}
                     tone={devices.some((d) => d.pending_queue_count) ? 'warn' : undefined}
                 />
-                <StatCard label="Current config version" value={event.config_version} sub="Phones below this are stale" />
+                <StatCard label="Current config version" value={event?.config_version ?? '—'} sub="Phones below this are stale" />
             </div>
 
             {pairing && (
@@ -86,9 +110,9 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                 </div>
             )}
 
-            {canEnroll && (
+            {canEnroll && event && (
                 <Section
-                    title="Enroll a phone"
+                    title={`Enroll a phone for ${event.name}`}
                     description="Creates a single-use, time-limited pairing code. Staff login alone never authorizes an unknown phone."
                 >
                     <form
@@ -149,7 +173,7 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                 </Section>
             )}
 
-            <Section title="Registered phones">
+            <Section title={scope === 'all' ? 'All devices' : `Devices at ${event?.name ?? '—'}`}>
                 <Table
                     head={['Device', 'Gate / operator', 'Status', 'Health', 'Battery', 'Queue', 'Tickets', 'Config', 'Last seen', 'Last sync']}
                     empty={devices.length === 0}
@@ -166,6 +190,7 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                                 </div>
                             </td>
                             <td>
+                                {d.event && <div className="text-muted-foreground text-xs">{d.event}</div>}
                                 {d.gate?.label ?? <span className="text-amber-700">no gate</span>}
                                 {d.staff && <div className="text-muted-foreground text-xs">{d.staff}</div>}
                             </td>
@@ -188,34 +213,36 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                 </Table>
             </Section>
 
-            <Section title="Recent pairing codes">
-                <Table head={['Code', 'Label', 'Gate', 'Type', 'State', 'Failed tries', 'Expires', '']} empty={invitations.length === 0}>
-                    {invitations.map((i) => (
-                        <tr key={i.id}>
-                            <td className="font-mono">{i.code_hint}</td>
-                            <td>{i.label}</td>
-                            <td>{i.gate}</td>
-                            <td>{i.device_type}</td>
-                            <td>
-                                <StatusBadge status={i.state} />
-                            </td>
-                            <td>{i.failed_attempts}</td>
-                            <td>{fmtDate(i.expires_at, tz)}</td>
-                            <td className="text-right">
-                                {i.state === 'open' && canEnroll && (
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() => router.delete(`${base}/invitations/${i.id}`, { preserveScroll: true })}
-                                    >
-                                        Revoke
-                                    </Button>
-                                )}
-                            </td>
-                        </tr>
-                    ))}
-                </Table>
-            </Section>
-        </EventLayout>
+            {event && (
+                <Section title={`Recent pairing codes for ${event.name}`}>
+                    <Table head={['Code', 'Label', 'Gate', 'Type', 'State', 'Failed tries', 'Expires', '']} empty={invitations.length === 0}>
+                        {invitations.map((i) => (
+                            <tr key={i.id}>
+                                <td className="font-mono">{i.code_hint}</td>
+                                <td>{i.label}</td>
+                                <td>{i.gate}</td>
+                                <td>{i.device_type}</td>
+                                <td>
+                                    <StatusBadge status={i.state} />
+                                </td>
+                                <td>{i.failed_attempts}</td>
+                                <td>{fmtDate(i.expires_at, tz)}</td>
+                                <td className="text-right">
+                                    {i.state === 'open' && canEnroll && (
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => router.delete(`${base}/invitations/${i.id}`, { preserveScroll: true })}
+                                        >
+                                            Revoke
+                                        </Button>
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+                    </Table>
+                </Section>
+            )}
+        </ConfigLayout>
     );
 }

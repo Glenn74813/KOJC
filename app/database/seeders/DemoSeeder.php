@@ -2,11 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Setup\FormTemplateApplier;
+use App\Actions\Setup\SeatingPlanApplier;
 use App\Models\Event;
-use App\Models\EventGate;
-use App\Models\RegistrationForm;
+use App\Models\FormTemplate;
 use App\Models\SeatGroup;
-use App\Models\SeatGroupGateAccess;
+use App\Models\SeatingPlan;
 use App\Models\TicketType;
 use App\Models\User;
 use App\Models\Venue;
@@ -62,6 +63,45 @@ class DemoSeeder extends Seeder
             'GA' => ['General Admission', 44200],
         ])->map(fn ($z, $code) => $venue->zones()->updateOrCreate(['code' => $code], ['name' => $z[0], 'capacity' => (int) floor($z[1] * $scale)]));
 
+        // Gates belong to the venue (Configuration -> Venues, zones & gates).
+        $gateZone = fn (int $i) => match (true) {
+            $i === 1 => 'VIP', $i === 2 => 'UBX', $i <= 6 => 'LB', default => 'GA'
+        };
+        $venueGates = [];
+        foreach (range(1, 10) as $i) {
+            $venueGates[$i] = $venue->gates()->updateOrCreate(['gate_code' => "G{$i}"], ['name' => "Gate {$i}", 'gate_type' => 'entry', 'sort_order' => $i, 'venue_zone_id' => $zones[$gateZone($i)]->id]);
+        }
+        $venue->gates()->updateOrCreate(['gate_code' => 'X1'], ['name' => 'Main exit', 'gate_type' => 'exit', 'sort_order' => 11, 'venue_zone_id' => $zones['GA']->id]);
+        $venue->gates()->updateOrCreate(['gate_code' => 'C1'], ['name' => 'VIP lounge checkpoint', 'gate_type' => 'internal_checkpoint', 'sort_order' => 12, 'venue_zone_id' => $zones['VIP']->id]);
+
+        // A reusable seating plan (Configuration -> Seating plans): one seat group per zone.
+        $seatingPlan = SeatingPlan::create(['venue_id' => $venue->id, 'name' => 'Standard 4-zone plan', 'description' => 'One seat group per zone; walk-ins in General Admission.']);
+        $planRows = [
+            ['VIP', 'VIP', 500, 'VIP', [1], false, '#a855f7'],
+            ['Upper Box', 'UBX', 300, 'UBX', [2], false, '#f59e0b'],
+            ['Lower Box', 'LB', 30000, 'LB', [3, 4, 5, 6], false, '#2563eb'],
+            ['General Admission', 'GA', 44200, 'GA', [7, 8, 9, 10], true, '#16a34a'],
+        ];
+        $planGroups = [];
+        foreach ($planRows as $i => [$name, $code, $cap, $zone, $gateNos, $walkin, $color]) {
+            $pg = $seatingPlan->groups()->create(['venue_zone_id' => $zones[$zone]->id, 'code' => $code, 'name' => $name, 'capacity' => (int) floor($cap * $scale),
+                'allow_walkin' => $walkin, 'color' => $color, 'sort_order' => $i]);
+            foreach ($gateNos as $j => $no) {
+                $pg->gates()->create(['venue_gate_id' => $venueGates[$no]->id, 'is_primary' => $j === 0]);
+            }
+            $planGroups[$code] = $pg;
+        }
+        $seatingPlan->ticketTypes()->create(['code' => 'REG', 'name' => 'Regular', 'default_group_id' => $planGroups['GA']->id]);
+        $seatingPlan->ticketTypes()->create(['code' => 'WALKIN', 'name' => 'Walk-in', 'is_walkin' => true, 'default_group_id' => $planGroups['GA']->id]);
+
+        // A reusable registration form (Configuration -> Registration forms).
+        $formTemplate = FormTemplate::firstOrCreate(['name' => 'Standard registration'], [
+            'max_group_size' => 10, 'consent_text' => 'I consent to the processing of my personal data for this event under RA 10173.',
+        ]);
+        if (! $formTemplate->fields()->exists()) {
+            $formTemplate->fields()->create(['key' => 'local_church', 'label' => 'Local church / congregation', 'type' => 'text', 'applies_to' => 'each_attendee', 'sort_order' => 1]);
+        }
+
         $event = Event::create([
             'venue_id' => $venue->id,
             'name' => 'Demo Grand Event '.now()->format('Y'),
@@ -76,40 +116,12 @@ class DemoSeeder extends Seeder
         if ($loadTest) {
             $event->update(['capacity_override' => true, 'capacity_override_reason' => 'Load-test data (DEMO_LOADTEST=1), not a real seating plan']);
         }
-
-        // Every gate belongs to a zone and only admits seat groups of that zone.
-        $gateZone = fn (int $i) => match (true) {
-            $i === 1 => 'VIP', $i === 2 => 'UBX', $i <= 6 => 'LB', default => 'GA'
-        };
-        $gates = [];
-        foreach (range(1, 10) as $i) {
-            $gates[$i] = EventGate::create(['event_id' => $event->id, 'gate_code' => "G{$i}", 'name' => "Gate {$i}", 'gate_type' => 'entry', 'sort_order' => $i,
-                'venue_zone_id' => $zones[$gateZone($i)]->id]);
-        }
-        EventGate::create(['event_id' => $event->id, 'gate_code' => 'X1', 'name' => 'Main exit', 'gate_type' => 'exit', 'sort_order' => 11, 'venue_zone_id' => $zones['GA']->id]);
-        EventGate::create(['event_id' => $event->id, 'gate_code' => 'C1', 'name' => 'VIP lounge checkpoint', 'gate_type' => 'internal_checkpoint', 'sort_order' => 12, 'venue_zone_id' => $zones['VIP']->id]);
-
-        // name, code, capacity, zone, gates (first = primary), walk-ins
-        $plan = [
-            ['VIP', 'VIP', 500, 'VIP', [1], false],
-            ['Upper Box', 'UBX', 300, 'UBX', [2], false],
-            ['Lower Box', 'LB', 30000, 'LB', [3, 4, 5, 6], false],
-            ['General Admission', 'GA', 44200, 'GA', [7, 8, 9, 10], true],
-        ];
-        $groups = [];
-        foreach ($plan as $i => [$name, $code, $cap, $zone, $gateNos, $walkin]) {
-            $cap = (int) floor($cap * $scale);
-            $g = SeatGroup::create(['event_id' => $event->id, 'venue_zone_id' => $zones[$zone]->id, 'code' => $code, 'name' => $name, 'capacity' => $cap, 'allow_walkin' => $walkin, 'sort_order' => $i,
-                'color' => ['#a855f7', '#f59e0b', '#2563eb', '#16a34a'][$i]]);
-            foreach ($gateNos as $j => $no) {
-                SeatGroupGateAccess::create(['seat_group_id' => $g->id, 'gate_id' => $gates[$no]->id, 'is_primary' => $j === 0]);
-            }
-            $groups[] = ['model' => $g, 'primary' => $gates[$gateNos[0]]->id];
-        }
-        $regular = TicketType::create(['event_id' => $event->id, 'code' => 'REG', 'name' => 'Regular', 'default_seat_group_id' => $groups[3]['model']->id]);
-        TicketType::create(['event_id' => $event->id, 'code' => 'WALKIN', 'name' => 'Walk-in', 'is_walkin' => true, 'default_seat_group_id' => $groups[3]['model']->id]);
-        RegistrationForm::create(['event_id' => $event->id, 'ticket_type_id' => $regular->id, 'name' => 'Registration', 'max_group_size' => 10,
-            'consent_text' => 'I consent to the processing of my personal data for this event under RA 10173.']);
+        // The event copies the pre-created configuration.
+        app(FormTemplateApplier::class)->apply($event, $formTemplate);
+        app(SeatingPlanApplier::class)->apply($event, $seatingPlan);
+        $regular = TicketType::where('event_id', $event->id)->where('code', 'REG')->firstOrFail();
+        $groups = SeatGroup::where('event_id', $event->id)->orderBy('sort_order')->get()
+            ->map(fn ($g) => ['model' => $g, 'primary' => $g->primaryGate()?->id])->all();
 
         // Demo staff
         $sup = User::firstOrCreate(['email' => 'supervisor@kojc-ems.test'], ['name' => 'Gate Supervisor', 'password' => 'password123', 'status' => 'active', 'email_verified_at' => now()]);

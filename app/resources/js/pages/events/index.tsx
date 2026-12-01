@@ -1,5 +1,6 @@
-import { EventFormFields, emptyEvent, eventPayload } from '@/components/ems/event-form';
+import { EventFormFields, emptyEvent, eventPayload, type EventFormData } from '@/components/ems/event-form';
 import { PageShell } from '@/components/ems/event-layout';
+import { Field, NativeSelect } from '@/components/ems/field';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, useCan, useTz } from '@/lib/ems';
@@ -23,13 +24,21 @@ interface Props {
     statuses: string[];
     policies: string[];
     defaults: { reentry_policy: string; duplicate_window_seconds: number; device_lease_hours: number };
+    plans: { id: string; name: string; venue_id: string }[];
+    templates: { id: string; name: string }[];
 }
 
-export default function EventsIndex({ events, venues, statuses, policies, defaults }: Props) {
+export default function EventsIndex({ events, venues, statuses, policies, defaults, plans, templates }: Props) {
     const tz = useTz();
     const can = useCan();
     const [open, setOpen] = useState(false);
-    const form = useForm({ ...emptyEvent(venues[0]?.id ?? '', venues[0]?.approved_capacity ?? 75000), ...defaults });
+    const form = useForm<EventFormData>({
+        ...emptyEvent(venues[0]?.id ?? '', venues[0]?.approved_capacity ?? 75000),
+        ...defaults,
+        seating_plan_id: '',
+        form_template_id: '',
+    });
+    const venuePlans = plans.filter((p) => p.venue_id === form.data.venue_id);
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -56,6 +65,48 @@ export default function EventsIndex({ events, venues, statuses, policies, defaul
                 <Section title="New event">
                     <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
                         <EventFormFields form={form} venues={venues} statuses={statuses} policies={policies} autoSlug />
+                        <div className="bg-muted/40 grid gap-4 rounded-lg p-3 md:col-span-2 md:grid-cols-2">
+                            <p className="text-muted-foreground text-sm md:col-span-2">
+                                Pre-created configuration (optional). The event gets its own copy that you can adjust later. Gates always come from
+                                the venue.
+                            </p>
+                            <Field
+                                label="Seating plan"
+                                id="seating_plan_id"
+                                error={form.errors.seating_plan_id}
+                                hint={
+                                    venuePlans.length === 0
+                                        ? 'No seating plan for this venue yet (Configuration → Seating plans).'
+                                        : 'Seat groups, gate mapping and ticket types.'
+                                }
+                            >
+                                <NativeSelect
+                                    id="seating_plan_id"
+                                    value={String(form.data.seating_plan_id)}
+                                    onChange={(v) => form.setData('seating_plan_id', v)}
+                                    options={venuePlans.map((p) => ({ value: p.id, label: p.name }))}
+                                    placeholder="None — set up later"
+                                />
+                            </Field>
+                            <Field
+                                label="Registration form"
+                                id="form_template_id"
+                                error={form.errors.form_template_id}
+                                hint={
+                                    templates.length === 0
+                                        ? 'No form templates yet (Configuration → Registration forms).'
+                                        : 'Privacy notice, settings and questions.'
+                                }
+                            >
+                                <NativeSelect
+                                    id="form_template_id"
+                                    value={String(form.data.form_template_id)}
+                                    onChange={(v) => form.setData('form_template_id', v)}
+                                    options={templates.map((t) => ({ value: t.id, label: t.name }))}
+                                    placeholder="None — default form"
+                                />
+                            </Field>
+                        </div>
                         <div className="md:col-span-2">
                             <Button disabled={form.processing}>Create event</Button>
                         </div>
