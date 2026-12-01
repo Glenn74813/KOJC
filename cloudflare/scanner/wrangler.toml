@@ -1,0 +1,10 @@
+# Cloudflare Pages project for the scanner PWA (demo): https://<name>.pages.dev, real HTTPS so phone cameras work.
+# Change `name` if it is taken; the scripts read it from this file.
+name = "kojc-ems-scanner"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"
+
+# /api/* (the device API) goes to the gateway Worker; everything else is the built PWA.
+[[services]]
+binding = "GATEWAY"
+service = "kojc-ems-gateway"

@@ -1,0 +1,10 @@
+# Cloudflare Pages project for the KOJC EMS admin + public registration (demo): https://<name>.pages.dev.
+# Change `name` if it is taken; the scripts read it from this file.
+name = "kojc-ems"
+pages_build_output_dir = "static"
+compatibility_date = "2026-11-01"
+
+# Every page is served by Laravel on the host PC: functions/_middleware.js hands requests to the gateway Worker.
+[[services]]
+binding = "GATEWAY"
+service = "kojc-ems-gateway"

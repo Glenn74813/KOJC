@@ -1,0 +1,47 @@
+// Runs for every request to the admin site. Everything is served by Laravel on the host PC (via the gateway
+// Worker), behind a site passcode, except what attendees need without one: the public registration form (/e/*),
+// signed ticket links (/t/*), the home page and static assets.
+// The passcode matters because the demo accounts use a shared test password. DEMO_PASSCODE is a Pages secret set
+// by cloudflare/deploy.sh; without it the site is open.
+
+const PUBLIC = /^\/($|e\/|t\/|build\/|[^/]+\.(png|svg|ico|jpg|webp|txt|webmanifest)$)/;
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const passcode = (env.DEMO_PASSCODE || '').trim();
+  if (passcode && !PUBLIC.test(url.pathname) && !(await authorized(request, passcode))) {
+    return new Response('The KOJC EMS demo admin needs a passcode. Ask the person who shared this link.', {
+      status: 401,
+      headers: {
+        'WWW-Authenticate': 'Basic realm="KOJC EMS demo", charset="UTF-8"',
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+      },
+    });
+  }
+  return env.GATEWAY.fetch(request);
+}
+
+async function authorized(request, passcode) {
+  const header = request.headers.get('Authorization') || '';
+  if (!header.startsWith('Basic ')) return false;
+  let decoded;
+  try {
+    decoded = atob(header.slice(6));
+  } catch {
+    return false;
+  }
+  return equal(decoded.slice(decoded.indexOf(':') + 1), passcode);
+}
+
+// Compares without returning early, so response time does not reveal the passcode.
+async function equal(a, b) {
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([crypto.subtle.digest('SHA-256', enc.encode(a)), crypto.subtle.digest('SHA-256', enc.encode(b))]);
+  const x = new Uint8Array(ha);
+  const y = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}

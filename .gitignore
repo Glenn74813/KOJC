@@ -6,3 +6,9 @@ deploy/dev/.env
 deploy/onsite/.env
 *.key
 *.pem
+
+# Cloudflare demo (cloudflare/README.md): wrangler, build output, secrets and logs
+cloudflare/node_modules/
+cloudflare/scanner/dist/
+cloudflare/**/.wrangler/
+.local/

@@ -1,0 +1,8 @@
+{
+  "name": "kojc-ems-cloudflare-demo",
+  "private": true,
+  "description": "Wrangler for the online demo (cloudflare/README.md)",
+  "devDependencies": {
+    "wrangler": "4.50.0"
+  }
+}

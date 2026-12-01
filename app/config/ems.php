@@ -52,6 +52,9 @@ return [
     | Dev LAN mode uses the Docker network (172.16.0.0/12). Leave empty when PHP is
     | reached directly (php-fpm behind nginx via FastCGI needs nothing here).
     */
+    // Online demo through Cloudflare (cloudflare/README.md): file holding the gateway Worker's key.
+    'cloudflare_gateway_key_file' => env('EMS_CLOUDFLARE_GATEWAY_KEY_FILE', base_path('../.local/cloudflare-demo/gateway-key')),
+
     'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),
 
     'tickets' => [
