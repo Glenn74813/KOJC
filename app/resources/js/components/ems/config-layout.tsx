@@ -37,7 +37,7 @@ export default function ConfigLayout({ title, description, children, actions }: 
                     </div>
                     {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
                 </div>
-                <nav className="flex gap-1 overflow-x-auto border-b" aria-label="Configuration sections">
+                <nav className="flex flex-wrap gap-1 border-b" aria-label="Configuration sections">
                     {tabs.map((t) => (
                         <Link
                             key={t.href}

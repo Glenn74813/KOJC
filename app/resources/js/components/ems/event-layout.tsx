@@ -45,7 +45,7 @@ export default function EventLayout({ event, title, children, actions }: { event
                     </div>
                     {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
                 </div>
-                <nav className="flex gap-1 overflow-x-auto border-b" aria-label="Event sections">
+                <nav className="flex flex-wrap gap-1 border-b" aria-label="Event sections">
                     {tabs
                         .filter((t) => t.show)
                         .map((t) => {
