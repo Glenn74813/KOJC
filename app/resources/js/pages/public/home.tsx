@@ -21,7 +21,7 @@ export default function Home({ events }: { events: E[] }) {
                         <div className="text-sm text-slate-600">{fmtDate(e.starts_at)}</div>
                         <div className="mt-3 flex gap-3 text-sm">
                             {e.open ? (
-                                <a href={`/e/${e.slug}`} className="bg-brand hover:bg-brand-dark rounded-lg px-4 py-2 text-white">
+                                <a href={`/e/${e.slug}?register=1`} className="bg-brand hover:bg-brand-dark rounded-lg px-4 py-2 text-white">
                                     Register
                                 </a>
                             ) : (

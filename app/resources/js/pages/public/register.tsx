@@ -1,7 +1,9 @@
 import PublicLayout from '@/components/ems/public-layout';
 import InputError from '@/components/input-error';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fmtDate } from '@/lib/ems';
 import { useForm } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 
 interface FieldDef {
     key: string;
@@ -41,6 +43,13 @@ const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 te
 export default function Register({ event, open, notice, form, fields }: Props) {
     const f = useForm<RegForm>({ leader: blank(), members: [], consent: false, website: '' });
     const errors = f.errors as Record<string, string>;
+    // The form opens in a modal: straight away when coming from "Register" on the events list (?register),
+    // and it stays open while there are errors to fix.
+    const [modal, setModal] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('register'));
+    const hasErrors = Object.keys(f.errors).length > 0;
+    useEffect(() => {
+        if (hasErrors) setModal(true);
+    }, [hasErrors]);
 
     if (!open || !form) {
         return (
@@ -177,85 +186,115 @@ export default function Register({ event, open, notice, form, fields }: Props) {
                 <p className="mt-2 text-sm text-slate-600">Registration closes {fmtDate(event.registration_closes_at)}.</p>
             )}
 
-            <form
-                className="mt-6 space-y-6"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    f.post(`/e/${event.slug}`);
-                }}
-            >
-                <input
-                    type="text"
-                    name="website"
-                    value={f.data.website}
-                    onChange={(e) => f.setData('website', e.target.value)}
-                    className="hidden"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    aria-hidden="true"
-                />
-                <fieldset className="rounded-xl border bg-white p-4">
-                    <legend className="px-1 font-semibold">{form.max_group_size > 1 ? 'Your details (group leader)' : 'Your details'}</legend>
-                    {personFields('leader')}
-                </fieldset>
-
-                {f.data.members.map((_, i) => (
-                    <fieldset key={i} className="rounded-xl border bg-white p-4">
-                        <legend className="px-1 font-semibold">Group member {i + 2}</legend>
-                        {personFields(i)}
-                        <button
-                            type="button"
-                            className="mt-2 text-sm text-red-700 underline"
-                            onClick={() =>
-                                f.setData(
-                                    'members',
-                                    f.data.members.filter((__, j) => j !== i),
-                                )
-                            }
-                        >
-                            Remove member
-                        </button>
-                    </fieldset>
-                ))}
-                {form.max_group_size > 1 && f.data.members.length < form.max_group_size - 1 && (
-                    <button
-                        type="button"
-                        className="rounded-lg border border-slate-400 px-4 py-2 text-sm"
-                        onClick={() => f.setData('members', [...f.data.members, blank()])}
-                    >
-                        + Add a group member ({f.data.members.length + 1}/{form.max_group_size})
-                    </button>
-                )}
-                <InputError message={errors.members} />
-
-                <div className="rounded-xl border bg-white p-4">
-                    <h2 className="font-semibold">Privacy notice</h2>
-                    <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{form.consent_text}</p>
-                    <label className="mt-3 flex items-start gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            className="mt-1 size-4"
-                            checked={f.data.consent}
-                            onChange={(e) => f.setData('consent', e.target.checked)}
-                        />
-                        I have read the privacy notice and agree.
-                    </label>
-                    <InputError message={errors.consent} />
-                </div>
-
-                {form.requires_approval && (
-                    <p className="text-sm text-slate-600">
-                        Registrations are reviewed by the organizers. You will receive your ticket by email (or by SMS if you give no email) once
-                        approved.
-                    </p>
-                )}
+            <div className="mt-6 rounded-xl border bg-white p-5 text-center">
+                <p className="text-slate-700">
+                    {form.max_group_size > 1
+                        ? `Register yourself, or your group of up to ${form.max_group_size} people, in one go.`
+                        : 'Register to get your ticket.'}
+                </p>
                 <button
-                    className="bg-brand hover:bg-brand-dark w-full rounded-xl px-4 py-3 text-lg font-semibold text-white disabled:opacity-50"
-                    disabled={f.processing}
+                    type="button"
+                    className="bg-brand hover:bg-brand-dark mt-4 w-full rounded-xl px-4 py-3 text-lg font-semibold text-white sm:w-auto sm:px-10"
+                    onClick={() => setModal(true)}
                 >
-                    {f.processing ? 'Submitting…' : 'Register'}
+                    Register now
                 </button>
-            </form>
+                <p className="mt-3 text-sm">
+                    <a href={`/e/${event.slug}/resend`} className="text-slate-600 underline">
+                        Already registered? Get your ticket again
+                    </a>
+                </p>
+            </div>
+
+            <Dialog open={modal} onOpenChange={(o) => !f.processing && setModal(o)}>
+                <DialogContent className="h-[100dvh] max-w-none overflow-y-auto rounded-none bg-slate-50 p-4 text-slate-900 sm:h-auto sm:max-h-[92vh] sm:max-w-2xl sm:rounded-xl sm:p-6">
+                    <DialogHeader>
+                        <DialogTitle className="pr-6 text-xl">Register – {event.name}</DialogTitle>
+                        <DialogDescription className="text-slate-600">
+                            {fmtDate(event.starts_at)} {event.venue && `· ${event.venue}`}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form
+                        className="space-y-6"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            f.post(`/e/${event.slug}`);
+                        }}
+                    >
+                        <input
+                            type="text"
+                            name="website"
+                            value={f.data.website}
+                            onChange={(e) => f.setData('website', e.target.value)}
+                            className="hidden"
+                            tabIndex={-1}
+                            autoComplete="off"
+                            aria-hidden="true"
+                        />
+                        <fieldset className="rounded-xl border bg-white p-4">
+                            <legend className="px-1 font-semibold">{form.max_group_size > 1 ? 'Your details (group leader)' : 'Your details'}</legend>
+                            {personFields('leader')}
+                        </fieldset>
+
+                        {f.data.members.map((_, i) => (
+                            <fieldset key={i} className="rounded-xl border bg-white p-4">
+                                <legend className="px-1 font-semibold">Group member {i + 2}</legend>
+                                {personFields(i)}
+                                <button
+                                    type="button"
+                                    className="mt-2 text-sm text-red-700 underline"
+                                    onClick={() =>
+                                        f.setData(
+                                            'members',
+                                            f.data.members.filter((__, j) => j !== i),
+                                        )
+                                    }
+                                >
+                                    Remove member
+                                </button>
+                            </fieldset>
+                        ))}
+                        {form.max_group_size > 1 && f.data.members.length < form.max_group_size - 1 && (
+                            <button
+                                type="button"
+                                className="rounded-lg border border-slate-400 px-4 py-2 text-sm"
+                                onClick={() => f.setData('members', [...f.data.members, blank()])}
+                            >
+                                + Add a group member ({f.data.members.length + 1}/{form.max_group_size})
+                            </button>
+                        )}
+                        <InputError message={errors.members} />
+
+                        <div className="rounded-xl border bg-white p-4">
+                            <h2 className="font-semibold">Privacy notice</h2>
+                            <p className="mt-1 text-sm whitespace-pre-line text-slate-700">{form.consent_text}</p>
+                            <label className="mt-3 flex items-start gap-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    className="mt-1 size-4"
+                                    checked={f.data.consent}
+                                    onChange={(e) => f.setData('consent', e.target.checked)}
+                                />
+                                I have read the privacy notice and agree.
+                            </label>
+                            <InputError message={errors.consent} />
+                        </div>
+
+                        {form.requires_approval && (
+                            <p className="text-sm text-slate-600">
+                                Registrations are reviewed by the organizers. You will receive your ticket by email (or by SMS if you give no email)
+                                once approved.
+                            </p>
+                        )}
+                        <button
+                            className="bg-brand hover:bg-brand-dark w-full rounded-xl px-4 py-3 text-lg font-semibold text-white disabled:opacity-50"
+                            disabled={f.processing}
+                        >
+                            {f.processing ? 'Submitting…' : 'Register'}
+                        </button>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </PublicLayout>
     );
 }
