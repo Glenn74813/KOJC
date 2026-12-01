@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Seat caps by zone:
- *   venue approved capacity >= sum of its zones' capacities
- *   zone capacity >= sum of the (active) seat groups placed in it, per event
+ *   venue approved capacity >= sum of its zones' seats
+ *   a zone (and an event's seats in it) can't drop below the tickets already issued in it
  */
 class ZoneCapacity
 {
@@ -18,17 +18,17 @@ class ZoneCapacity
             ->when($exceptZoneId, fn ($q) => $q->where('id', '!=', $exceptZoneId))->sum('capacity');
     }
 
-    /** Seats of the zone used by active seat groups of one event, optionally ignoring one seat group. */
-    public static function eventUsage(string $zoneId, string $eventId, ?string $exceptSeatGroupId = null): int
+    /** Most tickets any open event holds in the zone (the zone can't shrink below this). */
+    public static function maxIssued(string $zoneId): int
     {
-        return (int) DB::table('seat_groups')->where('venue_zone_id', $zoneId)->where('event_id', $eventId)->where('status', 'active')
-            ->when($exceptSeatGroupId, fn ($q) => $q->where('id', '!=', $exceptSeatGroupId))->sum('capacity');
+        return (int) DB::table('seat_groups as g')->join('events as e', 'e.id', '=', 'g.event_id')
+            ->where('g.venue_zone_id', $zoneId)->whereNotIn('e.status', ['closed', 'archived'])->max('g.allocated_count');
     }
 
-    /** Highest usage of the zone by any single event (a zone can't shrink below this). */
-    public static function maxEventUsage(string $zoneId): int
+    /** Most seats any open event uses in the zone (shown on the Zones tab). */
+    public static function maxEventSeats(string $zoneId): int
     {
-        return (int) DB::table('seat_groups')->where('venue_zone_id', $zoneId)->where('status', 'active')
-            ->groupBy('event_id')->selectRaw('SUM(capacity) as total')->pluck('total')->max();
+        return (int) DB::table('seat_groups as g')->join('events as e', 'e.id', '=', 'g.event_id')
+            ->where('g.venue_zone_id', $zoneId)->where('g.status', 'active')->whereNotIn('e.status', ['closed', 'archived'])->max('g.capacity');
     }
 }

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { META, ScannerDB, getMeta, setMeta, wipeDevice } from '../db'
 import { enqueue, nextBatch, removeAcked } from '../db/queue'
 import { putTickets, rowToTicket } from '../db/tickets'
-import type { CheckinEvent } from '../core/types'
+import type { CheckinEvent, TicketWireRow } from '../core/types'
 
 let database: ScannerDB
 
@@ -73,5 +73,16 @@ describe('offline storage (IndexedDB via Dexie)', () => {
     expect(await getMeta(META.deviceUuid, null, database)).toBe('uuid')
     expect(await getMeta(META.settings, null, database)).toEqual({ sound: false })
     expect(await getMeta(META.wipedReason, null, database)).toBe('DEVICE_LOST')
+  })
+})
+
+describe('seat numbers', () => {
+  it('keeps the seat of a numbered zone and leaves free seating without one', () => {
+    database = new ScannerDB('seat-mapping')
+    const base = ['t1', 'ABC', 'sg', 'tt', 'active', 1, 'Ana Reyes', null, null, false] as const
+    expect(rowToTicket([...base, 'GA-01234'] as unknown as TicketWireRow, 1).seat).toBe('GA-01234')
+    expect(rowToTicket([...base, null] as unknown as TicketWireRow, 1).seat).toBeUndefined()
+    // rows from a server that does not send seats yet
+    expect(rowToTicket([...base] as unknown as TicketWireRow, 1).seat).toBeUndefined()
   })
 })

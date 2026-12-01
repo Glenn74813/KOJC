@@ -53,7 +53,19 @@ export function StatCard({ label, value, sub, tone }: { label: string; value: Re
     );
 }
 
-export function Section({ title, description, actions, children, className }: { title: string; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Section({
+    title,
+    description,
+    actions,
+    children,
+    className,
+}: {
+    title: string;
+    description?: ReactNode;
+    actions?: ReactNode;
+    children: ReactNode;
+    className?: string;
+}) {
     return (
         <section className={cn('rounded-xl border p-4', className)}>
             <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
@@ -81,7 +93,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
                         ))}
                     </tr>
                 </thead>
-                <tbody className="[&>tr]:border-b [&>tr:last-child]:border-0 [&_td]:px-2 [&_td]:py-2 [&_td]:align-top">{children}</tbody>
+                <tbody className="[&_td]:px-2 [&_td]:py-2 [&_td]:align-top [&>tr]:border-b [&>tr:last-child]:border-0">{children}</tbody>
             </table>
             {empty && <p className="text-muted-foreground py-6 text-center text-sm">Nothing here yet.</p>}
         </div>
@@ -94,12 +106,18 @@ export function Flash() {
     return (
         <div className="space-y-2">
             {flash.success && (
-                <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+                <div
+                    role="status"
+                    className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+                >
                     {flash.success}
                 </div>
             )}
             {flash.error && (
-                <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100">
+                <div
+                    role="alert"
+                    className="rounded-lg border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900 dark:bg-red-950 dark:text-red-100"
+                >
                     {flash.error}
                 </div>
             )}
@@ -114,7 +132,15 @@ export function Flash() {
 export function Meter({ value, max, className, goal = false }: { value: number; max: number; className?: string; goal?: boolean }) {
     const ratio = max > 0 ? value / max : 0;
     const pct = Math.min(100, ratio * 100);
-    const color = goal ? (ratio > 1 ? 'bg-destructive' : 'bg-primary') : ratio >= 1 ? 'bg-destructive' : ratio >= 0.9 ? 'bg-amber-500' : 'bg-emerald-500';
+    const color = goal
+        ? ratio > 1
+            ? 'bg-destructive'
+            : 'bg-primary'
+        : ratio >= 1
+          ? 'bg-destructive'
+          : ratio >= 0.9
+            ? 'bg-amber-500'
+            : 'bg-emerald-500';
     return (
         <div className={cn('bg-muted h-2 w-full overflow-hidden rounded-full', className)} role="meter" aria-valuenow={value} aria-valuemax={max}>
             <div className={cn('h-full rounded-full', color)} style={{ width: `${pct}%` }} />

@@ -12,68 +12,45 @@ use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
- * Seat-group -> gate mapping. Rows are never deleted: ending a mapping sets
- * effective_until, so the full history stays auditable. Every change bumps the
- * event config_version so scanners refetch their signed configuration.
+ * Emergency gate changes: for a time window, let a zone's tickets in through a gate of another zone
+ * (or keep one of its own gates as a temporary extra). Permanent access is derived from the venue by
+ * EventSeating. Rows are never deleted: ending sets effective_until, so the history stays auditable.
+ * Every change bumps the event config version so scanners refetch their signed configuration.
  */
 class GateAccessManager
 {
     public function __construct(private AuditLogger $audit) {}
 
-    public function grant(
-        SeatGroup $group, EventGate $gate, bool $primary, ?CarbonInterface $from = null, ?CarbonInterface $until = null, ?string $reason = null,
-    ): SeatGroupGateAccess {
+    public function grantEmergency(SeatGroup $group, EventGate $gate, CarbonInterface $from, CarbonInterface $until, string $reason): SeatGroupGateAccess
+    {
         if ($group->event_id !== $gate->event_id) {
-            throw new InvalidArgumentException('Gate and seat group belong to different events.');
+            throw new InvalidArgumentException('Gate and zone belong to different events.');
         }
-        if (! $group->venue_zone_id) {
-            throw new InvalidArgumentException("Seat group {$group->name} has no zone yet. Edit it and choose a zone first.");
+        if ($gate->gate_type === 'exit') {
+            throw new InvalidArgumentException("Gate {$gate->gate_code} is exit-only.");
         }
-        // A gate admits one zone only; its zone is set on the venue (Configuration -> Venues).
-        if ($gate->venue_zone_id !== $group->venue_zone_id) {
-            throw new InvalidArgumentException("Gate {$gate->gate_code} serves another zone. Change the gate's zone in Configuration → Venues, zones & gates, then map it here.");
+        if ($until <= $from) {
+            throw new InvalidArgumentException('The end must be after the start.');
         }
-        if ($until && $from && $until <= $from) {
-            throw new InvalidArgumentException('End must be after start.');
+        if ($until->isPast()) {
+            throw new InvalidArgumentException('The end is already in the past.');
         }
-        $temporary = $until !== null;
-        if ($temporary && ! $reason) {
-            throw new InvalidArgumentException('A reason is required for temporary reassignments.');
+        if (trim($reason) === '') {
+            throw new InvalidArgumentException('A reason is required.');
         }
 
-        return DB::transaction(function () use ($group, $gate, $primary, $from, $until, $reason, $temporary) {
-            if ($primary && ! $temporary) {
-                // Replace the current permanent primary gate.
-                SeatGroupGateAccess::where('seat_group_id', $group->id)->where('is_primary', true)->whereNull('effective_until')
-                    ->update(['effective_until' => now()]);
-            }
+        return DB::transaction(function () use ($group, $gate, $from, $until, $reason) {
             $access = SeatGroupGateAccess::create([
-                'seat_group_id' => $group->id,
-                'gate_id' => $gate->id,
-                'is_primary' => $primary,
-                'effective_from' => $from,
-                'effective_until' => $until,
-                'reason' => $reason,
-                'authorized_by' => auth()->id(),
-                'created_by' => auth()->id(),
+                'seat_group_id' => $group->id, 'gate_id' => $gate->id, 'is_primary' => false,
+                'effective_from' => $from, 'effective_until' => $until, 'reason' => $reason,
+                'authorized_by' => auth()->id(), 'created_by' => auth()->id(),
             ]);
-            if ($primary && ! $temporary) {
-                $group->tickets()->where('status', 'active')->update(['assigned_gate_id' => $gate->id]);
-            }
-            $this->changed($group->event, $temporary ? 'gate_access.temporary_reassignment' : 'gate_access.granted', $access, [
-                'seat_group' => $group->code, 'gate' => $gate->gate_code, 'primary' => $primary,
-                'from' => $from?->toIso8601String(), 'until' => $until?->toIso8601String(),
+            $this->changed($group->event, 'gate_access.temporary_reassignment', $access, [
+                'zone' => $group->code, 'gate' => $gate->gate_code, 'from' => $from->toIso8601String(), 'until' => $until->toIso8601String(),
             ], $reason);
 
             return $access;
         });
-    }
-
-    /** Mappings of a gate that are in force now or later (open-ended or ending in the future). */
-    public static function activeUsers(EventGate $gate)
-    {
-        return SeatGroupGateAccess::with('seatGroup:id,name,code,venue_zone_id')->where('gate_id', $gate->id)
-            ->where(fn ($q) => $q->whereNull('effective_until')->orWhere('effective_until', '>', now()))->get();
     }
 
     public function end(SeatGroupGateAccess $access, ?string $reason = null): void
@@ -81,7 +58,7 @@ class GateAccessManager
         $access->update(['effective_until' => now()]);
         $access->load('seatGroup.event', 'gate');
         $this->changed($access->seatGroup->event, 'gate_access.ended', $access, [
-            'seat_group' => $access->seatGroup->code, 'gate' => $access->gate->gate_code,
+            'zone' => $access->seatGroup->code, 'gate' => $access->gate->gate_code,
         ], $reason);
     }
 

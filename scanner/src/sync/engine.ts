@@ -45,7 +45,7 @@ export interface HeartbeatResponse {
   lease_expires_at: string | null
 }
 
-const WIRE_COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin']
+const WIRE_COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin', 'seat']
 
 /** Re-orders rows if the server ever sends columns in a different order. */
 function normalizeRows(rows: TicketWireRow[], columns?: string[]): TicketWireRow[] {

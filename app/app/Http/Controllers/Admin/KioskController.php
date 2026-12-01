@@ -34,6 +34,7 @@ class KioskController extends Controller
                 'short_code' => $shown->short_code,
                 'status' => $shown->status,
                 'seat_group' => $shown->seatGroup->name,
+                'seat' => $shown->seat_label,
                 'gate' => $shown->assignedGate ? $shown->assignedGate->gate_code.' – '.$shown->assignedGate->name : null,
                 'qr_svg' => QrImage::svg($shown->qr_payload),
                 'barcode' => QrImage::code128PngDataUri($shown->short_code),
@@ -41,13 +42,12 @@ class KioskController extends Controller
             'recent' => Ticket::with('attendee:id,first_name,last_name', 'seatGroup:id,name')->where('event_id', $event->id)->where('is_walkin', true)
                 ->latest('issued_at')->limit(10)->get()
                 ->map(fn ($t) => ['id' => $t->id, 'short_code' => $t->short_code, 'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
-                    'seat_group' => $t->seatGroup->name, 'issued_at' => $t->issued_at, 'status' => $t->status]),
+                    'seat_group' => $t->seatGroup->name, 'seat' => $t->seat_label, 'issued_at' => $t->issued_at, 'status' => $t->status]),
             'event' => $event->only(['id', 'name', 'slug']),
             'seatGroups' => $event->seatGroups()->where('allow_walkin', true)->where('status', 'active')
-                ->get(['id', 'name', 'capacity', 'allocated_count']),
+                ->orderBy('sort_order')->get(['id', 'name', 'capacity', 'allocated_count', 'numbered']),
             'printer' => ['host' => config('ems.kiosk.printer_host'), 'port' => config('ems.kiosk.printer_port')],
             'canSign' => $keys->canSign('walkin'),
-            'hasWalkinType' => $event->ticketTypes()->where('is_walkin', true)->exists(),
             'last' => session('walkin'),
         ]);
     }
@@ -69,7 +69,7 @@ class KioskController extends Controller
         try {
             $ticket = $walkIn->handle($event, $data, SeatGroup::findOrFail($data['seat_group_id']));
         } catch (CapacityExceeded) {
-            return back()->with('error', 'That seat group is full.');
+            return back()->with('error', 'That zone is full.');
         } catch (\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }

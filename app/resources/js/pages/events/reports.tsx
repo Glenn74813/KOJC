@@ -103,8 +103,8 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
         >
             <p className="text-muted-foreground text-xs">Every export is recorded in the audit log (RA 10173).</p>
 
-            <Section title="Seat-group capacity">
-                <Table head={['Seat group', 'Capacity', 'Allocated', 'Issued', 'Checked in', 'Remaining', 'Cancelled / refunded / void']}>
+            <Section title="Seats per zone">
+                <Table head={['Zone', 'Seats', 'Allocated', 'Issued', 'Checked in', 'Remaining', 'Cancelled / refunded / void']}>
                     {seatGroups.map((s) => (
                         <tr key={s.id}>
                             <td>{s.name}</td>
@@ -121,7 +121,7 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
 
             <Section
                 title="Wrong-gate attempts"
-                description="Genuine tickets scanned at a gate their seat group may not use. Not counted as admissions."
+                description="Genuine tickets scanned at a gate their zone may not use. Not counted as admissions."
             >
                 <div className="grid gap-4 lg:grid-cols-3">
                     {(

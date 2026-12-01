@@ -24,21 +24,18 @@ interface Props {
     statuses: string[];
     policies: string[];
     defaults: { reentry_policy: string; duplicate_window_seconds: number; device_lease_hours: number };
-    plans: { id: string; name: string; venue_id: string }[];
     templates: { id: string; name: string }[];
 }
 
-export default function EventsIndex({ events, venues, statuses, policies, defaults, plans, templates }: Props) {
+export default function EventsIndex({ events, venues, statuses, policies, defaults, templates }: Props) {
     const tz = useTz();
     const can = useCan();
     const [open, setOpen] = useState(false);
     const form = useForm<EventFormData>({
         ...emptyEvent(venues[0]?.id ?? '', venues[0]?.approved_capacity ?? 75000),
         ...defaults,
-        seating_plan_id: '',
         form_template_id: '',
     });
-    const venuePlans = plans.filter((p) => p.venue_id === form.data.venue_id);
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -67,27 +64,9 @@ export default function EventsIndex({ events, venues, statuses, policies, defaul
                         <EventFormFields form={form} venues={venues} statuses={statuses} policies={policies} autoSlug />
                         <div className="bg-muted/40 grid gap-4 rounded-lg p-3 md:col-span-2 md:grid-cols-2">
                             <p className="text-muted-foreground text-sm md:col-span-2">
-                                Pre-created configuration (optional). The event gets its own copy that you can adjust later. Gates always come from
-                                the venue.
+                                Seating comes from the venue: every zone (with its seats and gates) is added to the event. Optionally start from a
+                                pre-made registration form; the event gets its own copy.
                             </p>
-                            <Field
-                                label="Seating plan"
-                                id="seating_plan_id"
-                                error={form.errors.seating_plan_id}
-                                hint={
-                                    venuePlans.length === 0
-                                        ? 'No seating plan for this venue yet (Configuration → Seating plans).'
-                                        : 'Seat groups, gate mapping and ticket types.'
-                                }
-                            >
-                                <NativeSelect
-                                    id="seating_plan_id"
-                                    value={String(form.data.seating_plan_id)}
-                                    onChange={(v) => form.setData('seating_plan_id', v)}
-                                    options={venuePlans.map((p) => ({ value: p.id, label: p.name }))}
-                                    placeholder="None — set up later"
-                                />
-                            </Field>
                             <Field
                                 label="Registration form"
                                 id="form_template_id"

@@ -27,11 +27,13 @@ class ApproveRegistration
         if (! in_array($registration->status, ['pending', 'waitlisted'], true)) {
             return $registration->status;
         }
-        $registration->loadMissing('form.ticketType', 'attendees', 'event');
-        $type ??= $registration->form?->ticketType
-            ?? TicketType::where('event_id', $registration->event_id)->where('is_walkin', false)->orderBy('created_at')->first();
-        if (! $type) {
-            throw new RuntimeException('The event has no ticket type configured.');
+        $registration->loadMissing('form.seatGroup', 'attendees', 'event');
+        $type ??= $registration->event->registrationTicketType();
+        // Seated in the form's zone (Registration form tab), else the biggest zone that is on.
+        $formZone = $registration->form?->seatGroup;
+        $seatGroup ??= ($formZone?->status === 'active' ? $formZone : null) ?? $registration->event->registrationSeatGroup();
+        if (! $type || ! $seatGroup) {
+            throw new RuntimeException('No zone is on for this event (Seating tab).');
         }
 
         try {

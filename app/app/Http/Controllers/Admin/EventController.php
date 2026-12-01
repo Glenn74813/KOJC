@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Setup\EventSeating;
 use App\Actions\Setup\FormTemplateApplier;
-use App\Actions\Setup\SeatingPlanApplier;
-use App\Actions\Setup\VenueGateSync;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\EventRequest;
 use App\Models\Event;
 use App\Models\EventSession;
 use App\Models\FormTemplate;
-use App\Models\SeatingPlan;
 use App\Models\Venue;
 use App\Services\AuditLogger;
 use Illuminate\Http\Request;
@@ -29,7 +27,6 @@ class EventController extends Controller
             'venues' => Venue::orderBy('name')->get(['id', 'name', 'approved_capacity']),
             'statuses' => Event::STATUSES,
             'policies' => Event::REENTRY_POLICIES,
-            'plans' => SeatingPlan::orderBy('name')->get(['id', 'name', 'venue_id']),
             'templates' => FormTemplate::orderBy('name')->get(['id', 'name']),
             'defaults' => [
                 'reentry_policy' => config('ems.events.default_reentry_policy'),
@@ -39,22 +36,18 @@ class EventController extends Controller
         ]);
     }
 
-    public function store(EventRequest $request, AuditLogger $audit, VenueGateSync $gates,
-        SeatingPlanApplier $plans, FormTemplateApplier $forms)
+    public function store(EventRequest $request, AuditLogger $audit, EventSeating $seating, FormTemplateApplier $forms)
     {
         $data = $request->validated();
-        $event = Event::create(collect($data)->except(['seating_plan_id', 'form_template_id'])->all());
+        $event = Event::create(collect($data)->except(['form_template_id'])->all());
         $audit->log('event.created', $event, [], $data, null, $event->id);
-        // Pre-created configuration: venue gates, seating plan, registration form.
-        $gates->syncEvent($event);
-        if (! empty($data['seating_plan_id'])) {
-            $plans->apply($event, SeatingPlan::findOrFail($data['seating_plan_id']));
-        }
+        // The venue's zones, seats and gates become the event's seating; then the chosen form template.
+        $seating->sync($event);
         if (! empty($data['form_template_id'])) {
             $forms->apply($event, FormTemplate::findOrFail($data['form_template_id']));
         }
 
-        return to_route('events.show', $event)->with('success', 'Event created. Next: add gates and seat groups.');
+        return to_route('events.show', $event)->with('success', 'Event created with the venue\'s zones and gates. Next: check the Seating tab.');
     }
 
     public function show(Event $event)
@@ -84,15 +77,24 @@ class EventController extends Controller
                 'devices' => DB::table('scanner_device_assignments')->where('event_id', $event->id)->where('status', 'active')->count(),
                 'public_url' => route('public.register', $event->slug),
                 'registration_problems' => $event->registrationProblems(),
-                'seating_plan' => $event->seatingPlan?->name,
                 'form_template' => $event->formTemplate?->name,
             ],
         ]);
     }
 
-    public function update(EventRequest $request, Event $event, AuditLogger $audit)
+    public function update(EventRequest $request, Event $event, AuditLogger $audit, EventSeating $seating)
     {
-        $audit->update($event, collect($request->validated())->except(['seating_plan_id', 'form_template_id'])->all(), 'event.updated', $request->input('capacity_override_reason'));
+        $data = collect($request->validated())->except(['form_template_id'])->all();
+        $venueChanged = $data['venue_id'] !== $event->venue_id;
+        $audit->update($event, $data, 'event.updated', $request->input('capacity_override_reason'));
+        if ($venueChanged) {
+            // No tickets yet (the request checks): start the seating again from the new venue.
+            foreach ($event->seatGroups()->get() as $group) {
+                EventSeating::deleteGroup($group);
+            }
+            $event->gates()->delete();
+        }
+        $seating->sync($event->fresh());
         $event->bumpConfigVersion();
 
         return back()->with('success', 'Event saved.');

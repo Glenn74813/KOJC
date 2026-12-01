@@ -26,6 +26,12 @@ class RegistrationForm extends Model
         return $this->belongsTo(TicketType::class);
     }
 
+    /** The zone (seat group) online registrations through this form are seated in. */
+    public function seatGroup()
+    {
+        return $this->belongsTo(SeatGroup::class);
+    }
+
     public function fields()
     {
         return $this->hasMany(RegistrationFormField::class, 'form_id')->orderBy('sort_order');

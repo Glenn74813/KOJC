@@ -7,7 +7,6 @@ use App\Exceptions\CapacityExceeded;
 use App\Models\Attendee;
 use App\Models\ImportBatch;
 use App\Models\SeatGroup;
-use App\Models\TicketType;
 use App\Support\BlindIndex;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Storage;
@@ -16,13 +15,15 @@ use Throwable;
 
 /**
  * CSV bulk import. Columns (header row required):
- *   first_name, last_name, phone, email, seat_group_code, ticket_type_code, group_ref
+ *   first_name, last_name, phone, email, zone_code, group_ref
+ * zone_code = the zone to seat the row in (blank = the registration form's zone). Older files may call it
+ * seat_group_code; a ticket_type_code column is ignored.
  * Rows sharing a group_ref become one group registration; the first row is the leader.
  * Step 1 validate() writes a downloadable report. Step 2 commit() creates registrations.
  */
 class AttendeeImporter
 {
-    public const COLUMNS = ['first_name', 'last_name', 'phone', 'email', 'seat_group_code', 'ticket_type_code', 'group_ref'];
+    public const COLUMNS = ['first_name', 'last_name', 'phone', 'email', 'zone_code', 'group_ref'];
 
     public function __construct(private RegisterAttendees $register) {}
 
@@ -30,8 +31,7 @@ class AttendeeImporter
     {
         $batch->update(['status' => 'validating']);
         $event = $batch->event;
-        $seatGroups = SeatGroup::where('event_id', $event->id)->pluck('id', 'code');
-        $types = TicketType::where('event_id', $event->id)->pluck('id', 'code');
+        $seatGroups = SeatGroup::where('event_id', $event->id)->pluck('id', 'code')->mapWithKeys(fn ($id, $code) => [strtoupper($code) => $id]);
         $existing = Attendee::where('event_id', $event->id)->whereNotNull('phone_bidx')
             ->whereHas('registration', fn ($q) => $q->whereNotIn('status', ['cancelled', 'rejected']))
             ->pluck('phone_bidx')->flip();
@@ -77,13 +77,9 @@ class AttendeeImporter
                 if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     $errors[] = "invalid email '{$email}'";
                 }
-                $sg = trim($row['seat_group_code'] ?? '');
+                $sg = self::zoneCode($row);
                 if ($sg !== '' && ! isset($seatGroups[$sg])) {
-                    $errors[] = "unknown seat_group_code '{$sg}'";
-                }
-                $tt = trim($row['ticket_type_code'] ?? '');
-                if ($tt !== '' && ! isset($types[$tt])) {
-                    $errors[] = "unknown ticket_type_code '{$tt}'";
+                    $errors[] = "unknown zone_code '{$sg}'";
                 }
                 if ($errors) {
                     $invalid++;
@@ -134,14 +130,12 @@ class AttendeeImporter
                 'first_name' => trim($r['first_name']), 'last_name' => trim($r['last_name']),
                 'phone' => trim($r['phone'] ?? '') ?: null, 'email' => trim($r['email'] ?? '') ?: null,
             ];
-            $sg = trim($leader['seat_group_code'] ?? '');
-            $tt = trim($leader['ticket_type_code'] ?? '');
+            $sg = self::zoneCode($leader);
             try {
                 $registration = $this->register->handle(
                     $event, $form, ['leader' => $person($leader), 'members' => array_map($person, $rows), 'consent' => true],
                     'import', null, autoApprove: true, importBatchId: $batch->id,
-                    ticketType: $tt !== '' ? TicketType::where('event_id', $event->id)->where('code', $tt)->first() : null,
-                    seatGroup: $sg !== '' ? SeatGroup::where('event_id', $event->id)->where('code', $sg)->first() : null,
+                    seatGroup: $sg !== '' ? SeatGroup::where('event_id', $event->id)->whereRaw('UPPER(code) = ?', [$sg])->first() : null,
                 );
                 $committed += 1 + count($rows);
                 $results[] = [$key, $registration->reference_code, $registration->status, ''];
@@ -155,6 +149,11 @@ class AttendeeImporter
     }
 
     /** @return \Generator<int, array<string,string>|null> line number => row */
+    private static function zoneCode(array $row): string
+    {
+        return strtoupper(trim($row['zone_code'] ?? $row['seat_group_code'] ?? ''));
+    }
+
     private function rows(ImportBatch $batch): \Generator
     {
         $handle = fopen(Storage::path($batch->stored_path), 'r');

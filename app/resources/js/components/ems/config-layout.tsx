@@ -6,13 +6,22 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
 /** Shell for the Configuration module: one place for every system-wide setting. */
-export default function ConfigLayout({ title, description, children, actions }: { title: string; description?: ReactNode; children: ReactNode; actions?: ReactNode }) {
+export default function ConfigLayout({
+    title,
+    description,
+    children,
+    actions,
+}: {
+    title: string;
+    description?: ReactNode;
+    children: ReactNode;
+    actions?: ReactNode;
+}) {
     const can = useCan();
     const path = usePage().url.split('?')[0];
     const tabs = [
-        { href: '/config/settings', label: 'System settings', show: can('settings.manage') },
-        { href: '/config/venues', label: 'Venues, zones & gates', show: can('events.manage') },
-        { href: '/config/seating-plans', label: 'Seating plans', show: can('gates.manage') },
+        { href: '/config/settings', label: 'System settings', show: can('settings.manage'), match: [] as string[] },
+        { href: '/config/venues', label: 'Venues & seating', show: can('events.manage'), match: ['/config/zones', '/config/seats', '/config/gates'] },
         { href: '/config/forms', label: 'Registration forms', show: can('events.manage') },
         { href: '/config/devices', label: 'Devices', show: can('devices.view') },
         { href: '/config/users', label: 'Users', show: can('users.manage') },
@@ -44,7 +53,9 @@ export default function ConfigLayout({ title, description, children, actions }: 
                             href={t.href}
                             className={cn(
                                 '-mb-px border-b-2 px-3 py-2 text-sm whitespace-nowrap',
-                                path.startsWith(t.href) ? 'border-primary font-medium' : 'text-muted-foreground hover:text-foreground border-transparent',
+                                [t.href, ...(t.match ?? [])].some((h) => path.startsWith(h))
+                                    ? 'border-primary font-medium'
+                                    : 'text-muted-foreground hover:text-foreground border-transparent',
                             )}
                         >
                             {t.label}

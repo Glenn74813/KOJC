@@ -21,6 +21,8 @@ export interface NavItem {
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
+    /** other URL prefixes that belong to this item (sub-pages) */
+    match?: string[];
 }
 
 export interface SharedData {

@@ -17,6 +17,7 @@ class TicketService
 {
     public function __construct(
         private SeatGroupCapacity $capacity,
+        private SeatAllocator $seats,
         private TicketSigner $signer,
         private AuditLogger $audit,
     ) {}
@@ -26,14 +27,15 @@ class TicketService
     {
         $seatGroup ??= $type->defaultSeatGroup;
         if (! $seatGroup || $seatGroup->event_id !== $attendee->event_id || $type->event_id !== $attendee->event_id) {
-            throw new InvalidArgumentException('Ticket type / seat group does not belong to this event.');
+            throw new InvalidArgumentException('Ticket type or zone does not belong to this event.');
         }
         if ($walkin && ! $seatGroup->allow_walkin) {
-            throw new InvalidArgumentException('Walk-in tickets are not allowed for this seat group.');
+            throw new InvalidArgumentException('Walk-in tickets are not sold in this zone.');
         }
 
         return DB::transaction(function () use ($attendee, $type, $seatGroup, $walkin) {
             $this->capacity->reserve($seatGroup->id);
+            [$seatId, $seatLabel] = $this->seats->allocate($seatGroup) ?? [null, null];
             $event = $attendee->event;
 
             $ticket = new Ticket([
@@ -41,6 +43,8 @@ class TicketService
                 'attendee_id' => $attendee->id,
                 'ticket_type_id' => $type->id,
                 'seat_group_id' => $seatGroup->id,
+                'venue_seat_id' => $seatId,
+                'seat_label' => $seatLabel,
                 'assigned_gate_id' => $seatGroup->ticketGate($attendee->registration_id)?->id,
                 'short_code' => $this->uniqueShortCode(),
                 'status' => 'active',
@@ -70,7 +74,8 @@ class TicketService
                 return $ticket;
             }
             $from = $ticket->status;
-            $ticket->update(['status' => $status, 'revoked_at' => now(), 'revoke_reason' => $reason]);
+            // The seat is freed with the capacity; seat_label stays as history.
+            $ticket->update(['status' => $status, 'revoked_at' => now(), 'revoke_reason' => $reason, 'venue_seat_id' => null]);
             if ($from === 'active') {
                 $this->capacity->release($ticket->seat_group_id);
             }
@@ -105,11 +110,14 @@ class TicketService
             $from = $ticket->seat_group_id;
             $this->capacity->reserve($to->id);
             $this->capacity->release($from);
+            $ticket->venue_seat_id = null;
+            $ticket->save();
+            [$ticket->venue_seat_id, $ticket->seat_label] = $this->seats->allocate($to) ?? [null, null];
             $ticket->seat_group_id = $to->id;
             $ticket->assigned_gate_id = $to->ticketGate($ticket->attendee?->registration_id)?->id;
             $ticket->credential_version++;
             $this->signer->sign($ticket)->save();
-            $this->logChange($ticket, 'active', 'active', 'seat group changed');
+            $this->logChange($ticket, 'active', 'active', 'zone changed');
             $this->audit->log('ticket.seat_group_changed', $ticket, ['seat_group_id' => $from], ['seat_group_id' => $to->id], $reason);
 
             return $ticket;

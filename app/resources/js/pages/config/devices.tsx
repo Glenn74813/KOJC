@@ -52,12 +52,24 @@ interface Props {
     pairing: { code: string; qr: string; expires_at: string; label: string | null } | null;
 }
 
-export default function Devices({ events, event, waitingMode, waiting, scope, devices, invitations, gates, staff, canManage, canEnroll, pairing }: Props) {
+export default function Devices({
+    events,
+    event,
+    waitingMode,
+    waiting,
+    scope,
+    devices,
+    invitations,
+    gates,
+    staff,
+    canManage,
+    canEnroll,
+    pairing,
+}: Props) {
     const tz = useTz();
     const base = event ? `/config/devices/${event.id}` : '/config/devices';
     const eventParam = event?.id ?? (waitingMode ? 'none' : '');
-    const go = (params: Record<string, string>) =>
-        router.get('/config/devices', { event: eventParam, scope, ...params }, { preserveState: false });
+    const go = (params: Record<string, string>) => router.get('/config/devices', { event: eventParam, scope, ...params }, { preserveState: false });
     const [waitGate, setWaitGate] = useState<Record<string, string>>({});
     const assignWaiting = (ids: string[], gateId = '') =>
         router.post(`${base}/assign-waiting`, { device_ids: ids, gate_id: gateId || null }, { preserveScroll: true });
@@ -123,8 +135,8 @@ export default function Devices({ events, event, waitingMode, waiting, scope, de
             {waitingMode && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
                     {events.length === 0 ? 'This server has no events yet. ' : ''}
-                    Phones enrolled here are ready but don't scan yet: once the event exists (created here or imported from a sync bundle), choose
-                    it above and assign the waiting phones to it. They then download its tickets on their next sync.
+                    Phones enrolled here are ready but don't scan yet: once the event exists (created here or imported from a sync bundle), choose it
+                    above and assign the waiting phones to it. They then download its tickets on their next sync.
                 </p>
             )}
 

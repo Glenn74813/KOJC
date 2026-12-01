@@ -14,11 +14,11 @@ it('gives a newly created registration form its default status and consent versi
         ->assertInertia(fn ($p) => $p->where('form.status', 'active')->where('form.consent_version', '1')->where('form.waitlist_enabled', true));
 });
 
-it('explains instead of crashing when manual registration or approval has no ticket type', function () {
+it('explains instead of crashing when manual registration or approval has no zone', function () {
     $admin = Scenario::admin();
     $event = Event::factory()->create();
     $this->actingAs($admin)->post("/events/{$event->id}/registrations", ['first_name' => 'A', 'last_name' => 'B', 'phone' => '09171234567'])
-        ->assertRedirect()->assertSessionHas('error', fn ($m) => str_contains($m, 'ticket type'));
+        ->assertRedirect()->assertSessionHas('error', fn ($m) => str_contains($m, 'No zone is on'));
     expect(Registration::count())->toBe(0); // nothing half-created
 
     $registration = Registration::create(['event_id' => $event->id, 'reference_code' => 'ABCD1234', 'status' => 'pending']);
@@ -54,10 +54,11 @@ it('lets a device be assigned to another event\'s gates and keeps its operator',
             ->where('gates', fn ($g) => collect($g)->pluck('event_id')->unique()->count() === 2));
 });
 
-it('tells the kiosk when there is no walk-in ticket type', function () {
+it('tells the kiosk which zones sell walk-ins, and still sells after the hidden walk-in type is gone', function () {
     $s = Scenario::make();
     $staff = Scenario::userWithRole('Registration Staff');
-    $this->actingAs($staff)->get("/events/{$s->event->id}/kiosk")->assertInertia(fn ($p) => $p->where('hasWalkinType', true));
-    $s->walkin->delete();
-    $this->actingAs($staff)->get("/events/{$s->event->id}/kiosk")->assertInertia(fn ($p) => $p->where('hasWalkinType', false));
+    $this->actingAs($staff)->get("/events/{$s->event->id}/kiosk")->assertInertia(fn ($p) => $p->has('seatGroups', 1)->where('seatGroups.0.id', $s->ga->id));
+    $s->walkin->delete(); // EventSeating recreates it on demand
+    $this->actingAs($staff)->post("/events/{$s->event->id}/kiosk", ['first_name' => 'Walk', 'last_name' => 'In', 'seat_group_id' => $s->ga->id, 'print' => 'none'])
+        ->assertSessionHas('walkin');
 });

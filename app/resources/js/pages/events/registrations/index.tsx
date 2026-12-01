@@ -62,11 +62,11 @@ export default function Registrations({
         >
             {adding && !canRegister && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-                    Tickets can't be issued yet: add a ticket type with a default seat group under{' '}
+                    Tickets can't be issued yet: no zone is on for this event. Switch one on in the{' '}
                     <a href={`/events/${event.id}/setup`} className="underline">
-                        Gates &amp; seat groups
+                        Seating
                     </a>{' '}
-                    first.
+                    tab first.
                 </p>
             )}
             {adding && canRegister && (

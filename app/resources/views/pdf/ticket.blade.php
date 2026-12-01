@@ -19,12 +19,13 @@ h1 { font-size: 13px; margin: 0 0 4px; color: #0800b5; }
   <img src="{{ $item['qr'] }}" style="width: 190px; height: 190px; margin-top: 6px;">
   <div class="name">{{ $t->attendee->first_name }} {{ $t->attendee->last_name }}</div>
   <div class="box">
-    <div class="muted">SEAT GROUP</div><div class="big">{{ $t->seatGroup->name }}</div>
+    <div class="muted">ZONE</div><div class="big">{{ $t->seatGroup->name }}</div>
+    <div class="muted" style="margin-top:4px">SEAT</div><div class="big">{{ $t->seat_label ?? 'Free seating' }}</div>
     @if ($t->assignedGate)<div class="muted" style="margin-top:4px">ENTER AT</div><div class="big">{{ $t->assignedGate->gate_code }} – {{ $t->assignedGate->name }}</div>@endif
   </div>
   <img src="{{ $item['barcode'] }}" style="height: 34px; margin-top: 8px;">
   <div>{{ $t->short_code }}</div>
-  <div class="muted" style="margin-top:4px">Seat group admission — not an assigned seat. Do not share this code.</div>
+  <div class="muted" style="margin-top:4px">{{ $t->seat_label ? 'Your seat is reserved for you.' : 'Free seating: sit anywhere in your zone.' }} Do not share this code.</div>
 </div>
 @endforeach
 </body></html>

@@ -23,7 +23,8 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #0800b5; color
     <div class="qr">{!! $qrSvg !!}</div>
   @endif
   <div class="value" style="margin-top:6px">{{ $ticket->attendee->first_name }} {{ $ticket->attendee->last_name }}</div>
-  <div class="label">Seat group</div><div class="value">{{ $ticket->seatGroup->name }}</div>
+  <div class="label">Zone</div><div class="value">{{ $ticket->seatGroup->name }}</div>
+  <div class="label">Seat</div><div class="value">{{ $ticket->seat_label ?? 'Free seating' }}</div>
   @if ($ticket->assignedGate)<div class="label">Enter at</div><div class="value">{{ $ticket->assignedGate->gate_code }} – {{ $ticket->assignedGate->name }}</div>@endif
   <div class="label">Ticket code</div><div style="font-family: monospace; font-size: 18px">{{ $ticket->short_code }}</div>
   <p class="tip">Take a screenshot now — mobile data may not work inside the arena.</p>

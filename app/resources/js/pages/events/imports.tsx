@@ -22,14 +22,12 @@ export default function Imports({
     event,
     batches,
     columns,
-    seatGroups,
-    ticketTypes,
+    zones,
 }: {
     event: { id: string; name: string };
     batches: Batch[];
     columns: string[];
-    seatGroups: string[];
-    ticketTypes: string[];
+    zones: string[];
 }) {
     const tz = useTz();
     const upload = useForm<{ file: File | null }>({ file: null });
@@ -52,7 +50,7 @@ export default function Imports({
                 description={
                     <>
                         Columns: <code className="text-xs">{columns.join(', ')}</code>. Rows with the same <code>group_ref</code> become one group
-                        (first row = leader). Seat group codes: {seatGroups.join(', ') || '—'}. Ticket type codes: {ticketTypes.join(', ') || '—'}.{' '}
+                        (first row = leader). Zone codes (blank = the registration form's zone): {zones.join(', ') || '—'}.{' '}
                         <a href="/imports/template.csv" className="underline">
                             Download template
                         </a>

@@ -11,6 +11,7 @@ interface Ticket {
     credential_version: number;
     seat_group: string | null;
     seat_group_id: string;
+    seat: string | null;
     gate: string | null;
     deliveries: { channel: string; status: string; destination_masked: string | null; sent_at: string | null; last_error: string | null }[];
 }
@@ -40,7 +41,7 @@ interface Props {
     };
     fields: { key: string; label: string }[];
     attendees: Attendee[];
-    seatGroups: { id: string; name: string }[];
+    seatGroups: { id: string; name: string; numbered: boolean }[];
     canManage: boolean;
     canTickets: boolean;
 }
@@ -134,7 +135,7 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                             ))}
                         </dl>
                     )}
-                    <Table head={['Ticket', 'Seat group', 'Gate', 'Status', 'Delivery', '']} empty={a.tickets.length === 0}>
+                    <Table head={['Ticket', 'Zone', 'Seat', 'Gate', 'Status', 'Delivery', '']} empty={a.tickets.length === 0}>
                         {a.tickets.map((t) => (
                             <tr key={t.id}>
                                 <td className="font-mono">
@@ -142,6 +143,9 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                                     <span className="text-muted-foreground text-xs"> v{t.credential_version}</span>
                                 </td>
                                 <td>{t.seat_group}</td>
+                                <td className="font-mono">
+                                    {t.seat ?? <span className="text-muted-foreground font-sans text-xs">free seating</span>}
+                                </td>
                                 <td>{t.gate}</td>
                                 <td>
                                     <StatusBadge status={t.status} />
@@ -187,14 +191,15 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                                                 Reissue
                                             </Button>
                                             <select
-                                                aria-label="Move to seat group"
+                                                aria-label="Move to another zone"
                                                 className="border-input h-8 rounded-md border bg-transparent px-1 text-xs"
                                                 value=""
                                                 onChange={(e) => {
                                                     const sg = e.target.value;
                                                     if (sg)
-                                                        withReason('Move to another seat group', (reason) =>
-                                                            post(`${base}/tickets/${t.id}/move`, { seat_group_id: sg, reason }),
+                                                        withReason(
+                                                            'Move to another zone (a new QR is issued; numbered zones give a new seat)',
+                                                            (reason) => post(`${base}/tickets/${t.id}/move`, { seat_group_id: sg, reason }),
                                                         );
                                                 }}
                                             >

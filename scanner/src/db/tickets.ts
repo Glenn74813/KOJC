@@ -19,6 +19,7 @@ export function rowToTicket(r: TicketWireRow, gen: number): LocalTicket {
   // IndexedDB indexes skip undefined keys, so tickets without a code/phone don't collide.
   if (r[1]) t.shortCode = r[1].toUpperCase()
   if (r[8]) t.phoneHash = r[8]
+  if (r[10]) t.seat = r[10]
   return t
 }
 

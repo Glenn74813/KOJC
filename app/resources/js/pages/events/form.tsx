@@ -12,7 +12,7 @@ interface Props {
         id: string;
         name: string;
         status: string;
-        ticket_type_id: string | null;
+        seat_group_id: string | null;
         requires_approval: boolean;
         waitlist_enabled: boolean;
         email_required: boolean;
@@ -21,7 +21,8 @@ interface Props {
         consent_version: string;
         fields: FormFieldRow[];
     };
-    ticketTypes: { id: string; name: string }[];
+    zones: { id: string; code: string; name: string; capacity: number; allocated_count: number; numbered: boolean }[];
+    defaultZone: { id: string; name: string } | null;
     fieldTypes: string[];
     publicUrl: string;
     templates: { id: string; name: string }[];
@@ -32,7 +33,8 @@ interface Props {
 export default function RegistrationFormPage({
     event,
     form,
-    ticketTypes,
+    zones,
+    defaultZone,
     fieldTypes,
     publicUrl,
     templates,
@@ -42,7 +44,7 @@ export default function RegistrationFormPage({
     const settings = useForm({
         name: form.name,
         status: form.status,
-        ticket_type_id: form.ticket_type_id ?? '',
+        seat_group_id: form.seat_group_id ?? '',
         requires_approval: form.requires_approval,
         waitlist_enabled: form.waitlist_enabled,
         email_required: form.email_required,
@@ -143,13 +145,21 @@ export default function RegistrationFormPage({
                                 ]}
                             />
                         </Field>
-                        <Field label="Ticket type issued" id="f_tt" error={settings.errors.ticket_type_id}>
+                        <Field
+                            label="Seat online registrations in"
+                            id="f_zone"
+                            error={settings.errors.seat_group_id}
+                            hint="A zone that is on for this event (Seating tab)."
+                        >
                             <NativeSelect
-                                id="f_tt"
-                                value={settings.data.ticket_type_id}
-                                onChange={(v) => settings.setData('ticket_type_id', v)}
-                                options={ticketTypes.map((t) => ({ value: t.id, label: t.name }))}
-                                placeholder="First ticket type"
+                                id="f_zone"
+                                value={settings.data.seat_group_id}
+                                onChange={(v) => settings.setData('seat_group_id', v)}
+                                options={zones.map((z) => ({
+                                    value: z.id,
+                                    label: `${z.code} – ${z.name} (${(z.capacity - z.allocated_count).toLocaleString()} left${z.numbered ? ', numbered seats' : ''})`,
+                                }))}
+                                placeholder={`Biggest zone that is on${defaultZone ? ` (now ${defaultZone.name})` : ''}`}
                             />
                         </Field>
                         <Field
@@ -170,7 +180,7 @@ export default function RegistrationFormPage({
                             />
                             <CheckboxField
                                 id="f_wait"
-                                label="Waitlist when the seat group is full"
+                                label="Waitlist when the zone is full"
                                 checked={settings.data.waitlist_enabled}
                                 onChange={(v) => settings.setData('waitlist_enabled', v)}
                             />

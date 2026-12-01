@@ -13,23 +13,23 @@ interface ShownTicket {
     short_code: string;
     status: string;
     seat_group: string;
+    seat: string | null;
     gate: string | null;
     qr_svg: string;
     barcode: string;
 }
 interface Props {
     event: { id: string; name: string };
-    seatGroups: { id: string; name: string; capacity: number; allocated_count: number }[];
+    seatGroups: { id: string; name: string; capacity: number; allocated_count: number; numbered: boolean }[];
     printer: { host?: string; port?: number } | null;
     canSign: boolean;
-    hasWalkinType: boolean;
     last: { ticket_id: string; short_code: string; name: string; printed: true | string | null } | null;
     ticket: ShownTicket | null;
-    recent: { id: string; short_code: string; name: string; seat_group: string; issued_at: string; status: string }[];
+    recent: { id: string; short_code: string; name: string; seat_group: string; seat: string | null; issued_at: string; status: string }[];
 }
 
 /** Fast walk-in registration for staff at on-site kiosks. Minimal fields, big buttons. */
-export default function Kiosk({ event, seatGroups, printer, canSign, hasWalkinType, last, ticket, recent }: Props) {
+export default function Kiosk({ event, seatGroups, printer, canSign, last, ticket, recent }: Props) {
     const can = useCan();
     const tz = useTz();
     const first = useRef<HTMLInputElement>(null);
@@ -93,33 +93,28 @@ export default function Kiosk({ event, seatGroups, printer, canSign, hasWalkinTy
                                 placeholder="09XXXXXXXXX"
                             />
                         </Field>
-                        <Field label="Seat group" id="k_sg" error={form.errors.seat_group_id}>
+                        <Field label="Zone" id="k_sg" error={form.errors.seat_group_id}>
                             <NativeSelect
                                 id="k_sg"
                                 className="h-14 text-lg"
                                 value={form.data.seat_group_id}
                                 onChange={(v) => form.setData('seat_group_id', v)}
-                                options={seatGroups.map((s) => ({ value: s.id, label: `${s.name} — ${n(s.capacity - s.allocated_count)} left` }))}
+                                options={seatGroups.map((s) => ({
+                                    value: s.id,
+                                    label: `${s.name} — ${n(s.capacity - s.allocated_count)} left${s.numbered ? ' (numbered seats)' : ''}`,
+                                }))}
                             />
                         </Field>
-                        <Button
-                            className="h-14 text-lg md:col-span-2"
-                            disabled={form.processing || !canSign || !hasWalkinType || seatGroups.length === 0}
-                        >
+                        <Button className="h-14 text-lg md:col-span-2" disabled={form.processing || !canSign || seatGroups.length === 0}>
                             Issue walk-in ticket {form.data.print === 'escpos' ? '& print' : ''}
                         </Button>
-                        {!hasWalkinType && (
-                            <p className="text-sm text-amber-700 md:col-span-2">
-                                No walk-in ticket type yet. Add one under{' '}
-                                <a href={`/events/${event.id}/setup`} className="underline">
-                                    Gates &amp; seat groups → Ticket types
-                                </a>{' '}
-                                and tick "Walk-in type".
-                            </p>
-                        )}
                         {seatGroups.length === 0 && (
                             <p className="text-sm text-amber-700 md:col-span-2">
-                                No seat group has free walk-in places. Enable walk-ins under Seating & gates.
+                                No zone sells walk-ins yet. Tick "Walk-ins" for a zone on the{' '}
+                                <a href={`/events/${event.id}/setup`} className="underline">
+                                    Seating tab
+                                </a>
+                                .
                             </p>
                         )}
                     </form>
@@ -143,8 +138,10 @@ export default function Kiosk({ event, seatGroups, printer, canSign, hasWalkinTy
                         <div className="my-2 w-64 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: ticket.qr_svg }} />
                         <div className="text-lg font-bold">{ticket.name}</div>
                         <div className="mt-1 w-full rounded-lg border-2 border-[#0800b5] p-2">
-                            <div className="text-xs text-slate-600 uppercase">Seat group</div>
+                            <div className="text-xs text-slate-600 uppercase">Zone</div>
                             <div className="font-bold text-[#0800b5]">{ticket.seat_group}</div>
+                            <div className="mt-1 text-xs text-slate-600 uppercase">Seat</div>
+                            <div className="text-xl font-black text-[#0800b5]">{ticket.seat ?? 'Free seating'}</div>
                             {ticket.gate && (
                                 <>
                                     <div className="mt-1 text-xs text-slate-600 uppercase">Enter at</div>
@@ -176,12 +173,13 @@ export default function Kiosk({ event, seatGroups, printer, canSign, hasWalkinTy
 
             {recent.length > 0 && (
                 <Section title="Recent walk-ins">
-                    <Table head={['Issued', 'Name', 'Seat group', 'Code', 'Status', '']}>
+                    <Table head={['Issued', 'Name', 'Zone', 'Seat', 'Code', 'Status', '']}>
                         {recent.map((r) => (
                             <tr key={r.id} className={ticket?.id === r.id ? 'bg-accent' : undefined}>
                                 <td>{fmtDate(r.issued_at, tz)}</td>
                                 <td>{r.name}</td>
                                 <td>{r.seat_group}</td>
+                                <td className="font-mono">{r.seat ?? '—'}</td>
                                 <td className="font-mono">{r.short_code}</td>
                                 <td>
                                     <StatusBadge status={r.status} />

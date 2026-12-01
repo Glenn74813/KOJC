@@ -161,8 +161,8 @@ export default function LiveDashboard({ event, initial }: { event: { id: string;
                         ))}
                     </Table>
                 </Section>
-                <Section title="Seat groups">
-                    <Table head={['Seat group', 'Inside', 'Checked in', 'Issued', 'Capacity', '']}>
+                <Section title="Zones">
+                    <Table head={['Zone', 'Inside', 'Checked in', 'Issued', 'Capacity', '']}>
                         {data.seat_groups.map((s) => (
                             <tr key={s.id}>
                                 <td>

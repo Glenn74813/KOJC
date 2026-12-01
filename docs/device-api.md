@@ -54,7 +54,8 @@ Auth errors (the app must react):
 | `POST credential/rotate` | `{ token }` — replace stored token; the old one stops working immediately. |
 
 Ticket row columns (arrays, not objects):
-`[id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin]`
+`[id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin, seat]`
+(`seat` = the seat label in a numbered zone, e.g. `GA-01234`, else null; use the `columns` list, older servers omit it)
 
 `phone_hash = sha256_hex(event.phone_salt + "+639XXXXXXXXX")` — used for offline lookup by phone.
 

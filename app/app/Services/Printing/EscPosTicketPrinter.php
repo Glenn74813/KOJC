@@ -25,6 +25,7 @@ class EscPosTicketPrinter
             $p->feed();
             $p->setTextSize(2, 2);
             $p->text($ticket->seatGroup->name."\n");
+            $p->text(($ticket->seat_label ? 'Seat '.$ticket->seat_label : 'Free seating')."\n");
             $p->setTextSize(1, 1);
             if ($ticket->assignedGate) {
                 $p->text('Enter at: '.$ticket->assignedGate->gate_code.' - '.$ticket->assignedGate->name."\n");

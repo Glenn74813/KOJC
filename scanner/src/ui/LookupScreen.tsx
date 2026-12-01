@@ -49,7 +49,7 @@ export function LookupScreen({ onPick }: { onPick: (t: LocalTicket) => void }) {
             <button className="flex min-h-16 w-full flex-col items-start rounded-lg bg-slate-800 p-3 text-left" onClick={() => onPick(t)}>
               <span className="text-lg font-semibold">{t.name || '(no name)'}</span>
               <span className="text-sm text-slate-400">
-                {t.maskedPhone ?? 'no phone'} · {sg(t.seatGroupId)?.code ?? '?'} · {t.shortCode ?? ''} · {t.status}
+                {t.maskedPhone ?? 'no phone'} · {sg(t.seatGroupId)?.code ?? '?'}{t.seat ? ` seat ${t.seat}` : ''} · {t.shortCode ?? ''} · {t.status}
               </span>
             </button>
           </li>

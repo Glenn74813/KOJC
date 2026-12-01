@@ -22,8 +22,7 @@ class ImportController extends Controller
             'event' => $event->only(['id', 'name', 'slug']),
             'batches' => ImportBatch::where('event_id', $event->id)->latest()->get(),
             'columns' => AttendeeImporter::COLUMNS,
-            'seatGroups' => $event->seatGroups()->pluck('code'),
-            'ticketTypes' => $event->ticketTypes()->pluck('code'),
+            'zones' => $event->seatGroups()->where('status', 'active')->orderBy('sort_order')->pluck('code'),
         ]);
     }
 
@@ -66,9 +65,9 @@ class ImportController extends Controller
     {
         return response()->streamDownload(function () {
             echo implode(',', AttendeeImporter::COLUMNS)."\n";
-            echo "Juan,Dela Cruz,09171234567,juan@example.com,GA,REG,\n";
-            echo "Maria,Santos,09181234567,,UB,REG,FAMILY-1\n";
-            echo "Pedro,Santos,,,UB,REG,FAMILY-1\n";
+            echo "Juan,Dela Cruz,09171234567,juan@example.com,GA,\n";
+            echo "Maria,Santos,09181234567,,UB,FAMILY-1\n";
+            echo "Pedro,Santos,,,UB,FAMILY-1\n";
         }, 'attendee-import-template.csv', ['Content-Type' => 'text/csv']);
     }
 }

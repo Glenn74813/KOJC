@@ -10,7 +10,12 @@ export function NavMain({ items = [], label = 'Platform' }: { items: NavItem[]; 
             <SidebarMenu>
                 {items.map((item) => (
                     <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton asChild isActive={page.url === item.url || page.url.startsWith(item.url + '/') || page.url.startsWith(item.url + '?')}>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={[item.url, ...(item.match ?? [])].some(
+                                (u) => page.url === u || page.url.startsWith(u + '/') || page.url.startsWith(u + '?'),
+                            )}
+                        >
                             <Link href={item.url} prefetch>
                                 {item.icon && <item.icon />}
                                 <span>{item.title}</span>

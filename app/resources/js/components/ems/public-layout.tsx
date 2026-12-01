@@ -14,7 +14,9 @@ export default function PublicLayout({ title, children }: { title: string; child
                 </a>
             </header>
             <main className="mx-auto max-w-2xl p-4">{children}</main>
-            <footer className="mx-auto max-w-2xl p-4 text-xs text-slate-500">Your personal data is processed under the Data Privacy Act of 2012 (RA 10173).</footer>
+            <footer className="mx-auto max-w-2xl p-4 text-xs text-slate-500">
+                Your personal data is processed under the Data Privacy Act of 2012 (RA 10173).
+            </footer>
         </div>
     );
 }

@@ -19,10 +19,10 @@ class EventRequest extends FormRequest
 
         return [
             'venue_id' => ['required', 'exists:venues,id', function ($attr, $value, $fail) {
-                // Gates, zones and seat groups come from the venue: it can't change once set up.
+                // Seating comes from the venue: it can't change once tickets were issued.
                 $event = $this->route('event');
-                if ($event && $value !== $event->venue_id && ($event->gates()->exists() || $event->seatGroups()->exists())) {
-                    $fail('The venue can\'t be changed after gates or seat groups exist for this event.');
+                if ($event && $value !== $event->venue_id && $event->tickets()->exists()) {
+                    $fail('The venue can\'t be changed after tickets were issued for this event.');
                 }
             }],
             'name' => ['required', 'string', 'max:200'],
@@ -39,8 +39,7 @@ class EventRequest extends FormRequest
             'device_lease_hours' => ['required', 'integer', 'min:1', 'max:168'],
             'capacity_override' => ['boolean'],
             'capacity_override_reason' => ['nullable', 'required_if:capacity_override,true', 'string', 'max:500'],
-            // Pre-created configuration to copy in when the event is created.
-            'seating_plan_id' => ['nullable', Rule::exists('seating_plans', 'id')->where('venue_id', $this->input('venue_id'))],
+            // Pre-created registration form to copy in when the event is created.
             'form_template_id' => ['nullable', 'exists:form_templates,id'],
         ];
     }

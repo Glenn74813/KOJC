@@ -1,7 +1,7 @@
 import { Flash } from '@/components/ems/ui';
+import AppLayout from '@/layouts/app-layout';
 import { useCan } from '@/lib/ems';
 import { cn } from '@/lib/utils';
-import AppLayout from '@/layouts/app-layout';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
@@ -12,13 +12,23 @@ interface EventRef {
 }
 
 /** Shell for every event page: breadcrumbs, tabs, flash messages. */
-export default function EventLayout({ event, title, children, actions }: { event: EventRef; title: string; children: ReactNode; actions?: ReactNode }) {
+export default function EventLayout({
+    event,
+    title,
+    children,
+    actions,
+}: {
+    event: EventRef;
+    title: string;
+    children: ReactNode;
+    actions?: ReactNode;
+}) {
     const can = useCan();
     const { url } = usePage();
     const base = `/events/${event.id}`;
     const tabs = [
         { href: base, label: 'Overview', show: true },
-        { href: `${base}/setup`, label: 'Seating & gates', show: can('events.view') },
+        { href: `${base}/setup`, label: 'Seating', show: can('events.view') },
         { href: `${base}/form`, label: 'Registration form', show: can('events.manage') },
         { href: `${base}/registrations`, label: 'Registrations', show: can('registrations.view') },
         { href: `${base}/imports`, label: 'CSV import', show: can('imports.manage') },
@@ -71,7 +81,17 @@ export default function EventLayout({ event, title, children, actions }: { event
     );
 }
 
-export function PageShell({ title, children, actions, breadcrumbs }: { title: string; children: ReactNode; actions?: ReactNode; breadcrumbs?: { title: string; href: string }[] }) {
+export function PageShell({
+    title,
+    children,
+    actions,
+    breadcrumbs,
+}: {
+    title: string;
+    children: ReactNode;
+    actions?: ReactNode;
+    breadcrumbs?: { title: string; href: string }[];
+}) {
     return (
         <AppLayout breadcrumbs={breadcrumbs ?? [{ title, href: '#' }]}>
             <Head title={title} />

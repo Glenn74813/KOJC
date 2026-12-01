@@ -23,13 +23,13 @@ class RegistrationFormController extends Controller
             'name' => 'Registration',
             'consent_text' => config('ems.registration.default_consent_text'),
             'max_group_size' => 1,
-            'ticket_type_id' => $event->ticketTypes()->where('is_walkin', false)->value('id'),
         ])->fresh('fields'); // fresh(): include database defaults (status, consent_version, ...)
 
         return Inertia::render('events/form', [
             'event' => $event->only(['id', 'name', 'slug', 'status']),
             'form' => $form,
-            'ticketTypes' => $event->ticketTypes()->where('is_walkin', false)->get(['id', 'name']),
+            'zones' => $event->seatGroups()->where('status', 'active')->orderBy('sort_order')->get(['id', 'code', 'name', 'capacity', 'allocated_count', 'numbered']),
+            'defaultZone' => $event->registrationSeatGroup()?->only(['id', 'name']),
             'fieldTypes' => RegistrationFormField::TYPES,
             'publicUrl' => route('public.register', $event->slug),
             'templates' => FormTemplate::orderBy('name')->get(['id', 'name']),
@@ -55,7 +55,7 @@ class RegistrationFormController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'status' => ['required', Rule::in(['active', 'closed'])],
-            'ticket_type_id' => ['nullable', Rule::exists('ticket_types', 'id')->where('event_id', $event->id)],
+            'seat_group_id' => ['nullable', Rule::exists('seat_groups', 'id')->where('event_id', $event->id)->where('status', 'active')],
             'requires_approval' => ['boolean'],
             'waitlist_enabled' => ['boolean'],
             'email_required' => ['boolean'],

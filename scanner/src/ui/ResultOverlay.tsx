@@ -50,7 +50,12 @@ export function ResultOverlay({ result, onDismiss, onOverride, autoDismissMs = 2
       {d.ticket?.name && <p className="text-2xl font-semibold">{d.ticket.name}</p>}
       {d.seatGroup && (
         <p className="text-xl">
-          Seat group: <b>{d.seatGroup.code}</b> {d.seatGroup.name !== d.seatGroup.code ? `— ${d.seatGroup.name}` : ''}
+          Zone: <b>{d.seatGroup.code}</b> {d.seatGroup.name !== d.seatGroup.code ? `— ${d.seatGroup.name}` : ''}
+        </p>
+      )}
+      {d.ticket?.seat && (
+        <p className="text-3xl font-black" data-testid="seat">
+          Seat {d.ticket.seat}
         </p>
       )}
       <p className="text-2xl font-bold">{d.message}</p>

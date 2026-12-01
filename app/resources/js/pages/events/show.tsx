@@ -31,7 +31,6 @@ interface Props {
         devices: number;
         public_url: string;
         registration_problems: string[];
-        seating_plan: string | null;
         form_template: string | null;
     };
 }
@@ -47,7 +46,7 @@ export default function EventShow({ event, venues, statuses, policies, summary }
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <StatCard label="Active tickets" value={n(summary.tickets_active)} sub={`${n(summary.tickets_inactive)} cancelled/voided`} />
                 <StatCard
-                    label="Seat-group capacity"
+                    label="Seats in zones"
                     value={n(summary.configured_capacity)}
                     sub={`approved: ${n(event.approved_capacity)}`}
                     tone={summary.capacity_mismatch && !event.capacity_override ? 'warn' : undefined}
@@ -61,8 +60,8 @@ export default function EventShow({ event, venues, statuses, policies, summary }
             </div>
             {summary.capacity_mismatch && !event.capacity_override && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    Seat groups add up to {n(summary.configured_capacity)} but the approved venue capacity is {n(event.approved_capacity)}. Adjust
-                    seat groups, or tick the authorized override below with a reason.
+                    The zones that are on hold {n(summary.configured_capacity)} seats but the approved venue capacity is {n(event.approved_capacity)}. Adjust
+                    seats per zone on the Seating tab, or tick the authorized override below with a reason.
                 </p>
             )}
             {summary.registration_problems.length > 0 ? (
@@ -80,10 +79,9 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                 </p>
             )}
             <p className="text-sm">
-                Seating plan: <strong>{summary.seating_plan ?? 'none'}</strong> · Registration form template:{' '}
-                <strong>{summary.form_template ?? 'none'}</strong> ·{' '}
+                Registration form template: <strong>{summary.form_template ?? 'none'}</strong> ·{' '}
                 <a href={`/events/${event.id}/setup`} className="underline">
-                    Seating &amp; gates
+                    Seating
                 </a>
             </p>
             <p className="text-sm">

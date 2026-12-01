@@ -43,6 +43,11 @@ class Ticket extends Model
         return $this->belongsTo(SeatGroup::class);
     }
 
+    public function venueSeat()
+    {
+        return $this->belongsTo(VenueSeat::class);
+    }
+
     public function assignedGate()
     {
         return $this->belongsTo(EventGate::class, 'assigned_gate_id');

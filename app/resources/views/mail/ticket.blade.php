@@ -5,7 +5,8 @@
   <p>Hi {{ $ticket->attendee->first_name }}, here is your ticket. Show this QR code at the gate.</p>
   <p style="text-align:center"><img src="{{ $message->embedData($qrPng, 'ticket-qr.png', 'image/png') }}" alt="Ticket QR code" width="240" height="240"></p>
   <table style="width:100%; border-collapse: collapse;">
-    <tr><td>Seat group</td><td><b>{{ $ticket->seatGroup->name }}</b></td></tr>
+    <tr><td>Zone</td><td><b>{{ $ticket->seatGroup->name }}</b></td></tr>
+    <tr><td>Seat</td><td><b>{{ $ticket->seat_label ?? 'Free seating' }}</b></td></tr>
     @if ($ticket->assignedGate)<tr><td>Enter at</td><td><b>{{ $ticket->assignedGate->gate_code }} – {{ $ticket->assignedGate->name }}</b></td></tr>@endif
     <tr><td>When</td><td>{{ $ticket->event->starts_at->timezone($tz)->format('D, M j, Y g:i A') }}</td></tr>
     <tr><td>Ticket code</td><td>{{ $ticket->short_code }}</td></tr>

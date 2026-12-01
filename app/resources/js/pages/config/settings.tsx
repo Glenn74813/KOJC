@@ -50,7 +50,7 @@ export default function Settings({ groups, values, environment }: Props) {
     return (
         <ConfigLayout
             title="System settings"
-            description="Settings for this server, applied immediately. Secrets (API keys, encryption and sync keys) stay in the server's .env file. Event-specific setup — gates, seat groups, registration form — is inside each event."
+            description="Settings for this server, applied immediately. Secrets (API keys, encryption and sync keys) stay in the server's .env file. Venues, zones, seats and gates are under Venues & seating; event-specific choices (seats per zone, walk-ins, registration form) are inside each event."
         >
             <form
                 className="flex flex-col gap-4"

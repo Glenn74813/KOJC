@@ -74,6 +74,7 @@ class PublicRegistrationController extends Controller
                     'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
                     'url' => URL::signedRoute('tickets.public', ['ticket' => $t->id]),
                     'gate' => $t->assignedGate ? $t->assignedGate->gate_code.' – '.$t->assignedGate->name : null,
+                    'seat' => $t->seat_label,
                     'sent_to' => $t->deliveries()->latest()->first(['channel', 'destination_masked'])?->only(['channel', 'destination_masked']),
                 ])
                 : [],

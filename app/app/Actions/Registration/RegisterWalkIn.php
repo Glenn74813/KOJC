@@ -2,6 +2,7 @@
 
 namespace App\Actions\Registration;
 
+use App\Actions\Setup\EventSeating;
 use App\Actions\Tickets\TicketService;
 use App\Models\Attendee;
 use App\Models\Event;
@@ -21,9 +22,10 @@ class RegisterWalkIn
 
     public function handle(Event $event, array $person, SeatGroup $seatGroup): Ticket
     {
-        $type = TicketType::where('event_id', $event->id)->where('is_walkin', true)->first();
+        $find = fn () => TicketType::where('event_id', $event->id)->where('is_walkin', true)->orderBy('created_at')->first();
+        $type = $find() ?? (app(EventSeating::class)->sync($event) ? $find() : null);
         if (! $type) {
-            throw new RuntimeException('No walk-in ticket type is configured for this event.');
+            throw new RuntimeException('The event\'s seating is not set up (Seating tab).');
         }
 
         return DB::transaction(function () use ($event, $person, $seatGroup, $type) {

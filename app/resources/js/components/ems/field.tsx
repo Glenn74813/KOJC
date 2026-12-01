@@ -84,7 +84,19 @@ export function NativeSelect({
     );
 }
 
-export function CheckboxField({ id, label, checked, onChange, hint }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+export function CheckboxField({
+    id,
+    label,
+    checked,
+    onChange,
+    hint,
+}: {
+    id: string;
+    label: string;
+    checked: boolean;
+    onChange: (v: boolean) => void;
+    hint?: string;
+}) {
     return (
         <label htmlFor={id} className="flex items-start gap-2 text-sm">
             <input id={id} type="checkbox" className="mt-0.5 size-4" checked={checked} onChange={(e) => onChange(e.target.checked)} />

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\FormTemplateController;
+use App\Http\Controllers\Admin\GateController;
 use App\Http\Controllers\Admin\GateSetupController;
 use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\KioskController;
@@ -13,11 +14,12 @@ use App\Http\Controllers\Admin\LiveController;
 use App\Http\Controllers\Admin\RegistrationController;
 use App\Http\Controllers\Admin\RegistrationFormController;
 use App\Http\Controllers\Admin\ReportController;
-use App\Http\Controllers\Admin\SeatingPlanController;
+use App\Http\Controllers\Admin\SeatController;
 use App\Http\Controllers\Admin\SyncController;
 use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VenueController;
+use App\Http\Controllers\Admin\ZoneController;
 use App\Http\Controllers\Public\PublicRegistrationController;
 use App\Models\Event;
 use Illuminate\Support\Facades\Route;
@@ -50,33 +52,24 @@ Route::middleware(['auth'])->group(function () {
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
 
+        // Venues & seating: venues -> zones (numbered seats or free seating) -> seats -> gates
         Route::get('venues', [VenueController::class, 'index'])->name('venues.index');
         Route::post('venues', [VenueController::class, 'store'])->name('venues.store');
         Route::put('venues/{venue}', [VenueController::class, 'update'])->name('venues.update');
-        Route::post('venues/{venue}/zones', [VenueController::class, 'storeZone'])->name('venues.zones.store');
-        Route::put('venues/{venue}/zones/{zone}', [VenueController::class, 'updateZone'])->name('venues.zones.update');
-        Route::delete('venues/{venue}/zones/{zone}', [VenueController::class, 'destroyZone'])->name('venues.zones.destroy');
-
-        // Gates belong to the venue
-        Route::post('venues/{venue}/gates', [VenueController::class, 'storeGate'])->name('venues.gates.store');
-        Route::put('venues/{venue}/gates/{gate}', [VenueController::class, 'updateGate'])->name('venues.gates.update');
-        Route::delete('venues/{venue}/gates/{gate}', [VenueController::class, 'destroyGate'])->name('venues.gates.destroy');
-
-        // Seating plans (reusable seat groups + gate mapping + ticket types)
-        Route::get('seating-plans', [SeatingPlanController::class, 'index'])->name('config.seating-plans.index');
-        Route::post('seating-plans', [SeatingPlanController::class, 'store'])->name('config.seating-plans.store');
-        Route::get('seating-plans/{plan}', [SeatingPlanController::class, 'show'])->name('config.seating-plans.show');
-        Route::put('seating-plans/{plan}', [SeatingPlanController::class, 'update'])->name('config.seating-plans.update');
-        Route::delete('seating-plans/{plan}', [SeatingPlanController::class, 'destroy'])->name('config.seating-plans.destroy');
-        Route::post('seating-plans/{plan}/groups', [SeatingPlanController::class, 'storeGroup']);
-        Route::post('seating-plans/{plan}/groups/from-zones', [SeatingPlanController::class, 'groupsFromZones']);
-        Route::put('seating-plans/{plan}/groups/{group}', [SeatingPlanController::class, 'updateGroup']);
-        Route::delete('seating-plans/{plan}/groups/{group}', [SeatingPlanController::class, 'destroyGroup']);
-        Route::post('seating-plans/{plan}/groups/{group}/gates', [SeatingPlanController::class, 'storeGate']);
-        Route::delete('seating-plans/{plan}/gates/{gate}', [SeatingPlanController::class, 'destroyGate']);
-        Route::post('seating-plans/{plan}/ticket-types', [SeatingPlanController::class, 'storeType']);
-        Route::put('seating-plans/{plan}/ticket-types/{type}', [SeatingPlanController::class, 'updateType']);
-        Route::delete('seating-plans/{plan}/ticket-types/{type}', [SeatingPlanController::class, 'destroyType']);
+        Route::delete('venues/{venue}', [VenueController::class, 'destroy'])->name('venues.destroy');
+        Route::get('zones', [ZoneController::class, 'index'])->name('config.zones');
+        Route::post('zones', [ZoneController::class, 'store'])->name('zones.store');
+        Route::put('zones/{zone}', [ZoneController::class, 'update'])->name('zones.update');
+        Route::delete('zones/{zone}', [ZoneController::class, 'destroy'])->name('zones.destroy');
+        Route::get('seats', [SeatController::class, 'index'])->name('config.seats');
+        Route::post('seats', [SeatController::class, 'store'])->name('seats.store');
+        Route::post('seats/bulk', [SeatController::class, 'bulk'])->name('seats.bulk');
+        Route::put('seats/{seat}', [SeatController::class, 'update'])->name('seats.update');
+        Route::delete('seats/{seat}', [SeatController::class, 'destroy'])->name('seats.destroy');
+        Route::get('gates', [GateController::class, 'index'])->name('config.gates');
+        Route::post('gates', [GateController::class, 'store'])->name('venue-gates.store');
+        Route::put('gates/{gate}', [GateController::class, 'update'])->name('venue-gates.update');
+        Route::delete('gates/{gate}', [GateController::class, 'destroy'])->name('venue-gates.destroy');
 
         // Registration form templates
         Route::get('forms', [FormTemplateController::class, 'index'])->name('config.form-templates.index');
@@ -123,17 +116,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('sessions', [EventController::class, 'storeSession'])->name('sessions.store');
         Route::delete('sessions/{session}', [EventController::class, 'destroySession'])->name('sessions.destroy');
 
-        // Gates, seat groups, access mapping, ticket types
+        // Seating: the venue's zones and gates for this event (seats, walk-ins, gate on/off, emergency gate changes)
         Route::get('setup', [GateSetupController::class, 'index'])->name('setup');
+        Route::put('seating/{seatGroup}', [GateSetupController::class, 'updateZone'])->name('seating.update')->scopeBindings();
         Route::put('gates/{gate}/status', [GateSetupController::class, 'toggleGate'])->name('gates.toggle');
-        Route::post('seating-plan', [GateSetupController::class, 'applyPlan'])->name('seating-plan.apply');
-        Route::post('seat-groups', [GateSetupController::class, 'storeSeatGroup'])->name('seat-groups.store');
-        Route::post('seat-groups/from-zones', [GateSetupController::class, 'seatGroupsFromZones'])->name('seat-groups.from-zones');
-        Route::put('seat-groups/{seatGroup}', [GateSetupController::class, 'updateSeatGroup'])->name('seat-groups.update')->scopeBindings();
-        Route::post('access', [GateSetupController::class, 'grantAccess'])->name('access.store');
-        Route::delete('access/{access}', [GateSetupController::class, 'endAccess'])->name('access.end');
-        Route::post('ticket-types', [GateSetupController::class, 'storeTicketType'])->name('ticket-types.store');
-        Route::put('ticket-types/{ticketType}', [GateSetupController::class, 'updateTicketType'])->name('ticket-types.update');
+        Route::post('emergency-access', [GateSetupController::class, 'grantEmergency'])->name('emergency.store');
+        Route::delete('emergency-access/{access}', [GateSetupController::class, 'endEmergency'])->name('emergency.end');
 
         // Registration form builder
         Route::get('form', [RegistrationFormController::class, 'edit'])->name('form.edit');

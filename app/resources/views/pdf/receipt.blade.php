@@ -34,7 +34,8 @@
   <div class="qr">{!! $qrSvg !!}</div>
   <div class="name">{{ $ticket->attendee->first_name }} {{ $ticket->attendee->last_name }}</div>
   <div class="box">
-    <div class="label">Seat group</div><div class="big">{{ $ticket->seatGroup->name }}</div>
+    <div class="label">Zone</div><div class="big">{{ $ticket->seatGroup->name }}</div>
+    <div class="label">Seat</div><div class="big">{{ $ticket->seat_label ?? 'Free seating' }}</div>
     @if ($ticket->assignedGate)<div class="label">Enter at</div><div class="big">{{ $ticket->assignedGate->gate_code }} – {{ $ticket->assignedGate->name }}</div>@endif
   </div>
   <img class="bar" src="{{ $barcode }}" alt="Barcode {{ $ticket->short_code }}">

@@ -9,7 +9,6 @@ use App\Exceptions\CapacityExceeded;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Registration;
-use App\Models\TicketType;
 use App\Services\AuditLogger;
 use App\Support\BlindIndex;
 use App\Support\PhoneNumber;
@@ -46,7 +45,9 @@ class RegistrationController extends Controller
                                 }
                             });
                         })
-                        ->orWhereHas('attendees.tickets', fn ($t) => $t->where('short_code', strtoupper($search)));
+                        // a ticket code, or a seat ("GA-01234")
+                        ->orWhereHas('attendees.tickets', fn ($t) => $t->where('short_code', strtoupper($search))
+                            ->orWhere(fn ($s) => $s->where('seat_label', strtoupper($search))->where('status', 'active')));
                 });
             })
             ->orderByRaw("FIELD(status, 'pending', 'waitlisted', 'approved', 'rejected', 'cancelled')")
@@ -56,7 +57,7 @@ class RegistrationController extends Controller
             'event' => $event->only(['id', 'name', 'slug']),
             'registrations' => $query->paginate(25)->withQueryString(),
             'filters' => ['q' => $search, 'status' => $status],
-            'canRegister' => $this->defaultTicketType($event) !== null,
+            'canRegister' => $event->registrationSeatGroup() !== null,
             'counts' => Registration::where('event_id', $event->id)->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
         ]);
     }
@@ -83,12 +84,12 @@ class RegistrationController extends Controller
                 'is_leader' => $a->id === $registration->leader_attendee_id,
                 'tickets' => $a->tickets->map(fn ($t) => [
                     'id' => $t->id, 'short_code' => $t->short_code, 'status' => $t->status, 'credential_version' => $t->credential_version,
-                    'seat_group' => $t->seatGroup?->name, 'seat_group_id' => $t->seat_group_id,
+                    'seat_group' => $t->seatGroup?->name, 'seat_group_id' => $t->seat_group_id, 'seat' => $t->seat_label,
                     'gate' => $t->assignedGate ? $t->assignedGate->gate_code.' – '.$t->assignedGate->name : null,
                     'deliveries' => $t->deliveries->map->only(['channel', 'status', 'destination_masked', 'sent_at', 'last_error']),
                 ]),
             ]),
-            'seatGroups' => $event->seatGroups()->get(['id', 'name']),
+            'seatGroups' => $event->seatGroups()->where('status', 'active')->orderBy('sort_order')->get(['id', 'name', 'numbered']),
             'canManage' => $request->user()->can('registrations.manage'),
             'canTickets' => $request->user()->can('tickets.manage'),
         ]);
@@ -108,8 +109,8 @@ class RegistrationController extends Controller
             }],
             'email' => ['nullable', 'email', 'max:190'],
         ]);
-        if (! $this->defaultTicketType($event)) {
-            return back()->with('error', 'Add a ticket type (with a seat group) under Gates & seat groups first.');
+        if (! $event->registrationSeatGroup()) {
+            return back()->with('error', 'No zone is on for this event. Switch one on in the Seating tab first.');
         }
         try {
             $registration = $register->handle($event, $event->forms()->first(), ['leader' => $data, 'consent' => true], 'admin', $request->ip(), autoApprove: true);
@@ -132,7 +133,7 @@ class RegistrationController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with($status === 'approved' ? 'success' : 'error', $status === 'approved' ? 'Approved and tickets issued.' : 'Seat group full — registration waitlisted.');
+        return back()->with($status === 'approved' ? 'success' : 'error', $status === 'approved' ? 'Approved and tickets issued.' : 'Zone full — registration waitlisted.');
     }
 
     public function reject(Request $request, Event $event, Registration $registration, ManageRegistration $manage)
@@ -157,12 +158,6 @@ class RegistrationController extends Controller
         $n = $manage->promoteWaitlist($event);
 
         return back()->with('success', $n ? "{$n} waitlisted registration(s) approved." : 'No waitlisted registration fits the remaining capacity.');
-    }
-
-    private function defaultTicketType(Event $event): ?TicketType
-    {
-        return $event->forms()->first()?->ticketType
-            ?? TicketType::where('event_id', $event->id)->where('is_walkin', false)->whereNotNull('default_seat_group_id')->first();
     }
 
     private function guard(Request $request, Event $event, Registration $registration): void

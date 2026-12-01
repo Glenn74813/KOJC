@@ -12,12 +12,13 @@ use Illuminate\Support\Facades\DB;
 /**
  * Compact ticket rows for scanners. Each row is an array (not an object) to
  * keep 100k-ticket downloads small:
- *   [id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin]
+ *   [id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin, seat]
+ * seat = the seat label in a numbered zone ("GA-01234"), null for free seating.
  * Only the minimum personal data is included (name + masked phone + salted hash).
  */
 class TicketFeed
 {
-    public const COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin'];
+    public const COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin', 'seat'];
 
     /** Full download, keyset-paginated by ticket id. */
     public function page(Event $event, ?string $after, int $limit): array
@@ -77,7 +78,7 @@ class TicketFeed
             ->join('attendees as a', 'a.id', '=', 't.attendee_id')
             ->where('t.event_id', $event->id)
             ->select('t.id', 't.short_code', 't.seat_group_id', 't.ticket_type_id', 't.status', 't.credential_version',
-                't.is_walkin', 'a.first_name', 'a.last_name', 'a.phone');
+                't.is_walkin', 't.seat_label', 'a.first_name', 'a.last_name', 'a.phone');
     }
 
     private function row(Event $event, object $r): array
@@ -87,7 +88,7 @@ class TicketFeed
         return [
             $r->id, $r->short_code, $r->seat_group_id, $r->ticket_type_id, $r->status, (int) $r->credential_version,
             trim($r->first_name.' '.$r->last_name), PhoneNumber::mask($phone), BlindIndex::scannerPhoneHash($event->id, $phone),
-            (bool) $r->is_walkin,
+            (bool) $r->is_walkin, $r->seat_label,
         ];
     }
 }

@@ -13,12 +13,17 @@ class SeatGroup extends Model
 
     protected function casts(): array
     {
-        return ['allow_walkin' => 'boolean'];
+        return ['allow_walkin' => 'boolean', 'follows_zone' => 'boolean', 'numbered' => 'boolean'];
     }
 
     public function event()
     {
         return $this->belongsTo(Event::class);
+    }
+
+    public function zone()
+    {
+        return $this->belongsTo(VenueZone::class, 'venue_zone_id');
     }
 
     public function access()
@@ -44,27 +49,29 @@ class SeatGroup extends Model
     }
 
     /**
-     * Gate printed on a new ticket. Every open entry gate of the seat group admits its tickets,
+     * Gate printed on a new ticket (never an exit or checkpoint). Every open entry gate of the seat group admits its tickets,
      * so tickets are spread evenly over them (round-robin on the allocation counter) instead
      * of sending everyone to the primary gate. People who register together share one gate.
      */
-    public function ticketGate(?string $registrationId = null): ?EventGate
+    public function ticketGate(?string $registrationId = null, ?string $excludeTicketId = null, ?int $slot = null): ?EventGate
     {
-        if ($registrationId) {
-            $shared = Ticket::where('seat_group_id', $this->id)->where('status', 'active')->whereNotNull('assigned_gate_id')
-                ->whereHas('attendee', fn ($q) => $q->where('registration_id', $registrationId))->value('assigned_gate_id');
-            if ($shared && $this->activeAccess()->where('gate_id', $shared)->exists()) {
-                return EventGate::find($shared);
-            }
-        }
-        $gates = $this->activeAccess()->with('gate')->get()
-            ->filter(fn ($a) => $a->gate && $a->gate->status === 'active' && $a->gate->gate_type !== 'exit')
+        // The zone's own open entry gates; temporary (emergency) access is never printed on a ticket.
+        $gates = $this->activeAccess()->whereNull('effective_until')->with('gate')->get()
+            ->filter(fn ($a) => $a->gate && $a->gate->status === 'active' && in_array($a->gate->gate_type, ['entry', 'entry_exit'], true))
             ->sortBy(fn ($a) => [$a->is_primary ? 0 : 1, $a->gate->sort_order, $a->gate->gate_code])
             ->pluck('gate')->unique('id')->values();
         if ($gates->isEmpty()) {
-            return $this->primaryGate();
+            return null;
         }
-        $n = (int) static::whereKey($this->id)->value('allocated_count');
+        if ($registrationId) {
+            $shared = Ticket::where('seat_group_id', $this->id)->where('status', 'active')->whereNotNull('assigned_gate_id')
+                ->when($excludeTicketId, fn ($q) => $q->whereKeyNot($excludeTicketId))
+                ->whereHas('attendee', fn ($q) => $q->where('registration_id', $registrationId))->value('assigned_gate_id');
+            if ($shared && ($gate = $gates->firstWhere('id', $shared))) {
+                return $gate;
+            }
+        }
+        $n = $slot ?? (int) static::whereKey($this->id)->value('allocated_count');
 
         return $gates[max(0, $n - 1) % $gates->count()];
     }

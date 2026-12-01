@@ -14,7 +14,7 @@ td { vertical-align: top; }
   <td>
     <div><img src="{{ $logo }}" style="width: 26px; height: 26px; vertical-align: middle;"> <b>{{ $t->event->name }}</b></div>
     <div class="name" style="margin-top:6px">{{ $t->attendee->first_name }}<br>{{ $t->attendee->last_name }}</div>
-    <div style="margin-top:6px">{{ $t->seatGroup->name }}</div>
+    <div style="margin-top:6px">{{ $t->seatGroup->name }}@if ($t->seat_label) · Seat {{ $t->seat_label }}@endif</div>
     @if ($t->assignedGate)<div>Gate {{ $t->assignedGate->gate_code }}</div>@endif
     <div style="margin-top:6px">{{ $t->short_code }}</div>
   </td>

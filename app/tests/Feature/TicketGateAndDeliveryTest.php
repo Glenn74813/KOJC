@@ -9,10 +9,10 @@ use Tests\Support\Scenario;
 
 it('spreads tickets evenly over the seat group\'s entry gates', function () {
     $s = Scenario::make();
-    // GA is admitted by G3 (primary) and G2; the exit gate X1 is never printed.
+    // GA is admitted by G3 (primary) and G4; the exit gate X1 is never printed.
     $gates = collect(range(1, 6))->map(fn () => $s->ticket()->assigned_gate_id)->all();
 
-    expect($gates)->toBe([$s->g3->id, $s->g2->id, $s->g3->id, $s->g2->id, $s->g3->id, $s->g2->id]);
+    expect($gates)->toBe([$s->g3->id, $s->g4->id, $s->g3->id, $s->g4->id, $s->g3->id, $s->g4->id]);
 });
 
 it('gives people who registered together the same gate', function () {

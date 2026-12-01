@@ -23,7 +23,6 @@ class FormTemplateApplier
         return DB::transaction(function () use ($event, $template) {
             $form = $event->forms()->first() ?? $event->forms()->create([
                 'name' => 'Registration', 'consent_text' => $template->consent_text,
-                'ticket_type_id' => $event->ticketTypes()->where('is_walkin', false)->value('id'),
             ]);
             $form->update([
                 'name' => $template->name,

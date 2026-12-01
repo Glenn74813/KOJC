@@ -4,7 +4,13 @@ interface Props {
     event: { name: string; slug: string; starts_at: string };
     reference: string;
     status: string;
-    tickets: { name: string; url: string; gate: string | null; sent_to: { channel: 'email' | 'sms'; destination_masked: string } | null }[];
+    tickets: {
+        name: string;
+        url: string;
+        gate: string | null;
+        seat: string | null;
+        sent_to: { channel: 'email' | 'sms'; destination_masked: string } | null;
+    }[];
 }
 
 export default function Done({ event, reference, status, tickets }: Props) {
@@ -35,6 +41,7 @@ export default function Done({ event, reference, status, tickets }: Props) {
                             <li key={t.url}>
                                 <a href={t.url} className="block rounded-lg border bg-white p-3 underline-offset-4 hover:underline">
                                     <span className="font-medium">Ticket for {t.name} →</span>
+                                    {t.seat && <span className="block text-sm font-semibold">Seat {t.seat}</span>}
                                     {t.gate && <span className="block text-sm text-neutral-600">Enter at gate {t.gate}</span>}
                                 </a>
                             </li>
@@ -43,7 +50,9 @@ export default function Done({ event, reference, status, tickets }: Props) {
                 </>
             )}
             {status === 'waitlisted' && (
-                <p className="mt-4">The section is full right now. We will email your ticket (or text it, if you gave no email) if a place opens up.</p>
+                <p className="mt-4">
+                    The section is full right now. We will email your ticket (or text it, if you gave no email) if a place opens up.
+                </p>
             )}
             {status === 'pending' && (
                 <p className="mt-4">

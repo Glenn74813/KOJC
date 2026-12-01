@@ -22,11 +22,6 @@ class Venue extends Model
         return $this->hasMany(VenueGate::class)->orderBy('sort_order');
     }
 
-    public function seatingPlans()
-    {
-        return $this->hasMany(SeatingPlan::class);
-    }
-
     public function events()
     {
         return $this->hasMany(Event::class);

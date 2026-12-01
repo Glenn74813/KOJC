@@ -35,7 +35,7 @@ it('validates a CSV, reports bad rows, then imports only valid rows (groups incl
     expect($batch->status)->toBe('validated')->and($batch->valid_rows)->toBe(3)->and($batch->invalid_rows)->toBe(5);
     $report = Storage::get($batch->report_path);
     expect($report)->toContain('invalid PH mobile number')->toContain('first_name is required')->toContain('duplicate phone in file')
-        ->toContain('already registered')->toContain("unknown seat_group_code 'NOPE'");
+        ->toContain('already registered')->toContain("unknown zone_code 'NOPE'");
 
     $this->actingAs($admin)->post("/events/{$s->event->id}/imports/{$batch->id}/commit")->assertRedirect();
     expect($batch->fresh()->status)->toBe('committed')->and($batch->fresh()->committed_rows)->toBe(3)

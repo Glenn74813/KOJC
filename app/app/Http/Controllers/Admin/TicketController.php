@@ -57,11 +57,11 @@ class TicketController extends Controller
         try {
             $tickets->moveSeatGroup($ticket, SeatGroup::findOrFail($data['seat_group_id']), $data['reason']);
         } catch (CapacityExceeded) {
-            return back()->with('error', 'That seat group is full.');
+            return back()->with('error', 'That zone is full.');
         }
         DeliverTicketCredential::queueFor($ticket->load('attendee'));
 
-        return back()->with('success', 'Seat group changed; a new QR was issued and sent.');
+        return back()->with('success', 'Moved to the other zone; a new QR (and seat, if numbered) was issued and sent.');
     }
 
     public function pdf(Request $request, Event $event, Ticket $ticket, TicketPdf $pdf, AuditLogger $audit)

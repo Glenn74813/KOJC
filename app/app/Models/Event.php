@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Setup\EventSeating;
 use App\Models\Concerns\Syncable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,11 +31,6 @@ class Event extends Model
     public function venue()
     {
         return $this->belongsTo(Venue::class);
-    }
-
-    public function seatingPlan()
-    {
-        return $this->belongsTo(SeatingPlan::class);
     }
 
     public function formTemplate()
@@ -114,11 +110,11 @@ class Event extends Model
         if (! $form) {
             $problems[] = 'The registration form is closed or missing (Registration form tab).';
         }
-        $type = $form?->ticketType ?? $this->ticketTypes()->where('is_walkin', false)->first();
-        if (! $type) {
-            $problems[] = 'No ticket type yet (Gates & seat groups → Ticket types).';
-        } elseif (! $type->defaultSeatGroup || $type->defaultSeatGroup->status !== 'active') {
-            $problems[] = "Ticket type {$type->name} has no active default seat group.";
+        $zone = $form?->seatGroup ?? $this->registrationSeatGroup();
+        if (! $zone) {
+            $problems[] = 'No zone is on for this event (Seating tab).';
+        } elseif ($zone->status !== 'active') {
+            $problems[] = "Online registrations are seated in {$zone->name}, which is off for this event (Seating tab).";
         }
 
         return $problems;
@@ -129,6 +125,20 @@ class Event extends Model
     {
         $this->newQuery()->whereKey($this->id)->increment('config_version');
         $this->refresh();
+    }
+
+    /** The hidden ticket type registrations are issued as (EventSeating keeps a REG type on every event). */
+    public function registrationTicketType(): ?TicketType
+    {
+        $find = fn () => $this->ticketTypes()->where('is_walkin', false)->orderByRaw("code = 'REG' DESC")->orderBy('created_at')->first();
+
+        return $find() ?? (app(EventSeating::class)->sync($this) ? $find() : null);
+    }
+
+    /** Where online registrations are seated when the form names no zone: the biggest zone that is on. */
+    public function registrationSeatGroup(): ?SeatGroup
+    {
+        return $this->seatGroups()->where('status', 'active')->orderByDesc('capacity')->orderBy('sort_order')->first();
     }
 
     public function configuredCapacity(): int

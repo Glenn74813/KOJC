@@ -91,7 +91,7 @@ export interface ConfigBundle {
   signature: string
 }
 
-/** Wire row: [id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin] */
+/** Wire row: [id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin, seat?] */
 export type TicketWireRow = [
   string,
   string | null,
@@ -103,6 +103,7 @@ export type TicketWireRow = [
   string | null,
   string | null,
   boolean,
+  (string | null)?,
 ]
 
 /** A downloaded ticket as stored on the phone. */
@@ -119,6 +120,8 @@ export interface LocalTicket {
   maskedPhone: string | null
   phoneHash?: string
   isWalkin: boolean
+  /** seat label in a numbered zone ("GA-01234"); absent for free seating */
+  seat?: string
   /** download generation; rows from older generations are purged after a full re-download */
   gen: number
 }

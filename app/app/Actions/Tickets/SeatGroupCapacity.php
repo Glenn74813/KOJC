@@ -21,7 +21,7 @@ class SeatGroupCapacity
         );
 
         if ($affected === 0) {
-            throw new CapacityExceeded('Seat group is full or inactive.');
+            throw new CapacityExceeded('This zone is full or off for this event.');
         }
     }
 

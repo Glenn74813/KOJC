@@ -245,7 +245,8 @@ export default function Register({ event, open, notice, form, fields }: Props) {
 
                 {form.requires_approval && (
                     <p className="text-sm text-slate-600">
-                        Registrations are reviewed by the organizers. You will receive your ticket by email (or by SMS if you give no email) once approved.
+                        Registrations are reviewed by the organizers. You will receive your ticket by email (or by SMS if you give no email) once
+                        approved.
                     </p>
                 )}
                 <button
