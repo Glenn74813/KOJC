@@ -36,7 +36,11 @@ class GateSetupController extends Controller
             ->where('a.event_id', $event->id)->where('a.admit_count', '>', 0)
             ->selectRaw('t.seat_group_id, COUNT(*) as n')->groupBy('t.seat_group_id')->pluck('n', 'seat_group_id');
 
-        $gates = $event->gates()->with(['zone:id,name', 'assignments' => fn ($q) => $q->where('status', 'active')->with('device:id,name,status', 'staff:id,name')])->get();
+        $gates = $event->gates()->with(['zone:id,name', 'assignments' => fn ($q) => $q->where('status', 'active')->with('device:id,name,status', 'staff:id,name')])->get()
+            ->map(fn ($g) => array_merge($g->toArray(), [
+                // Seat groups that use this gate now (empty = the gate is free / unassigned).
+                'used_by' => GateAccessManager::activeUsers($g)->map(fn ($a) => ['id' => $a->seatGroup->id, 'name' => $a->seatGroup->name])->unique('id')->values(),
+            ]));
         $groups = $event->seatGroups()->with(['access' => fn ($q) => $q->with('gate:id,gate_code,name,status')->orderByDesc('created_at')])->get()
             ->map(function (SeatGroup $g) use ($ticketStats, $checkedIn, $now) {
                 $active = (int) ($ticketStats[$g->id]->active ?? 0);

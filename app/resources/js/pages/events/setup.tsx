@@ -16,6 +16,8 @@ interface Gate {
     status: string;
     venue_zone_id: string | null;
     assignments: { id: string; device: { id: string; name: string; status: string } | null; staff: { name: string } | null }[];
+    /** seat groups that use this gate now; empty = free */
+    used_by: { id: string; name: string }[];
 }
 interface Access {
     id: string;
@@ -343,18 +345,23 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 placeholder="Choose…"
                             />
                         </Field>
-                        <Field label="Gate (same zone only)" id="ac_gate" error={accessForm.errors.gate_id}>
-                            <NativeSelect
-                                id="ac_gate"
+                        <Field
+                            label="Gate"
+                            id="ac_gate"
+                            error={accessForm.errors.gate_id}
+                            hint={(() => {
+                                const g = gates.find((x) => x.id === accessForm.data.gate_id);
+                                const sg = seatGroups.find((x) => x.id === accessForm.data.seat_group_id);
+                                if (!g || !sg || g.venue_zone_id === sg.venue_zone_id) return undefined;
+                                return `${g.gate_code} will move to zone ${zoneById(sg.venue_zone_id)?.code ?? ''}.`;
+                            })()}
+                        >
+                            <GatePicker
+                                gates={gates}
+                                seatGroup={seatGroups.find((x) => x.id === accessForm.data.seat_group_id) ?? null}
+                                zoneLabel={zoneLabel}
                                 value={accessForm.data.gate_id}
                                 onChange={(v) => accessForm.setData('gate_id', v)}
-                                options={gates
-                                    .filter((g) => {
-                                        const sg = seatGroups.find((x) => x.id === accessForm.data.seat_group_id);
-                                        return sg ? g.venue_zone_id === sg.venue_zone_id : true;
-                                    })
-                                    .map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))}
-                                placeholder={accessForm.data.seat_group_id ? 'Choose…' : 'Pick a seat group first'}
                             />
                         </Field>
                         <div className="ems-action flex flex-col gap-2">
@@ -377,7 +384,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
 
             {/* Gates */}
             <Section title="Gates" actions={editable && <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>New gate</Button>}>
-                <Table head={['', 'Gate', 'Zone', 'Type', 'Location', 'Status', 'Devices / staff', '']} empty={gates.length === 0}>
+                <Table head={['', 'Gate', 'Zone', 'Seat groups', 'Type', 'Location', 'Status', 'Devices / staff', '']} empty={gates.length === 0}>
                     {gates.map((g, i) => (
                         <tr key={g.id}>
                             <td className="w-16">
@@ -396,6 +403,15 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 <span className="font-mono font-semibold">{g.gate_code}</span> {g.name}
                             </td>
                             <td className="whitespace-nowrap">{zoneLabel(g.venue_zone_id) ?? <span className="text-red-600">no zone!</span>}</td>
+                            <td>
+                                {g.used_by.length === 0 ? (
+                                    <span className="rounded border border-dashed border-amber-500 px-1.5 py-0.5 text-xs text-amber-600" title="Not used by any seat group. Add it in Gate access mapping.">
+                                        unassigned
+                                    </span>
+                                ) : (
+                                    <span className="text-xs">{g.used_by.map((u) => u.name).join(', ')}</span>
+                                )}
+                            </td>
                             <td>{gateTypeLabel[g.gate_type] ?? g.gate_type}</td>
                             <td className="text-muted-foreground">{g.location_description}</td>
                             <td>
@@ -503,5 +519,74 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 )}
             </Section>
         </EventLayout>
+    );
+}
+
+/**
+ * Gate choices for a seat group, grouped:
+ *  - gates of the seat group's zone
+ *  - free gates of other zones (picking one moves the gate into this zone)
+ *  - gates used by another zone's seat groups (shown, but not selectable)
+ */
+function GatePicker({
+    gates,
+    seatGroup,
+    zoneLabel,
+    value,
+    onChange,
+}: {
+    gates: Gate[];
+    seatGroup: SeatGroup | null;
+    zoneLabel: (id: string | null) => string | null;
+    value: string;
+    onChange: (v: string) => void;
+}) {
+    const cls =
+        'border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none';
+    if (!seatGroup) {
+        return (
+            <select id="ac_gate" className={cls} disabled value="">
+                <option value="">Pick a seat group first</option>
+            </select>
+        );
+    }
+    const label = (g: Gate) => `${g.gate_code} – ${g.name}`;
+    const sameZone = gates.filter((g) => g.venue_zone_id === seatGroup.venue_zone_id);
+    const otherZones = gates.filter((g) => g.venue_zone_id !== seatGroup.venue_zone_id);
+    const free = otherZones.filter((g) => g.used_by.length === 0);
+    const taken = otherZones.filter((g) => g.used_by.length > 0);
+
+    return (
+        <select id="ac_gate" className={cls} value={value} onChange={(e) => onChange(e.target.value)}>
+            <option value="">Choose…</option>
+            {sameZone.length > 0 && (
+                <optgroup label={`Zone ${zoneLabel(seatGroup.venue_zone_id) ?? ''}`}>
+                    {sameZone.map((g) => (
+                        <option key={g.id} value={g.id}>
+                            {label(g)}
+                            {g.used_by.length === 0 ? ' (free)' : ` — ${g.used_by.map((u) => u.name).join(', ')}`}
+                        </option>
+                    ))}
+                </optgroup>
+            )}
+            {free.length > 0 && (
+                <optgroup label="Free gates in other zones (will move to this zone)">
+                    {free.map((g) => (
+                        <option key={g.id} value={g.id}>
+                            {label(g)} (now {zoneLabel(g.venue_zone_id) ?? 'no zone'})
+                        </option>
+                    ))}
+                </optgroup>
+            )}
+            {taken.length > 0 && (
+                <optgroup label="Used by another zone (remove it there first)">
+                    {taken.map((g) => (
+                        <option key={g.id} value={g.id} disabled>
+                            {label(g)} — {g.used_by.map((u) => u.name).join(', ')}
+                        </option>
+                    ))}
+                </optgroup>
+            )}
+        </select>
     );
 }
