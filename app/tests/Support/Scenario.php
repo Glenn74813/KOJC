@@ -8,6 +8,7 @@ use App\Actions\Tickets\TicketService;
 use App\Models\Attendee;
 use App\Models\Event;
 use App\Models\EventGate;
+use App\Models\Gate;
 use App\Models\Registration;
 use App\Models\RegistrationForm;
 use App\Models\SeatGroup;
@@ -78,7 +79,8 @@ class Scenario
         $s->mainZone = $venue->zones()->create(['code' => 'GA', 'name' => 'General Admission', 'capacity' => 1000])->fresh();
         $venue->update(['approved_capacity' => max($venue->approved_capacity, 1305)]);
         foreach ([['G1', $s->vipZone, 'entry', 1], ['G2', $s->ubZone, 'entry', 2], ['G3', $s->mainZone, 'entry', 3], ['G4', $s->mainZone, 'entry', 4], ['X1', $s->mainZone, 'exit', 5]] as [$code, $zone, $type, $order]) {
-            VenueGate::create(['venue_id' => $venue->id, 'venue_zone_id' => $zone->id, 'gate_code' => $code, 'name' => "Gate {$code}", 'gate_type' => $type, 'sort_order' => $order]);
+            $master = Gate::firstOrCreate(['code' => $code], ['name' => "Gate {$code}", 'gate_type' => $type, 'sort_order' => $order]);
+            VenueGate::create(['venue_id' => $venue->id, 'gate_id' => $master->id, 'venue_zone_id' => $zone->id, 'gate_code' => $code, 'name' => "Gate {$code}", 'gate_type' => $type, 'sort_order' => $order]);
         }
         app(EventSeating::class)->sync($s->event);
         SeatGroup::where('event_id', $s->event->id)->where('code', 'GA')->update(['allow_walkin' => true]);

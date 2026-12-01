@@ -7,6 +7,7 @@ use App\Exceptions\CapacityExceeded;
 use App\Models\Attendee;
 use App\Models\Event;
 use App\Models\EventGate;
+use App\Models\Gate;
 use App\Models\Registration;
 use App\Models\SeatGroup;
 use App\Models\SeatGroupGateAccess;
@@ -197,16 +198,42 @@ it('lets attendees choose a zone open for online registration, kept through appr
 
 // ---------------------------------------------------------------- gates
 
-it('adds venue gates to every open event, moves and switches them off with printed gates following', function () {
+it('keeps a gate list that venues assign from, once per venue, renamed everywhere', function () {
+    $s = Scenario::make();
+    $admin = Scenario::admin();
+
+    $this->actingAs($admin)->post('/config/gates', ['code' => 'G9', 'name' => 'North', 'gate_type' => 'entry'])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/config/gates', ['code' => 'G9', 'name' => 'Dup', 'gate_type' => 'entry'])->assertSessionHasErrors('code');
+    $g9 = Gate::where('code', 'G9')->firstOrFail();
+    $assign = fn (array $over) => $over + ['venue_id' => $s->event->venue_id, 'gate_id' => $g9->id, 'status' => 'active', 'venue_zone_id' => $s->ubZone->id];
+
+    // only gates of the list, each once per venue
+    $this->actingAs($admin)->post('/config/gate-assignments', $assign(['gate_id' => 'nope']))->assertSessionHasErrors('gate_id');
+    $this->actingAs($admin)->post('/config/gate-assignments', $assign(['venue_zone_id' => null]))->assertSessionHasErrors('venue_zone_id');
+    $this->actingAs($admin)->post('/config/gate-assignments', $assign([]))->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post('/config/gate-assignments', $assign([]))->assertSessionHasErrors('gate_id');
+    // the same gate can be used at another venue
+    $other = Venue::factory()->create();
+    $otherZone = $other->zones()->create(['code' => 'X', 'name' => 'X', 'capacity' => 10]);
+    $this->actingAs($admin)->post('/config/gate-assignments', ['venue_id' => $other->id, 'gate_id' => $g9->id, 'status' => 'active', 'venue_zone_id' => $otherZone->id])
+        ->assertSessionHasNoErrors();
+
+    // renaming in the list renames the assignments and the event's copy; an assigned gate can't be deleted from the list
+    $this->actingAs($admin)->put("/config/gates/{$g9->id}", ['code' => 'N1', 'name' => 'North Gate', 'gate_type' => 'entry'])->assertSessionHasNoErrors();
+    expect(VenueGate::where('gate_id', $g9->id)->pluck('gate_code')->unique()->all())->toBe(['N1'])
+        ->and(EventGate::where('event_id', $s->event->id)->where('gate_code', 'N1')->value('name'))->toBe('North Gate');
+    $this->actingAs($admin)->delete("/config/gates/{$g9->id}")->assertSessionHas('error');
+});
+
+it('adds assigned gates to every open event, moves and switches them off with printed gates following', function () {
     $s = Scenario::make();
     $admin = Scenario::admin();
     $closed = Event::factory()->create(['venue_id' => $s->event->venue_id, 'status' => 'closed']);
     $venueId = $s->event->venue_id;
-    $gate = fn (array $over) => $over + ['venue_id' => $venueId, 'gate_code' => 'G9', 'name' => 'North', 'gate_type' => 'entry', 'status' => 'active', 'venue_zone_id' => $s->ubZone->id];
+    $master = Gate::create(['code' => 'G9', 'name' => 'North', 'gate_type' => 'entry']);
+    $gate = fn (array $over) => $over + ['venue_id' => $venueId, 'gate_id' => $master->id, 'status' => 'active', 'venue_zone_id' => $s->ubZone->id];
 
-    $this->actingAs($admin)->post('/config/gates', $gate(['venue_zone_id' => null]))->assertSessionHasErrors('venue_zone_id');
-    $this->actingAs($admin)->post('/config/gates', $gate([]))->assertSessionHasNoErrors();
-    $this->actingAs($admin)->post('/config/gates', $gate(['name' => 'Dup']))->assertSessionHasErrors('gate_code');
+    $this->actingAs($admin)->post('/config/gate-assignments', $gate([]))->assertSessionHasNoErrors();
     $g9 = EventGate::where('event_id', $s->event->id)->where('gate_code', 'G9')->firstOrFail();
     expect(SeatGroupGateAccess::where('seat_group_id', $s->ub->id)->where('gate_id', $g9->id)->exists())->toBeTrue()
         ->and($closed->gates()->where('gate_code', 'G9')->exists())->toBeFalse();
@@ -215,21 +242,21 @@ it('adds venue gates to every open event, moves and switches them off with print
     $tickets = collect(range(1, 4))->map(fn () => $s->ticket($s->ub));
     expect($tickets->pluck('assigned_gate_id')->unique()->count())->toBe(2);
     $vg9 = VenueGate::where('gate_code', 'G9')->firstOrFail();
-    $this->actingAs($admin)->put("/config/gates/{$vg9->id}", $gate(['venue_zone_id' => $s->mainZone->id]))->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put("/config/gate-assignments/{$vg9->id}", $gate(['venue_zone_id' => $s->mainZone->id]))->assertSessionHasNoErrors();
     expect(SeatGroupGateAccess::where('seat_group_id', $s->ub->id)->where('gate_id', $g9->id)->whereNull('effective_until')->exists())->toBeFalse()
         ->and(SeatGroupGateAccess::where('seat_group_id', $s->ga->id)->where('gate_id', $g9->id)->exists())->toBeTrue()
         ->and($tickets->map(fn ($t) => $t->fresh()->assigned_gate_id)->unique()->all())->toBe([$s->g2->id]);
 
     // switched off at the venue: off in the event, can't be switched on there, GA tickets move to G3/G4
     $ga = $s->ticket();
-    $this->actingAs($admin)->put("/config/gates/{$vg9->id}", $gate(['venue_zone_id' => $s->mainZone->id, 'status' => 'inactive']));
+    $this->actingAs($admin)->put("/config/gate-assignments/{$vg9->id}", $gate(['venue_zone_id' => $s->mainZone->id, 'status' => 'inactive']));
     expect($g9->fresh()->status)->toBe('inactive')->and($ga->fresh()->assigned_gate_id)->not->toBe($g9->id);
     $this->actingAs($admin)->put("/events/{$s->event->id}/gates/{$g9->id}/status", ['status' => 'active'])->assertSessionHas('error');
 
-    // delete: refused when used, allowed when unused
-    $this->actingAs($admin)->delete("/config/gates/{$s->g2->venue_gate_id}")->assertSessionHas('error');
-    $this->actingAs($admin)->delete("/config/gates/{$vg9->id}")->assertSessionHas('success');
-    expect(EventGate::find($g9->id))->toBeNull();
+    // unassign: refused when used, allowed when unused (the gate stays in the list)
+    $this->actingAs($admin)->delete("/config/gate-assignments/{$s->g2->venue_gate_id}")->assertSessionHas('error');
+    $this->actingAs($admin)->delete("/config/gate-assignments/{$vg9->id}")->assertSessionHas('success');
+    expect(EventGate::find($g9->id))->toBeNull()->and($master->fresh())->not->toBeNull();
 });
 
 // ---------------------------------------------------------------- event Seating tab

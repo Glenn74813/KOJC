@@ -7,7 +7,8 @@ use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EventController;
 use App\Http\Controllers\Admin\EventPosterController;
 use App\Http\Controllers\Admin\FormTemplateController;
-use App\Http\Controllers\Admin\GateController;
+use App\Http\Controllers\Admin\GateAssignmentController;
+use App\Http\Controllers\Admin\GateCatalogController;
 use App\Http\Controllers\Admin\GateSetupController;
 use App\Http\Controllers\Admin\ImportController;
 use App\Http\Controllers\Admin\KioskController;
@@ -54,7 +55,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
 
-        // Venues & seating: venues -> zones (numbered seats or free seating) -> seats -> gates
+        // Venues & seating: venues -> zones (numbered seats or free seating) -> seats -> gate assignment
         Route::get('venues', [VenueController::class, 'index'])->name('venues.index');
         Route::post('venues', [VenueController::class, 'store'])->name('venues.store');
         Route::put('venues/{venue}', [VenueController::class, 'update'])->name('venues.update');
@@ -68,10 +69,16 @@ Route::middleware(['auth'])->group(function () {
         Route::post('seats/bulk', [SeatController::class, 'bulk'])->name('seats.bulk');
         Route::put('seats/{seat}', [SeatController::class, 'update'])->name('seats.update');
         Route::delete('seats/{seat}', [SeatController::class, 'destroy'])->name('seats.destroy');
-        Route::get('gates', [GateController::class, 'index'])->name('config.gates');
-        Route::post('gates', [GateController::class, 'store'])->name('venue-gates.store');
-        Route::put('gates/{gate}', [GateController::class, 'update'])->name('venue-gates.update');
-        Route::delete('gates/{gate}', [GateController::class, 'destroy'])->name('venue-gates.destroy');
+        Route::get('gate-assignments', [GateAssignmentController::class, 'index'])->name('config.gate-assignments');
+        Route::post('gate-assignments', [GateAssignmentController::class, 'store'])->name('venue-gates.store');
+        Route::put('gate-assignments/{gate}', [GateAssignmentController::class, 'update'])->name('venue-gates.update');
+        Route::delete('gate-assignments/{gate}', [GateAssignmentController::class, 'destroy'])->name('venue-gates.destroy');
+
+        // Gates: the master list venues assign from
+        Route::get('gates', [GateCatalogController::class, 'index'])->name('config.gates');
+        Route::post('gates', [GateCatalogController::class, 'store'])->name('gates.store');
+        Route::put('gates/{gate}', [GateCatalogController::class, 'update'])->name('gates.update');
+        Route::delete('gates/{gate}', [GateCatalogController::class, 'destroy'])->name('gates.destroy');
 
         // Registration form templates
         Route::get('forms', [FormTemplateController::class, 'index'])->name('config.form-templates.index');

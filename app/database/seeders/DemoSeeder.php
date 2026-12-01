@@ -7,6 +7,7 @@ use App\Actions\Setup\FormTemplateApplier;
 use App\Actions\Setup\VenueSeats;
 use App\Models\Event;
 use App\Models\FormTemplate;
+use App\Models\Gate;
 use App\Models\SeatGroup;
 use App\Models\TicketType;
 use App\Models\User;
@@ -75,12 +76,16 @@ class DemoSeeder extends Seeder
         $gateZone = fn (int $i) => match (true) {
             $i === 1 => 'VIP', $i === 2 => 'UBX', $i <= 6 => 'LB', default => 'GA'
         };
-        $venueGates = [];
+        // The gate list (Configuration -> Gates), then this venue's gate assignment.
+        $assign = function (string $code, string $name, string $type, int $order, string $zone) use ($venue, $zones) {
+            $gate = Gate::updateOrCreate(['code' => $code], ['name' => $name, 'gate_type' => $type, 'sort_order' => $order]);
+            $venue->gates()->updateOrCreate(['gate_code' => $code], ['gate_id' => $gate->id, 'name' => $name, 'gate_type' => $type, 'sort_order' => $order, 'venue_zone_id' => $zones[$zone]->id]);
+        };
         foreach (range(1, 10) as $i) {
-            $venueGates[$i] = $venue->gates()->updateOrCreate(['gate_code' => "G{$i}"], ['name' => "Gate {$i}", 'gate_type' => 'entry', 'sort_order' => $i, 'venue_zone_id' => $zones[$gateZone($i)]->id]);
+            $assign("G{$i}", "Gate {$i}", 'entry', $i, $gateZone($i));
         }
-        $venue->gates()->updateOrCreate(['gate_code' => 'X1'], ['name' => 'Main exit', 'gate_type' => 'exit', 'sort_order' => 11, 'venue_zone_id' => $zones['GA']->id]);
-        $venue->gates()->updateOrCreate(['gate_code' => 'C1'], ['name' => 'VIP lounge checkpoint', 'gate_type' => 'internal_checkpoint', 'sort_order' => 12, 'venue_zone_id' => $zones['VIP']->id]);
+        $assign('X1', 'Main exit', 'exit', 11, 'GA');
+        $assign('C1', 'VIP lounge checkpoint', 'internal_checkpoint', 12, 'VIP');
 
         // A reusable registration form (Configuration -> Registration forms).
         $formTemplate = FormTemplate::firstOrCreate(['name' => 'Standard registration'], [

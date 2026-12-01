@@ -64,7 +64,7 @@ export default function Venues({ venues }: { venues: Venue[] }) {
                             </Link>
                         </td>
                         <td>
-                            <Link href={`/config/gates?venue=${v.id}`} className="underline-offset-4 hover:underline">
+                            <Link href={`/config/gate-assignments?venue=${v.id}`} className="underline-offset-4 hover:underline">
                                 {v.gates_count} gate{v.gates_count === 1 ? '' : 's'} →
                             </Link>
                         </td>

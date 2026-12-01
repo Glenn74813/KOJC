@@ -135,7 +135,7 @@ export default function Zones({ venues, venueId, zones }: { venues: VenueOpt[]; 
                                 </td>
                                 <td>
                                     <Link
-                                        href={`/config/gates?venue=${z.venue_id}&zone=${z.id}`}
+                                        href={`/config/gate-assignments?venue=${z.venue_id}&zone=${z.id}`}
                                         className={cn('underline-offset-4 hover:underline', !z.gates_count && 'text-amber-700')}
                                     >
                                         {z.gates_count ? `${z.gates_count} gate${z.gates_count === 1 ? '' : 's'} →` : 'No gate yet →'}

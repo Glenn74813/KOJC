@@ -5,8 +5,9 @@ import { n } from '@/lib/ems';
 import { Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
-interface Gate {
+interface Assignment {
     id: string;
+    gate_id: string | null;
     gate_code: string;
     name: string;
     location_description: string | null;
@@ -17,23 +18,22 @@ interface Gate {
     events: number;
     tickets: number;
 }
+interface CatalogGate {
+    id: string;
+    code: string;
+    name: string;
+    gate_type: string;
+    assigned: boolean;
+}
 interface Props {
     venues: { id: string; name: string }[];
     venueId: string | null;
     zones: { id: string; code: string; name: string }[];
     zoneId: string | null;
-    gates: Gate[];
-    gateTypes: string[];
+    gates: Assignment[];
+    catalog: CatalogGate[];
 }
-type GateForm = {
-    venue_id: string;
-    gate_code: string;
-    name: string;
-    location_description: string;
-    gate_type: string;
-    status: string;
-    venue_zone_id: string;
-};
+type AssignForm = { venue_id: string; gate_id: string; location_description: string; status: string; venue_zone_id: string };
 
 export const gateTypeLabel: Record<string, string> = {
     entry: 'Entry',
@@ -42,35 +42,33 @@ export const gateTypeLabel: Record<string, string> = {
     internal_checkpoint: 'Checkpoint inside',
 };
 
-export default function Gates({ venues, venueId, zones, zoneId, gates, gateTypes }: Props) {
-    const blank: GateForm = {
+/** Venues & seating -> Gate assignment: which gates of the gate list this venue uses, and the zone each admits. */
+export default function GateAssignments({ venues, venueId, zones, zoneId, gates, catalog }: Props) {
+    const blank: AssignForm = {
         venue_id: venueId ?? '',
-        gate_code: '',
-        name: '',
+        gate_id: '',
         location_description: '',
-        gate_type: 'entry',
         status: 'active',
         venue_zone_id: zoneId ?? (zones.length === 1 ? zones[0].id : ''),
     };
-    const form = useForm<GateForm>(blank);
-    const [editing, setEditing] = useState<Gate | null>(null);
+    const form = useForm<AssignForm>(blank);
+    const [editing, setEditing] = useState<Assignment | null>(null);
     const [open, setOpen] = useState(false);
+    const free = catalog.filter((g) => !g.assigned);
 
-    const start = (g: Gate | null) => {
+    const start = (g: Assignment | null) => {
         setEditing(g);
         form.clearErrors();
         form.setData(
             g
                 ? {
                       venue_id: venueId ?? '',
-                      gate_code: g.gate_code,
-                      name: g.name,
+                      gate_id: g.gate_id ?? '',
                       location_description: g.location_description ?? '',
-                      gate_type: g.gate_type,
                       status: g.status,
                       venue_zone_id: g.venue_zone_id ?? '',
                   }
-                : blank,
+                : { ...blank, gate_id: free.length === 1 ? free[0].id : '' },
         );
         setOpen(true);
     };
@@ -85,20 +83,20 @@ export default function Gates({ venues, venueId, zones, zoneId, gates, gateTypes
                 return;
         }
         const opts = { preserveScroll: true, onSuccess: () => setOpen(false) };
-        if (editing) form.put(`/config/gates/${editing.id}`, opts);
-        else form.post('/config/gates', opts);
+        if (editing) form.put(`/config/gate-assignments/${editing.id}`, opts);
+        else form.post('/config/gate-assignments', opts);
     };
-    const remove = (g: Gate) => {
-        if (confirm(`Delete gate ${g.gate_code}? Gates that were used can only be switched off.`))
-            router.delete(`/config/gates/${g.id}`, { preserveScroll: true });
+    const remove = (g: Assignment) => {
+        if (confirm(`Remove gate ${g.gate_code} from this venue? It stays in the gate list. Gates that were used can only be switched off.`))
+            router.delete(`/config/gate-assignments/${g.id}`, { preserveScroll: true });
     };
 
     return (
         <SeatingLayout
-            tab="gates"
+            tab="gate-assignments"
             venueId={venueId}
-            onAdd={zones.length ? () => start(null) : undefined}
-            addLabel="Add gate"
+            onAdd={zones.length && free.length ? () => start(null) : undefined}
+            addLabel="Assign a gate"
             toolbar={
                 <>
                     <Field label="Venue" id="g_venue">
@@ -106,7 +104,7 @@ export default function Gates({ venues, venueId, zones, zoneId, gates, gateTypes
                             id="g_venue"
                             className="w-56"
                             value={venueId}
-                            onChange={(v) => router.get('/config/gates', { venue: v })}
+                            onChange={(v) => router.get('/config/gate-assignments', { venue: v })}
                             options={venues.map((v) => ({ value: v.id, label: v.name }))}
                         />
                     </Field>
@@ -115,7 +113,7 @@ export default function Gates({ venues, venueId, zones, zoneId, gates, gateTypes
                             id="g_zone"
                             className="w-64"
                             value={zoneId ?? ''}
-                            onChange={(v) => router.get('/config/gates', { venue: venueId ?? undefined, zone: v || undefined })}
+                            onChange={(v) => router.get('/config/gate-assignments', { venue: venueId ?? undefined, zone: v || undefined })}
                             options={zones.map((z) => ({ value: z.id, label: `${z.code} – ${z.name}` }))}
                             placeholder="All zones"
                         />
@@ -123,6 +121,22 @@ export default function Gates({ venues, venueId, zones, zoneId, gates, gateTypes
                 </>
             }
         >
+            <p className="text-muted-foreground text-sm">
+                Gates come from the{' '}
+                <Link href="/config/gates" className="underline">
+                    gate list (Configuration → Gates)
+                </Link>
+                . Assign each one to the zone it lets in; a gate can be assigned once per venue.{' '}
+                {catalog.length === 0 ? (
+                    <span className="text-amber-700">The gate list is empty — add gates there first.</span>
+                ) : free.length === 0 ? (
+                    <span>Every gate of the list is assigned here.</span>
+                ) : (
+                    <span>
+                        {free.length} gate{free.length === 1 ? '' : 's'} of the list not assigned here yet.
+                    </span>
+                )}
+            </p>
             {zones.length === 0 ? (
                 <p className="text-muted-foreground rounded-lg border p-4 text-sm">
                     Every gate admits one zone. Add a zone first on the{' '}
@@ -160,60 +174,52 @@ export default function Gates({ venues, venueId, zones, zoneId, gates, gateTypes
             <SidePanel
                 open={open}
                 onClose={() => setOpen(false)}
-                title={editing ? `Edit gate ${editing.gate_code}` : 'Add gate'}
-                description="A gate admits the tickets of one zone, in every open event at the venue. Exits and checkpoints are never printed on tickets."
+                title={editing ? `Edit gate ${editing.gate_code} at this venue` : 'Assign a gate'}
+                description="The gate admits the tickets of its zone in every open event at this venue. Exits and checkpoints are never printed on tickets."
                 onSubmit={save}
-                submitLabel={editing ? 'Save gate' : 'Add gate'}
+                submitLabel={editing ? 'Save' : 'Assign gate'}
                 processing={form.processing}
             >
-                <div className="grid grid-cols-2 gap-3">
-                    <Field
-                        label="Code"
-                        id="g_code"
-                        required
-                        value={form.data.gate_code}
-                        error={form.errors.gate_code}
-                        onChange={(v) => form.setData('gate_code', v.toUpperCase())}
-                        placeholder="G1"
-                    />
-                    <Field
-                        label="Name"
-                        id="g_name"
-                        required
-                        value={form.data.name}
-                        error={form.errors.name}
-                        onChange={(v) => form.setData('name', v)}
-                        placeholder="Gate 1 – North"
-                    />
-                </div>
-                <Field label="Admits zone" id="g_zone_f" required error={form.errors.venue_zone_id}>
+                {editing ? (
+                    <p className="rounded-lg border p-3 text-sm">
+                        <span className="font-mono font-semibold">{editing.gate_code}</span> {editing.name} ·{' '}
+                        {gateTypeLabel[editing.gate_type] ?? editing.gate_type}
+                        <span className="text-muted-foreground block text-xs">Code, name and type are edited in Configuration → Gates.</span>
+                    </p>
+                ) : (
+                    <Field label="Gate" id="ga_gate" required error={form.errors.gate_id}>
+                        <NativeSelect
+                            id="ga_gate"
+                            value={form.data.gate_id}
+                            onChange={(v) => form.setData('gate_id', v)}
+                            options={free.map((g) => ({
+                                value: g.id,
+                                label: `${g.code} – ${g.name} (${gateTypeLabel[g.gate_type] ?? g.gate_type})`,
+                            }))}
+                            placeholder="Choose from the gate list…"
+                        />
+                    </Field>
+                )}
+                <Field label="Admits zone" id="ga_zone" required error={form.errors.venue_zone_id}>
                     <NativeSelect
-                        id="g_zone_f"
+                        id="ga_zone"
                         value={form.data.venue_zone_id}
                         onChange={(v) => form.setData('venue_zone_id', v)}
                         options={zones.map((z) => ({ value: z.id, label: `${z.code} – ${z.name}` }))}
                         placeholder="Choose zone…"
                     />
                 </Field>
-                <Field label="Type" id="g_type" error={form.errors.gate_type}>
-                    <NativeSelect
-                        id="g_type"
-                        value={form.data.gate_type}
-                        onChange={(v) => form.setData('gate_type', v)}
-                        options={gateTypes.map((t) => ({ value: t, label: gateTypeLabel[t] ?? t }))}
-                    />
-                </Field>
                 <Field
-                    label="Location"
-                    id="g_loc"
+                    label="Location at this venue"
+                    id="ga_loc"
                     value={form.data.location_description}
                     error={form.errors.location_description}
                     onChange={(v) => form.setData('location_description', v)}
                     placeholder="South side"
                 />
-                <Field label="Status" id="g_status" error={form.errors.status} hint="Inactive = off for every event at the venue.">
+                <Field label="Status" id="ga_status" error={form.errors.status} hint="Inactive = off for every event at this venue.">
                     <NativeSelect
-                        id="g_status"
+                        id="ga_status"
                         value={form.data.status}
                         onChange={(v) => form.setData('status', v)}
                         options={[

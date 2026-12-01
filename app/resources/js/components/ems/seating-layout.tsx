@@ -5,13 +5,13 @@ import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
 import { type FormEvent, type ReactNode } from 'react';
 
-export type SeatingTab = 'venues' | 'zones' | 'seats' | 'gates';
+export type SeatingTab = 'venues' | 'zones' | 'seats' | 'gate-assignments';
 
 const TABS: { key: SeatingTab; label: string; hint: string }[] = [
     { key: 'venues', label: 'Venues', hint: 'Places and their approved capacity' },
     { key: 'zones', label: 'Zones', hint: 'Seating sections: numbered seats or free seating' },
     { key: 'seats', label: 'Seats', hint: 'The numbered seats of each zone' },
-    { key: 'gates', label: 'Gates', hint: 'Entrances; each admits one zone' },
+    { key: 'gate-assignments', label: 'Gate assignment', hint: "Gates from the gate list, assigned to this venue's zones" },
 ];
 
 /**
@@ -36,7 +36,7 @@ export default function SeatingLayout({
     return (
         <ConfigLayout
             title="Venues & seating"
-            description="Everything about where people sit and enter, in one place. Every event at a venue uses its zones, seats and gates automatically; each event only decides seats for itself, walk-ins and which gates are on (its Seating tab)."
+            description="Everything about where people sit and enter, in one place. Every event at a venue uses its zones, seats and gates automatically; each event only decides seats for itself, walk-ins and which gates are on (its Seating tab). The gates themselves are listed in Configuration → Gates."
         >
             <nav className="flex flex-wrap gap-2" aria-label="Venues & seating">
                 {TABS.map((t, i) => (

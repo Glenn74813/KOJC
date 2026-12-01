@@ -4,7 +4,19 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, Sid
 import { useCan } from '@/lib/ems';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Armchair, CalendarDays, ClipboardList, LayoutGrid, RefreshCw, ScrollText, Settings2, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import {
+    Armchair,
+    CalendarDays,
+    ClipboardList,
+    DoorOpen,
+    LayoutGrid,
+    RefreshCw,
+    ScrollText,
+    Settings2,
+    ShieldCheck,
+    Smartphone,
+    Users,
+} from 'lucide-react';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
@@ -22,8 +34,9 @@ export function AppSidebar() {
             url: '/config/venues',
             icon: Armchair,
             show: can('events.manage'),
-            match: ['/config/zones', '/config/seats', '/config/gates'],
+            match: ['/config/zones', '/config/seats', '/config/gate-assignments'],
         },
+        { title: 'Gates', url: '/config/gates', icon: DoorOpen, show: can('gates.manage') },
         { title: 'Registration forms', url: '/config/forms', icon: ClipboardList, show: can('events.manage') },
         { title: 'Devices', url: '/config/devices', icon: Smartphone, show: can('devices.view') },
         { title: 'Users', url: '/config/users', icon: Users, show: can('users.manage') },

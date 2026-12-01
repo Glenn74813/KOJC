@@ -17,7 +17,7 @@ it('renders every admin page for a super admin', function () {
 
     foreach (['/dashboard', '/events', '/config/settings', '/config/venues', '/config/users', '/config/roles', '/audit', '/config/sync', "/events/{$e}", "/events/{$e}/setup", "/events/{$e}/form",
         "/events/{$e}/registrations", "/events/{$e}/registrations/{$reg->id}", "/events/{$e}/imports", '/config/devices', '/config/devices?scope=all',
-        '/config/zones', '/config/seats', '/config/gates', "/config/seats?zone={$s->vipZone->id}", '/config/forms',
+        '/config/zones', '/config/seats', '/config/gate-assignments', '/config/gates', "/config/seats?zone={$s->vipZone->id}", '/config/forms',
         "/events/{$e}/live", "/events/{$e}/reports", "/events/{$e}/kiosk", "/devices/{$phone->deviceId}"] as $url) {
         $this->actingAs($admin)->get($url)->assertOk();
     }
@@ -32,7 +32,8 @@ it('enforces role-based access', function () {
     $this->actingAs($scanner)->get('/config/users')->assertForbidden();
     $this->actingAs($scanner)->get("/events/{$e}/registrations")->assertForbidden();
     $this->actingAs($scanner)->get("/events/{$e}/reports/export/attendees")->assertForbidden();
-    $this->actingAs($scanner)->post('/config/gates', ['venue_id' => $s->event->venue_id, 'gate_code' => 'X', 'name' => 'X', 'gate_type' => 'entry', 'status' => 'active'])->assertForbidden();
+    $this->actingAs($scanner)->post('/config/gates', ['code' => 'X', 'name' => 'X', 'gate_type' => 'entry'])->assertForbidden();
+    $this->actingAs($scanner)->post('/config/gate-assignments', ['venue_id' => $s->event->venue_id, 'status' => 'active'])->assertForbidden();
     $this->actingAs($scanner)->get('/config/zones')->assertForbidden();
     $this->actingAs($scanner)->post('/config/seats', ['zone_id' => $s->vipZone->id, 'from' => 1, 'to' => 2])->assertForbidden();
 
