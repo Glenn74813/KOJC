@@ -38,7 +38,16 @@ export function ScanScreen({ router, paused, leaseExpired }: Props) {
           <p className="text-sm">Connect this phone to the staff Wi-Fi so it can reach the server.</p>
         </div>
       )}
-      {!s.suspended && (
+      {!s.suspended && !s.config?.event && (
+        <div role="status" className="rounded-xl bg-slate-800 p-5 text-center">
+          <p className="text-xl font-bold">Enrolled — waiting for an event</p>
+          <p className="mt-2 text-sm text-slate-300">
+            This phone is set up. An admin assigns it to an event in Configuration → Devices; it then downloads the tickets and is ready to scan.
+            Keep it on the staff Wi-Fi.
+          </p>
+        </div>
+      )}
+      {!s.suspended && s.config?.event && (
         <>
           {cameraOn ? (
             <CameraScanner cameraId={s.settings.cameraId} paused={paused} onDetected={router.fromCamera} />

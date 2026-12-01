@@ -53,6 +53,7 @@ export function NativeSelect({
     options,
     placeholder,
     className,
+    disabled,
 }: {
     id: string;
     value: string | null | undefined;
@@ -60,14 +61,16 @@ export function NativeSelect({
     options: { value: string; label: string }[];
     placeholder?: string;
     className?: string;
+    disabled?: boolean;
 }) {
     return (
         <select
             id={id}
+            disabled={disabled}
             value={value ?? ''}
             onChange={(e) => onChange(e.target.value)}
             className={cn(
-                'border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none',
+                'border-input bg-background ring-offset-background focus-visible:ring-ring flex h-9 w-full rounded-md border px-3 py-1 text-sm shadow-xs focus-visible:ring-2 focus-visible:outline-none disabled:opacity-50',
                 className,
             )}
         >

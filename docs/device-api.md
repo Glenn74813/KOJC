@@ -15,6 +15,7 @@ All responses are JSON. Errors look like `{ "code": "SOME_CODE", "message": "hum
 
 - `201` → `{ "device_id", "token", "config": <ConfigBundle> }`. Store `token` (format `<device_id>.<secret>`).
 - `422` → `{ "code": "ENROLLMENT_FAILED" }` (unknown, used, expired, revoked or wrong code). Codes are single-use, expire (default 30 min) and lock after 5 wrong guesses.
+- A pairing code may have no event (phone enrolled ahead of time). The config bundle then has `"event": null`, heartbeat returns `event_id: null`, and ticket endpoints answer `409` until an admin assigns the device; the app shows "waiting for an event" and polls heartbeat each cycle.
 - Pairing codes are 12 Crockford-base32 characters, shown as `XXXX-XXXX-XXXX`. Normalize user input: uppercase, strip spaces/dashes, `O→0`, `I→1`, `L→1`.
 
 ## 2. Authenticated requests

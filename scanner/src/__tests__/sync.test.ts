@@ -209,3 +209,32 @@ describe('sync after reconnect', () => {
     expect(await database.scanQueue.count()).toBe(1)
   })
 })
+
+describe('enrolled before the event exists', () => {
+  it('waits without errors, then downloads tickets once assigned to an event', async () => {
+    const database = new ScannerDB('sync-waiting')
+    dbs.push(database)
+    const waiting = liveConfig()
+    waiting.event = null
+    waiting.device.gate_id = null
+    waiting.gates = []
+    waiting.seat_groups = []
+    waiting.access = []
+    const server = createMockServer(waiting, [wireRow(1), wireRow(2)])
+    const rt = new ScannerRuntime({ database, fetch: server.fetch, defaultServerUrl: 'http://x', autoStartSync: false })
+    await rt.load()
+    await enroll(rt, { serverUrl: 'http://x', code: 'AB12CD34EF56' })
+    await rt.engine.syncNow()
+
+    expect(rt.getState().phase).toBe('enrolled')
+    expect(rt.getState().sync.lastError).toBeNull()
+    expect(server.state.requests.some((r) => r.path.includes('/tickets'))).toBe(false)
+    expect(await database.tickets.count()).toBe(0)
+
+    // The admin assigns it: the next cycle picks up the event and its tickets.
+    server.state.config = liveConfig()
+    await rt.engine.syncNow()
+    expect(rt.getState().config?.event?.id).toBe(server.state.config.event!.id)
+    expect(await database.tickets.count()).toBe(2)
+  })
+})

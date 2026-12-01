@@ -28,7 +28,7 @@ class DeviceManager
      * @return array{0: DeviceEnrollmentToken, 1: string} token + pairing code shown ONCE (e.g. "AB12-CD34-EF56")
      */
     public function createInvitation(
-        Event $event, ?EventGate $gate, ?User $staff, string $deviceType = 'scanner', ?string $label = null, ?int $ttlMinutes = null,
+        ?Event $event, ?EventGate $gate, ?User $staff, string $deviceType = 'scanner', ?string $label = null, ?int $ttlMinutes = null,
     ): array {
         do {
             $lookup = Codes::random(4);
@@ -36,8 +36,8 @@ class DeviceManager
         $secret = Codes::random(8);
 
         $token = DeviceEnrollmentToken::create([
-            'event_id' => $event->id,
-            'gate_id' => $gate?->id,
+            'event_id' => $event?->id,
+            'gate_id' => $event ? $gate?->id : null,
             'intended_staff_user_id' => $staff?->id,
             'device_type' => $deviceType,
             'lookup' => $lookup,
@@ -46,7 +46,7 @@ class DeviceManager
             'expires_at' => now()->addMinutes($ttlMinutes ?? config('ems.devices.enrollment_ttl_minutes')),
             'created_by' => auth()->id(),
         ]);
-        $this->audit->log('device.invitation_created', $token, [], ['gate_id' => $gate?->id, 'expires_at' => $token->expires_at], null, $event->id);
+        $this->audit->log('device.invitation_created', $token, [], ['gate_id' => $gate?->id, 'expires_at' => $token->expires_at], null, $event?->id);
 
         $code = $lookup.$secret;
 
@@ -103,7 +103,7 @@ class DeviceManager
                 'public_key' => $info['public_key'] ?? null,
                 'status' => 'active',
                 'enrolled_at' => now(),
-                'lease_expires_at' => now()->addHours($event->device_lease_hours),
+                'lease_expires_at' => now()->addHours($event?->device_lease_hours ?? 12),
                 'force_sync_requested_at' => null,
                 'rotation_requested_at' => null,
                 'config_version' => null,
@@ -114,14 +114,21 @@ class DeviceManager
             DeviceCredential::where('device_id', $device->id)->whereNull('revoked_at')
                 ->update(['revoked_at' => now(), 'revoke_reason' => 're-enrolled']);
 
-            $this->assignInternal($device, $event, $token->gate, $token->intended_staff_user_id);
-            [$plain, $credential] = $this->issueCredential($device, $event->id, $token->gate_id);
+            if ($event) {
+                $this->assignInternal($device, $event, $token->gate, $token->intended_staff_user_id);
+            } else {
+                // Enrolled ahead of the event: the phone waits until an admin assigns it.
+                ScannerDeviceAssignment::where('device_id', $device->id)->where('status', 'active')
+                    ->update(['status' => 'ended', 'effective_until' => now()]);
+                $device->unsetRelation('currentAssignment');
+            }
+            [$plain, $credential] = $this->issueCredential($device, $event?->id, $event ? $token->gate_id : null);
 
             $token->update(['used_at' => now(), 'used_by_device_id' => $device->id]);
             $this->history($device, $wasStatus, 'active', $wasStatus ? 're-enrolled' : 'enrolled');
             $this->audit->log($wasStatus ? 'device.re_enrolled' : 'device.enrolled', $device, [], [
-                'event_id' => $event->id, 'gate_id' => $token->gate_id, 'invitation_id' => $token->id,
-            ], null, $event->id, $device->id, $token->created_by);
+                'event_id' => $event?->id, 'gate_id' => $token->gate_id, 'invitation_id' => $token->id,
+            ], null, $event?->id, $device->id, $token->created_by);
 
             return [$device->refresh(), $plain, $credential];
         });

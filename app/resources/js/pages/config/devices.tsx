@@ -5,6 +5,7 @@ import { Section, StatCard, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, timeAgo, useTz } from '@/lib/ems';
 import { Link, router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Device {
     id: string;
@@ -39,6 +40,8 @@ interface Invitation {
 interface Props {
     events: { id: string; name: string; status: string }[];
     event: { id: string; name: string; config_version: number } | null;
+    waitingMode: boolean;
+    waiting: { id: string; name: string; device_type: string; last_seen_at: string | null }[];
     scope: 'event' | 'all';
     devices: Device[];
     invitations: Invitation[];
@@ -49,11 +52,15 @@ interface Props {
     pairing: { code: string; qr: string; expires_at: string; label: string | null } | null;
 }
 
-export default function Devices({ events, event, scope, devices, invitations, gates, staff, canEnroll, pairing }: Props) {
+export default function Devices({ events, event, waitingMode, waiting, scope, devices, invitations, gates, staff, canManage, canEnroll, pairing }: Props) {
     const tz = useTz();
-    const base = event ? `/config/devices/${event.id}` : '';
+    const base = event ? `/config/devices/${event.id}` : '/config/devices';
+    const eventParam = event?.id ?? (waitingMode ? 'none' : '');
     const go = (params: Record<string, string>) =>
-        router.get('/config/devices', { event: event?.id ?? '', scope, ...params }, { preserveState: false });
+        router.get('/config/devices', { event: eventParam, scope, ...params }, { preserveState: false });
+    const [waitGate, setWaitGate] = useState<Record<string, string>>({});
+    const assignWaiting = (ids: string[], gateId = '') =>
+        router.post(`${base}/assign-waiting`, { device_ids: ids, gate_id: gateId || null }, { preserveScroll: true });
     const invite = useForm({ gate_id: '', staff_user_id: '', label: '', ttl_minutes: 30, device_type: 'scanner' });
     const attention = devices.filter((d) => d.flags.length > 0);
 
@@ -72,9 +79,12 @@ export default function Devices({ events, event, scope, devices, invitations, ga
                     <NativeSelect
                         id="d_event"
                         className="w-72"
-                        value={event?.id ?? ''}
+                        value={eventParam}
                         onChange={(v) => go({ event: v })}
-                        options={events.map((e) => ({ value: e.id, label: e.name }))}
+                        options={[
+                            ...events.map((e) => ({ value: e.id, label: e.name })),
+                            { value: 'none', label: 'No event yet — phones set up in advance' },
+                        ]}
                     />
                 </Field>
                 <div className="flex gap-1">
@@ -110,9 +120,58 @@ export default function Devices({ events, event, scope, devices, invitations, ga
                 </div>
             )}
 
-            {canEnroll && event && (
+            {waitingMode && (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                    {events.length === 0 ? 'This server has no events yet. ' : ''}
+                    Phones enrolled here are ready but don't scan yet: once the event exists (created here or imported from a sync bundle), choose
+                    it above and assign the waiting phones to it. They then download its tickets on their next sync.
+                </p>
+            )}
+
+            {event && canManage && waiting.length > 0 && (
                 <Section
-                    title={`Enroll a phone for ${event.name}`}
+                    title={`Phones waiting for an event (${waiting.length})`}
+                    description={`Enrolled ahead of time. Assign them to ${event.name}; the gate can also be set later per phone.`}
+                    actions={
+                        <Button size="sm" onClick={() => assignWaiting(waiting.map((w) => w.id))}>
+                            Assign all to {event.name}
+                        </Button>
+                    }
+                >
+                    <Table head={['Device', 'Type', 'Last seen', 'Gate', '']}>
+                        {waiting.map((w) => (
+                            <tr key={w.id}>
+                                <td>
+                                    <Link href={`/devices/${w.id}`} className="font-medium underline-offset-4 hover:underline">
+                                        {w.name}
+                                    </Link>
+                                </td>
+                                <td>{w.device_type}</td>
+                                <td title={fmtDate(w.last_seen_at, tz)}>{timeAgo(w.last_seen_at)}</td>
+                                <td>
+                                    <NativeSelect
+                                        id={`wg_${w.id}`}
+                                        className="w-56"
+                                        value={waitGate[w.id] ?? ''}
+                                        onChange={(v) => setWaitGate({ ...waitGate, [w.id]: v })}
+                                        options={gates.map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))}
+                                        placeholder="Assign gate later"
+                                    />
+                                </td>
+                                <td className="text-right">
+                                    <Button size="sm" variant="outline" onClick={() => assignWaiting([w.id], waitGate[w.id])}>
+                                        Assign
+                                    </Button>
+                                </td>
+                            </tr>
+                        ))}
+                    </Table>
+                </Section>
+            )}
+
+            {canEnroll && (event || waitingMode) && (
+                <Section
+                    title={event ? `Enroll a phone for ${event.name}` : 'Enroll a phone now, assign it to an event later'}
                     description="Creates a single-use, time-limited pairing code. Staff login alone never authorizes an unknown phone."
                 >
                     <form
@@ -136,7 +195,8 @@ export default function Devices({ events, event, scope, devices, invitations, ga
                                 value={invite.data.gate_id}
                                 onChange={(v) => invite.setData('gate_id', v)}
                                 options={gates.map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))}
-                                placeholder="Assign later"
+                                placeholder={event ? 'Assign later' : 'After the event is assigned'}
+                                disabled={!event}
                             />
                         </Field>
                         <Field label="Operator" id="i_staff" error={invite.errors.staff_user_id}>
@@ -173,7 +233,7 @@ export default function Devices({ events, event, scope, devices, invitations, ga
                 </Section>
             )}
 
-            <Section title={scope === 'all' ? 'All devices' : `Devices at ${event?.name ?? '—'}`}>
+            <Section title={scope === 'all' ? 'All devices' : event ? `Devices at ${event.name}` : 'Phones waiting for an event'}>
                 <Table
                     head={['Device', 'Gate / operator', 'Status', 'Health', 'Battery', 'Queue', 'Tickets', 'Config', 'Last seen', 'Last sync']}
                     empty={devices.length === 0}
@@ -213,8 +273,8 @@ export default function Devices({ events, event, scope, devices, invitations, ga
                 </Table>
             </Section>
 
-            {event && (
-                <Section title={`Recent pairing codes for ${event.name}`}>
+            {(event || waitingMode) && (
+                <Section title={event ? `Recent pairing codes for ${event.name}` : 'Recent pairing codes (no event)'}>
                     <Table head={['Code', 'Label', 'Gate', 'Type', 'State', 'Failed tries', 'Expires', '']} empty={invitations.length === 0}>
                         {invitations.map((i) => (
                             <tr key={i.id}>
@@ -232,7 +292,7 @@ export default function Devices({ events, event, scope, devices, invitations, ga
                                         <Button
                                             size="sm"
                                             variant="ghost"
-                                            onClick={() => router.delete(`${base}/invitations/${i.id}`, { preserveScroll: true })}
+                                            onClick={() => router.delete(`/config/devices/invitations/${i.id}`, { preserveScroll: true })}
                                         >
                                             Revoke
                                         </Button>

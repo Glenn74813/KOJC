@@ -22,6 +22,8 @@ Print this. Tick each box. Times are suggestions for a 09:00 doors-open event.
 - [ ] `keys/` (walk-in + bundle keys) present on both PCs. **No ticket key on site.**
 - [ ] Staff accounts can log in on site; Gate Supervisors have a scanner PIN (Users → Edit).
 - [ ] Enroll every phone (Devices → pairing code → gate). Each phone shows its gate and "Tickets on phone ≈ total".
+  - Phones can also be enrolled before the event is on the server (Configuration → Devices → Event: "No event yet").
+    They show "waiting for an event". After importing the bundle, choose the event and use "Assign all" (then set gates).
 - [ ] Test each HID barcode reader in the scanner's Settings → HID test.
 - [ ] Thermal printers: set IP in Walk-in kiosk; print a test walk-in ticket and scan it.
 - [ ] Live dashboard open on the operations laptop.

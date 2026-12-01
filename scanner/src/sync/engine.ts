@@ -141,11 +141,19 @@ export class SyncEngine {
     const now = Date.now()
     this.rt.setSync({ syncing: true })
     try {
-      if (full || now - this.lastHeartbeat >= HEARTBEAT_MS) {
+      const waiting = !this.rt.getState().config?.event
+      // A phone enrolled ahead of the event checks every cycle so it starts soon after it is assigned.
+      if (full || waiting || now - this.lastHeartbeat >= HEARTBEAT_MS) {
         await this.heartbeat()
         this.lastHeartbeat = now
       }
       if (this.rt.getState().phase !== 'enrolled') return
+      if (!this.rt.getState().config?.event) {
+        // Not assigned to an event yet: nothing to download or upload.
+        this.backoffMs = 0
+        this.rt.setSync({ reachable: true, lastError: null })
+        return
+      }
       if (!(await getMeta(META.fullDownloadDone, false, this.rt.db)) || this.forceSyncPending) {
         await this.fullDownload()
         if (this.forceSyncPending) {

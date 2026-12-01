@@ -20,29 +20,40 @@ class DeviceController extends Controller
 {
     public function __construct(private DeviceManager $devices) {}
 
-    /** Configuration -> Devices: every scanner phone and kiosk, optionally filtered by event. */
+    /**
+     * Configuration -> Devices: every scanner phone and kiosk, filtered by event.
+     * `?event=none` lists phones enrolled ahead of time that wait for an event.
+     */
     public function index(Request $request)
     {
         abort_unless($request->user()->can('devices.view'), 403);
         $events = Event::whereNotIn('status', ['archived'])->orderByDesc('starts_at')->get(['id', 'name', 'status', 'config_version']);
-        $eventId = $request->query('event') ?: ($events->firstWhere('status', 'live') ?? $events->first())?->id;
+        $waitingMode = $request->query('event') === 'none' || $events->isEmpty();
+        $eventId = $waitingMode ? null : ($request->query('event') ?: ($events->firstWhere('status', 'live') ?? $events->first())?->id);
         $event = $events->firstWhere('id', $eventId);
+        $all = $request->query('scope') === 'all';
 
+        $present = fn ($d) => DeviceHealth::present($d, $d->currentAssignment?->event_id === $event?->id ? $event?->config_version : null)
+            + ['event' => $d->currentAssignment?->event?->name];
         $devices = ScannerDevice::with('currentAssignment.gate', 'currentAssignment.staff', 'currentAssignment.event:id,name')
-            ->when($request->query('scope') !== 'all' && $event, fn ($q) => $q->whereHas('currentAssignment', fn ($a) => $a->where('event_id', $event->id)))
-            ->orderBy('name')->get()
-            ->map(fn ($d) => DeviceHealth::present($d, $d->currentAssignment?->event_id === $event?->id ? $event?->config_version : null)
-                + ['event' => $d->currentAssignment?->event?->name]);
+            ->when(! $all && $event, fn ($q) => $q->whereHas('currentAssignment', fn ($a) => $a->where('event_id', $event->id)))
+            ->when(! $all && $waitingMode, fn ($q) => $q->whereDoesntHave('currentAssignment'))
+            ->orderBy('name')->get()->map($present);
+        $waiting = $event
+            ? ScannerDevice::whereDoesntHave('currentAssignment')->whereIn('status', ['active', 'suspended'])->orderBy('name')->get(['id', 'name', 'device_type', 'last_seen_at'])
+            : [];
 
         return Inertia::render('config/devices', [
             'events' => $events->map->only(['id', 'name', 'status']),
             'event' => $event?->only(['id', 'name', 'config_version']),
-            'scope' => $request->query('scope') === 'all' ? 'all' : 'event',
+            'waitingMode' => $waitingMode,
+            'scope' => $all ? 'all' : 'event',
             'devices' => $devices,
-            'invitations' => $event ? DeviceEnrollmentToken::where('event_id', $event->id)->with('gate:id,gate_code,name')->latest()->limit(30)->get()
+            'waiting' => $waiting,
+            'invitations' => DeviceEnrollmentToken::where('event_id', $event?->id)->with('gate:id,gate_code,name')->latest()->limit(30)->get()
                 ->map(fn ($t) => $t->only(['id', 'label', 'device_type', 'expires_at', 'used_at', 'failed_attempts', 'created_at']) + [
                     'state' => $t->state(), 'gate' => $t->gate?->gate_code, 'code_hint' => $t->lookup.'-••••-••••',
-                ]) : [],
+                ]),
             'gates' => $event ? EventGate::where('event_id', $event->id)->orderBy('sort_order')->get(['id', 'gate_code', 'name', 'status']) : [],
             'staff' => User::where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'canManage' => $request->user()->can('devices.manage'),
@@ -51,11 +62,11 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function invite(Request $request, Event $event)
+    public function invite(Request $request, ?Event $event = null)
     {
         abort_unless($request->user()->can('devices.enroll'), 403);
         $data = $request->validate([
-            'gate_id' => ['nullable', Rule::exists('event_gates', 'id')->where('event_id', $event->id)],
+            'gate_id' => ['nullable', Rule::exists('event_gates', 'id')->where('event_id', $event?->id)],
             'staff_user_id' => ['nullable', 'exists:users,id'],
             'label' => ['nullable', 'string', 'max:100'],
             'ttl_minutes' => ['nullable', 'integer', 'min:5', 'max:1440'],
@@ -68,7 +79,7 @@ class DeviceController extends Controller
         );
 
         // The plaintext code is shown exactly once and never stored.
-        return redirect('/config/devices?event='.$event->id)->with('pairing', [
+        return redirect('/config/devices?event='.($event?->id ?? 'none'))->with('pairing', [
             'code' => $code,
             'qr' => QrImage::svg('KOJC-PAIR:'.$code),
             'expires_at' => $token->expires_at,
@@ -76,12 +87,32 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function revokeInvitation(Request $request, Event $event, DeviceEnrollmentToken $token)
+    public function revokeInvitation(Request $request, DeviceEnrollmentToken $token)
     {
-        abort_unless($request->user()->can('devices.enroll') && $token->event_id === $event->id, 403);
+        abort_unless($request->user()->can('devices.enroll'), 403);
         $this->devices->revokeInvitation($token);
 
         return back()->with('success', 'Pairing code revoked.');
+    }
+
+    /** Assign phones that were enrolled ahead of time to this event (one, or all of them; gates can be set per phone). */
+    public function assignWaiting(Request $request, Event $event)
+    {
+        abort_unless($request->user()->can('devices.manage'), 403);
+        $data = $request->validate([
+            'device_ids' => ['required', 'array', 'min:1'],
+            'device_ids.*' => ['string', 'exists:scanner_devices,id'],
+            'gate_id' => ['nullable', Rule::exists('event_gates', 'id')->where('event_id', $event->id)],
+        ]);
+        $n = 0;
+        foreach (ScannerDevice::whereIn('id', $data['device_ids'])->whereDoesntHave('currentAssignment')->get() as $device) {
+            $this->devices->assign($device, $event, isset($data['gate_id']) ? EventGate::find($data['gate_id']) : null, null, 'assigned after enrollment');
+            $n++;
+        }
+
+        return back()->with($n ? 'success' : 'error', $n
+            ? "{$n} phone(s) assigned to {$event->name}. They download its tickets on their next sync (within a minute)."
+            : 'Those phones are already assigned.');
     }
 
     public function show(Request $request, ScannerDevice $device)

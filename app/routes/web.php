@@ -90,8 +90,10 @@ Route::middleware(['auth'])->group(function () {
 
         // Scanner phones and kiosks
         Route::get('devices', [DeviceController::class, 'index'])->name('config.devices');
+        Route::post('devices/invitations', [DeviceController::class, 'invite'])->name('devices.invite-unassigned');
+        Route::delete('devices/invitations/{token}', [DeviceController::class, 'revokeInvitation'])->name('devices.invitations.revoke');
         Route::post('devices/{event}/invitations', [DeviceController::class, 'invite'])->name('devices.invite');
-        Route::delete('devices/{event}/invitations/{token}', [DeviceController::class, 'revokeInvitation'])->name('devices.invitations.revoke');
+        Route::post('devices/{event}/assign-waiting', [DeviceController::class, 'assignWaiting'])->name('devices.assign-waiting');
 
         Route::get('sync', [SyncController::class, 'index'])->name('sync.index');
         Route::get('sync/export/{event}', [SyncController::class, 'export'])->name('sync.export');
