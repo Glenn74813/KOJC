@@ -285,3 +285,15 @@ it('creates a new event with the venue\'s zones, gates and hidden ticket types',
         ->and(SeatGroupGateAccess::where('seat_group_id', groupOf($rally, 'GA')->id)->pluck('gate_id')->count())->toBe(2) // G3, G4 (not the exit)
         ->and(SeatGroupGateAccess::where('seat_group_id', groupOf($rally, 'GA')->id)->where('is_primary', true)->count())->toBe(1);
 });
+
+it('shows attendees the seats left in each zone that is on', function () {
+    $s = Scenario::make();
+    $s->ticket(); // GA
+    $s->ticket($s->ub);
+    $s->vip->update(['status' => 'inactive']);
+
+    $this->get("/e/{$s->event->slug}")->assertInertia(fn ($p) => $p
+        ->has('zones', 2)
+        ->where('zones.0', ['name' => 'General Admission', 'code' => 'GA', 'total' => 1000, 'left' => 999, 'numbered' => false, 'walkin' => true, 'online' => true])
+        ->where('zones.1.left', 299)->where('zones.1.online', false));
+});

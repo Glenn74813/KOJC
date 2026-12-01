@@ -1,4 +1,5 @@
 import PublicLayout from '@/components/ems/public-layout';
+import { SeatAvailability, type ZoneAvailability } from '@/components/ems/seat-availability';
 import InputError from '@/components/input-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fmtDate } from '@/lib/ems';
@@ -36,12 +37,13 @@ interface Props {
     notice: 'not_yet' | 'closed' | 'unavailable' | null;
     form: { max_group_size: number; email_required: boolean; consent_text: string; requires_approval: boolean } | null;
     fields: FieldDef[];
+    zones: ZoneAvailability[];
 }
 
 const blank = (): Person => ({ first_name: '', last_name: '', phone: '', email: '', custom: {} });
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base';
 
-export default function Register({ event, open, notice, form, fields }: Props) {
+export default function Register({ event, open, notice, form, fields, zones }: Props) {
     const f = useForm<RegForm>({ leader: blank(), members: [], consent: false, website: '' });
     const errors = f.errors as Record<string, string>;
     // The form opens in a modal: straight away when coming from "Register" on the events list (?register),
@@ -64,6 +66,7 @@ export default function Register({ event, open, notice, form, fields }: Props) {
                               ? 'Online registration is closed.'
                               : 'Online registration is not available yet. Please check back later.'}
                     </p>
+                    <SeatAvailability zones={zones} />
                 </div>
             </PublicLayout>
         );
@@ -189,6 +192,8 @@ export default function Register({ event, open, notice, form, fields }: Props) {
                 {event.registration_closes_at && (
                     <p className="mt-2 text-sm text-slate-600">Registration closes {fmtDate(event.registration_closes_at)}.</p>
                 )}
+
+                <SeatAvailability zones={zones} />
 
                 <div className="mt-6 rounded-xl border bg-white p-5 text-center">
                     <p className="text-slate-700">

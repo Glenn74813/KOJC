@@ -49,8 +49,27 @@ class PublicRegistrationController extends Controller
                 default => 'unavailable',
             },
             'form' => $form?->only(['max_group_size', 'email_required', 'consent_text', 'consent_version', 'requires_approval']),
+            // Seats left per zone, so attendees know what is still available. Online registrations go to one zone.
+            'zones' => $this->zoneAvailability($event, $form?->seat_group_id),
             'fields' => $form?->fields->map->only(['key', 'label', 'type', 'options', 'is_required', 'applies_to']) ?? [],
         ]);
+    }
+
+    /** @return array<int, array{name: string, code: string, total: int, left: int, numbered: bool, walkin: bool, online: bool}> */
+    private function zoneAvailability(Event $event, ?string $formZoneId): array
+    {
+        $groups = $event->seatGroups()->where('status', 'active')->where('capacity', '>', 0)->orderBy('sort_order')->get();
+        $online = $groups->firstWhere('id', $formZoneId)?->id ?? $event->registrationSeatGroup()?->id;
+
+        return $groups->map(fn ($g) => [
+            'name' => $g->name,
+            'code' => $g->code,
+            'total' => (int) $g->capacity,
+            'left' => max(0, (int) $g->capacity - (int) $g->allocated_count),
+            'numbered' => (bool) $g->numbered,
+            'walkin' => (bool) $g->allow_walkin,
+            'online' => $g->id === $online,
+        ])->values()->all();
     }
 
     public function store(PublicRegistrationRequest $request, Event $event, RegisterAttendees $register)
