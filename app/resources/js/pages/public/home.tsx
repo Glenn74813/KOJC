@@ -34,12 +34,6 @@ export default function Home({ events }: { events: E[] }) {
                     </li>
                 ))}
             </ul>
-            <p className="mt-8 text-xs text-slate-500">
-                Staff?{' '}
-                <a href="/login" className="underline">
-                    Log in
-                </a>
-            </p>
         </PublicLayout>
     );
 }
