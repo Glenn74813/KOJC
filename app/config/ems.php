@@ -47,6 +47,13 @@ return [
         'printer_port' => (int) env('EMS_KIOSK_PRINTER_PORT', 9100),
     ],
 
+    /*
+    | Reverse proxies whose X-Forwarded-* headers are trusted (comma-separated IPs/CIDRs).
+    | Dev LAN mode uses the Docker network (172.16.0.0/12). Leave empty when PHP is
+    | reached directly (php-fpm behind nginx via FastCGI needs nothing here).
+    */
+    'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),
+
     'tickets' => [
         // Tickets stay valid this many hours after the event ends.
         'expiry_grace_hours' => (int) env('EMS_TICKET_EXPIRY_GRACE_HOURS', 6),

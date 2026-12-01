@@ -11,6 +11,7 @@ use App\Support\SystemSettings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -43,6 +44,10 @@ class AppServiceProvider extends ServiceProvider
             $this->timestamps();
             $this->index('updated_at');
         });
+
+        if ($proxies = config('ems.trusted_proxies')) {
+            TrustProxies::at($proxies);
+        }
 
         // Configuration -> System settings override config values at runtime.
         SystemSettings::apply();

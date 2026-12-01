@@ -137,7 +137,9 @@ class DemoSeeder extends Seeder
         $ticketed = min($total, $capTotal);
         $quota = array_map(fn ($g) => (int) floor($ticketed * $g['model']->capacity / $capTotal), $groups);
         $quota[count($quota) - 1] += $ticketed - array_sum($quota);
-        $quota = array_map(fn ($q, $g) => min($q, $g['model']->capacity), $quota, $groups);
+        // Seat groups that allow walk-ins keep seats free for the kiosk (DEMO_WALKIN_RESERVE, default 500).
+        $reserve = (int) env('DEMO_WALKIN_RESERVE', 500);
+        $quota = array_map(fn ($q, $g) => min($q, $g['model']->capacity - ($g['model']->allow_walkin ? $reserve : 0)), $quota, $groups);
         $waitPos = 0;
         $counts = array_fill(0, count($groups), 0);
         $bar = $this->command?->getOutput()->createProgressBar($total);

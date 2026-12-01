@@ -73,6 +73,17 @@ These are development accounts only — never use them on a real server. Generat
 2. Open http://localhost:5181, leave the server address as is, type the code. All tickets download.
 3. No camera on a laptop? Type a ticket code, use **Lookup**, or plug in a USB barcode reader.
 
+### Test with a real phone (LAN mode)
+
+```bash
+make lan
+```
+
+Prints two addresses for your Wi-Fi (e.g. `https://192.168.1.17:9444` for the scanner, `:9443` for admin/kiosk).
+Phones need HTTPS for the camera; the certificate is self-signed, so tap "Advanced → Proceed" once. Create a pairing
+code under the event's **Devices** tab, enroll the phone, then issue a ticket at the **Walk-in kiosk** and scan the QR
+straight off the screen. `make lan-stop` returns to the normal dev server.
+
 ### Tests
 
 ```bash

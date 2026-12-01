@@ -2,7 +2,7 @@
 DC = docker compose -f deploy/dev/docker-compose.yml
 PHP = $(DC) run --rm app
 
-.PHONY: help setup up down logs shell test test-app test-scanner migrate fresh
+.PHONY: help setup up down logs shell test test-app test-scanner migrate fresh lan lan-stop
 
 help:
 	@echo "make setup        first-time install (composer, npm, key, migrate, build)"
@@ -13,6 +13,8 @@ help:
 	@echo "make test         run Pest + Vitest"
 	@echo "make migrate      run new migrations"
 	@echo "make fresh        DROP all tables and re-migrate + seed (dev only!)"
+	@echo "make lan          serve over HTTPS on your Wi-Fi to test with a phone"
+	@echo "make lan-stop     stop LAN mode and go back to the normal dev server"
 
 setup:
 	$(DC) build
@@ -48,3 +50,10 @@ migrate:
 
 fresh:
 	$(PHP) php artisan migrate:fresh --seed
+
+lan:
+	./deploy/dev/lan/setup.sh
+
+lan-stop:
+	$(DC) --profile lan stop lan-proxy
+	$(DC) up -d vite

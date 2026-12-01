@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\SeatGroup;
 use App\Models\Ticket;
 use App\Services\Credentials\KeyStore;
+use App\Services\Credentials\QrImage;
 use App\Services\Credentials\TicketPdf;
 use App\Services\Printing\EscPosTicketPrinter;
 use App\Support\PhoneNumber;
@@ -22,8 +23,25 @@ class KioskController extends Controller
     public function show(Request $request, Event $event, KeyStore $keys)
     {
         abort_unless($request->user()->can('kiosk.use'), 403);
+        // The ticket shown on screen: the one just issued, or one picked from "Recent walk-ins".
+        $showId = $request->query('ticket') ?? session('walkin')['ticket_id'] ?? null;
+        $shown = $showId ? Ticket::with(['attendee', 'seatGroup', 'assignedGate'])->where('event_id', $event->id)->find($showId) : null;
 
         return Inertia::render('events/kiosk', [
+            'ticket' => $shown ? [
+                'id' => $shown->id,
+                'name' => $shown->attendee->first_name.' '.$shown->attendee->last_name,
+                'short_code' => $shown->short_code,
+                'status' => $shown->status,
+                'seat_group' => $shown->seatGroup->name,
+                'gate' => $shown->assignedGate ? $shown->assignedGate->gate_code.' – '.$shown->assignedGate->name : null,
+                'qr_svg' => QrImage::svg($shown->qr_payload),
+                'barcode' => QrImage::code128PngDataUri($shown->short_code),
+            ] : null,
+            'recent' => Ticket::with('attendee:id,first_name,last_name', 'seatGroup:id,name')->where('event_id', $event->id)->where('is_walkin', true)
+                ->latest('issued_at')->limit(10)->get()
+                ->map(fn ($t) => ['id' => $t->id, 'short_code' => $t->short_code, 'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
+                    'seat_group' => $t->seatGroup->name, 'issued_at' => $t->issued_at, 'status' => $t->status]),
             'event' => $event->only(['id', 'name', 'slug']),
             'seatGroups' => $event->seatGroups()->where('allow_walkin', true)->where('status', 'active')
                 ->get(['id', 'name', 'capacity', 'allocated_count']),
@@ -73,6 +91,18 @@ class KioskController extends Controller
             $result = $this->printEscPos($event, $ticket);
 
             return back()->with($result === true ? 'success' : 'error', $result === true ? 'Sent to printer.' : $result);
+        }
+
+        if ($request->query('mode') === 'html') {
+            // Receipt-style page for browser printing (80 mm thermal or A4), prints itself on open.
+            $ticket->load('attendee', 'event', 'seatGroup', 'assignedGate');
+
+            return response()->view('pdf.receipt', [
+                'ticket' => $ticket,
+                'qrSvg' => QrImage::svg($ticket->qr_payload),
+                'barcode' => QrImage::code128PngDataUri($ticket->short_code),
+                'tz' => config('ems.display_timezone'),
+            ]);
         }
 
         return $pdf->render($ticket, 'ticket')->stream("walkin-{$ticket->short_code}.pdf");
