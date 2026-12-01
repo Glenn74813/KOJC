@@ -14,7 +14,7 @@ class DatabaseSeeder extends Seeder
 
         $admin = User::firstOrCreate(
             ['email' => 'admin@kojc-ems.test'],
-            ['name' => 'Super Admin', 'password' => 'password', 'status' => 'active', 'email_verified_at' => now()],
+            ['name' => 'Super Admin', 'password' => 'password123', 'status' => 'active', 'email_verified_at' => now()],
         );
         $admin->assignRole(Permissions::SUPER_ADMIN);
     }

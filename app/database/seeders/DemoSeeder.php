@@ -101,16 +101,16 @@ class DemoSeeder extends Seeder
             'consent_text' => 'I consent to the processing of my personal data for this event under RA 10173.']);
 
         // Demo staff
-        $sup = User::firstOrCreate(['email' => 'supervisor@kojc-ems.test'], ['name' => 'Gate Supervisor', 'password' => 'password', 'status' => 'active', 'email_verified_at' => now()]);
+        $sup = User::firstOrCreate(['email' => 'supervisor@kojc-ems.test'], ['name' => 'Gate Supervisor', 'password' => 'password123', 'status' => 'active', 'email_verified_at' => now()]);
         $sup->syncRoles(['Gate Supervisor']);
         $salt = bin2hex(random_bytes(16));
         $sup->forceFill(['scanner_pin_salt' => $salt, 'scanner_pin_hash' => ConfigBundleBuilder::hashPin('123456', $salt)])->save();
         foreach (['Registration Staff' => 'registration@kojc-ems.test', 'Event Admin' => 'eventadmin@kojc-ems.test'] as $role => $email) {
-            User::firstOrCreate(['email' => $email], ['name' => $role, 'password' => 'password', 'status' => 'active', 'email_verified_at' => now()])->syncRoles([$role]);
+            User::firstOrCreate(['email' => $email], ['name' => $role, 'password' => 'password123', 'status' => 'active', 'email_verified_at' => now()])->syncRoles([$role]);
         }
 
         $this->attendees($event, $groups, $regular, $total);
-        $this->command?->info("Demo event '{$event->name}' (/e/{$event->slug}). Supervisor PIN: 123456. Staff password: password");
+        $this->command?->info("Demo event '{$event->name}' (/e/{$event->slug}). Supervisor PIN: 123456. Staff password: password123");
     }
 
     private function attendees(Event $event, array $groups, TicketType $type, int $total): void

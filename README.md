@@ -55,8 +55,16 @@ make shell
 php artisan db:seed --class=DemoSeeder        # 1 event, 12 gates, 6 seat groups, 100k attendees (75k ticketed)
 ```
 
-Logins (local only): `admin@kojc-ems.test` / `password` (Super Admin), `supervisor@kojc-ems.test` / `password`
-(scanner override PIN `123456`). Generate signing keys once per database: `php artisan ems:keys:generate ticket`,
+Local test logins (all use the password `password123`):
+
+| Email | Role |
+|---|---|
+| `admin@kojc-ems.test` | Super Admin |
+| `eventadmin@kojc-ems.test` | Event Admin |
+| `registration@kojc-ems.test` | Registration Staff |
+| `supervisor@kojc-ems.test` | Gate Supervisor (scanner override PIN `123456`) |
+
+These are development accounts only — never use them on a real server. Generate signing keys once per database: `php artisan ems:keys:generate ticket`,
 `… walkin`, `… bundle` (the DemoSeeder does this for you).
 
 ### Try the scanner
