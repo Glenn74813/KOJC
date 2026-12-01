@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Event;
+use App\Models\Registration;
 use App\Models\Venue;
 use Carbon\Carbon;
 use Tests\Support\Scenario;
@@ -39,7 +40,7 @@ it('explains why registration is not open', function () {
     $this->actingAs($admin)->get("/events/{$event->id}")->assertInertia(fn ($p) => $p->where('summary.registration_problems', fn ($list) => collect($list)->contains(fn ($l) => str_contains($l, 'No ticket type'))));
     $this->get("/e/{$event->slug}")->assertInertia(fn ($p) => $p->where('open', false)->where('notice', 'unavailable'));
     $this->post("/e/{$event->slug}", ['leader' => ['first_name' => 'A', 'last_name' => 'B', 'phone' => '09171112233'], 'consent' => true])->assertClientError();
-    expect(\App\Models\Registration::count())->toBe(0);
+    expect(Registration::count())->toBe(0);
 
     $ready = Scenario::make();
     $this->actingAs($admin)->get("/events/{$ready->event->id}")->assertInertia(fn ($p) => $p->where('summary.registration_problems', []));

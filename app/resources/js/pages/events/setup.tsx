@@ -76,6 +76,8 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     const base = `/events/${event.id}`;
     const zoneOptions = zones.map((z) => ({ value: z.id, label: `${z.code} – ${z.name}` }));
     const zoneById = (id: string | null) => zones.find((z) => z.id === id);
+    // Zones that have seats left and no seat group in this event yet.
+    const zonesWithoutGroup = zones.filter((z) => z.capacity - z.used > 0 && !seatGroups.some((g) => g.venue_zone_id === z.id));
     const zoneLabel = (id: string | null) => {
         const z = zoneById(id);
         return z ? `${z.code} – ${z.name}` : null;
@@ -248,7 +250,27 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                         {mismatch && !event.capacity_override && <span className="ml-1 font-medium text-amber-700">Totals do not reconcile.</span>}
                     </>
                 }
-                actions={editable && <Button size="sm" variant="outline" onClick={() => startGroupEdit(null)}>New seat group</Button>}
+                actions={
+                    editable && (
+                        <>
+                            {zonesWithoutGroup.length > 0 && (
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        confirm(
+                                            `Create a seat group for each zone without one?\n\n${zonesWithoutGroup.map((z) => `• ${z.code} – ${z.name}: ${n(z.capacity - z.used)} seats`).join('\n')}`,
+                                        ) && router.post(`${base}/seat-groups/from-zones`, {}, { preserveScroll: true })
+                                    }
+                                >
+                                    Create seat groups from zones ({zonesWithoutGroup.length})
+                                </Button>
+                            )}
+                            <Button size="sm" variant="outline" onClick={() => startGroupEdit(null)}>
+                                New seat group
+                            </Button>
+                        </>
+                    )
+                }
             >
                 <Table head={['Seat group', 'Zone', 'Capacity', 'Allocated', 'Issued', 'Checked in', 'Remaining', 'Cancelled/void', 'Gates', '']} empty={seatGroups.length === 0}>
                     {seatGroups.map((g) => (

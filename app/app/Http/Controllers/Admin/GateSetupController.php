@@ -117,6 +117,45 @@ class GateSetupController extends Controller
         return back()->with('success', "Seat group {$seatGroup->name} saved.".$this->capacityWarning($event));
     }
 
+    /**
+     * One click: a seat group for every zone of the venue that doesn't have one in this
+     * event yet, using the zone's code, name and the seats still free in it.
+     */
+    public function seatGroupsFromZones(Event $event)
+    {
+        $this->authorize('configureGates', $event);
+        $palette = ['#0800b5', '#d80100', '#ca8a04', '#16a34a', '#7c3aed', '#0891b2', '#ea580c', '#db2777'];
+        $created = [];
+        DB::transaction(function () use ($event, $palette, &$created) {
+            $used = $event->seatGroups()->pluck('venue_zone_id')->filter()->flip();
+            $codes = $event->seatGroups()->pluck('code')->flip();
+            $order = (int) $event->seatGroups()->max('sort_order');
+            foreach ($event->venue->zones()->orderBy('code')->get() as $zone) {
+                $free = $zone->capacity - ZoneCapacity::eventUsage($zone->id, $event->id);
+                if (isset($used[$zone->id]) || $free <= 0) {
+                    continue;
+                }
+                $code = $zone->code;
+                for ($i = 2; isset($codes[$code]); $i++) {
+                    $code = $zone->code.'-'.$i;
+                }
+                $codes[$code] = true;
+                $group = $event->seatGroups()->create([
+                    'venue_zone_id' => $zone->id, 'code' => $code, 'name' => $zone->name, 'capacity' => $free,
+                    'color' => $palette[count($created) % count($palette)], 'status' => 'active', 'sort_order' => ++$order,
+                ]);
+                $this->audit->log('seat_group.created', $group, [], $group->only(['code', 'name', 'capacity', 'venue_zone_id']), 'Created from zone', $event->id);
+                $created[] = "{$group->name} (".number_format($free).')';
+            }
+        });
+        if (! $created) {
+            return back()->with('error', 'Every zone already has a seat group in this event (or no seats left).');
+        }
+        $event->bumpConfigVersion();
+
+        return back()->with('success', 'Created '.count($created).' seat group(s): '.implode(', ', $created).'. Next: add gates, map them to the seat groups, and add a ticket type.');
+    }
+
     public function grantAccess(Request $request, Event $event, GateAccessManager $manager)
     {
         $this->authorize('configureGates', $event);

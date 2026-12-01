@@ -88,6 +88,7 @@ Route::middleware(['auth'])->group(function () {
         Route::put('gates/{gate}', [GateSetupController::class, 'updateGate'])->name('gates.update')->scopeBindings();
         Route::post('gates/reorder', [GateSetupController::class, 'reorderGates'])->name('gates.reorder');
         Route::post('seat-groups', [GateSetupController::class, 'storeSeatGroup'])->name('seat-groups.store');
+        Route::post('seat-groups/from-zones', [GateSetupController::class, 'seatGroupsFromZones'])->name('seat-groups.from-zones');
         Route::put('seat-groups/{seatGroup}', [GateSetupController::class, 'updateSeatGroup'])->name('seat-groups.update')->scopeBindings();
         Route::post('access', [GateSetupController::class, 'grantAccess'])->name('access.store');
         Route::delete('access/{access}', [GateSetupController::class, 'endAccess'])->name('access.end');

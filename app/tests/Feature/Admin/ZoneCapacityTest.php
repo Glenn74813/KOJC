@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\Event;
 use App\Models\SeatGroupGateAccess;
 use App\Models\Venue;
 use Tests\Support\Scenario;
@@ -90,4 +91,30 @@ it('shows each seat group\'s gates on the setup page', function () {
                 return count($ga['access']) === 2 && collect($ga['access'])->every(fn ($a) => $a['active'] === true);
             })
             ->where('zones', fn ($zones) => collect($zones)->firstWhere('code', 'MAIN')['used'] === 1300));
+});
+
+it('creates one seat group per zone in one click', function () {
+    $admin = Scenario::admin();
+    $venue = Venue::factory()->create(['approved_capacity' => 75000]);
+    $ga = $venue->zones()->create(['code' => 'GA', 'name' => 'General Admission', 'capacity' => 70000]);
+    $vip = $venue->zones()->create(['code' => 'VIP', 'name' => 'VIP', 'capacity' => 5000]);
+    $event = Event::factory()->create(['venue_id' => $venue->id]);
+    // VIP already has a seat group using part of the zone: it is left alone.
+    $event->seatGroups()->create(['venue_zone_id' => $vip->id, 'code' => 'VIP', 'name' => 'VIP', 'capacity' => 1000]);
+    $before = $event->fresh()->config_version;
+
+    $this->actingAs($admin)->post("/events/{$event->id}/seat-groups/from-zones")->assertSessionHas('success');
+
+    $groups = $event->seatGroups()->get()->keyBy('code');
+    expect($groups)->toHaveCount(2)
+        ->and($groups['GA']->venue_zone_id)->toBe($ga->id)
+        ->and($groups['GA']->name)->toBe('General Admission')
+        ->and($groups['GA']->capacity)->toBe(70000)
+        ->and($event->fresh()->config_version)->toBeGreaterThan($before);
+
+    // Running it again creates nothing new.
+    $this->actingAs($admin)->post("/events/{$event->id}/seat-groups/from-zones")->assertSessionHas('error');
+    expect($event->seatGroups()->count())->toBe(2);
+
+    $this->actingAs(Scenario::userWithRole('Registration Staff'))->post("/events/{$event->id}/seat-groups/from-zones")->assertForbidden();
 });
