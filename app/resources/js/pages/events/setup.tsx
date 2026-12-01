@@ -67,7 +67,12 @@ interface Props {
     configuredCapacity: number;
 }
 
-const gateTypeLabel: Record<string, string> = { entry: 'Entry', exit: 'Exit', entry_exit: 'Entry + exit', internal_checkpoint: 'Internal checkpoint' };
+const gateTypeLabel: Record<string, string> = {
+    entry: 'Entry',
+    exit: 'Exit',
+    entry_exit: 'Entry + exit',
+    internal_checkpoint: 'Internal checkpoint',
+};
 
 export default function Setup({ event, gates, seatGroups, ticketTypes, zones, venue, gateTypes, configuredCapacity }: Props) {
     const can = useCan();
@@ -90,10 +95,18 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     const startGateEdit = (g: Gate | null) => {
         setEditingGate(g);
         setShowGateForm(true);
+        revealForm('gate-form', 'g_code');
         gateForm.clearErrors();
         gateForm.setData(
             g
-                ? { gate_code: g.gate_code, name: g.name, location_description: g.location_description ?? '', gate_type: g.gate_type, status: g.status, venue_zone_id: g.venue_zone_id ?? '' }
+                ? {
+                      gate_code: g.gate_code,
+                      name: g.name,
+                      location_description: g.location_description ?? '',
+                      gate_type: g.gate_type,
+                      status: g.status,
+                      venue_zone_id: g.venue_zone_id ?? '',
+                  }
                 : { gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: onlyZone },
         );
     };
@@ -118,7 +131,15 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
 
     const [editingGroup, setEditingGroup] = useState<SeatGroup | null>(null);
     const [showGroupForm, setShowGroupForm] = useState(false);
-    const groupForm = useForm<{ code: string; name: string; color: string; capacity: number; allow_walkin: boolean; status: string; venue_zone_id: string }>({
+    const groupForm = useForm<{
+        code: string;
+        name: string;
+        color: string;
+        capacity: number;
+        allow_walkin: boolean;
+        status: string;
+        venue_zone_id: string;
+    }>({
         code: '',
         name: '',
         color: '#2563eb',
@@ -130,10 +151,19 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     const startGroupEdit = (g: SeatGroup | null) => {
         setEditingGroup(g);
         setShowGroupForm(true);
+        revealForm('seat-group-form', 'sg_code');
         groupForm.clearErrors();
         groupForm.setData(
             g
-                ? { code: g.code, name: g.name, color: g.color ?? '#2563eb', capacity: g.capacity, allow_walkin: g.allow_walkin, status: g.status, venue_zone_id: g.venue_zone_id ?? '' }
+                ? {
+                      code: g.code,
+                      name: g.name,
+                      color: g.color ?? '#2563eb',
+                      capacity: g.capacity,
+                      allow_walkin: g.allow_walkin,
+                      status: g.status,
+                      venue_zone_id: g.venue_zone_id ?? '',
+                  }
                 : { code: '', name: '', color: '#2563eb', capacity: 0, allow_walkin: false, status: 'active', venue_zone_id: onlyZone },
         );
     };
@@ -149,7 +179,15 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
         else groupForm.post(`${base}/seat-groups`, opts);
     };
 
-    const accessForm = useForm<{ seat_group_id: string; gate_id: string; is_primary: boolean; temporary: boolean; effective_from: string; effective_until: string; reason: string }>({
+    const accessForm = useForm<{
+        seat_group_id: string;
+        gate_id: string;
+        is_primary: boolean;
+        temporary: boolean;
+        effective_from: string;
+        effective_until: string;
+        reason: string;
+    }>({
         seat_group_id: '',
         gate_id: '',
         is_primary: false,
@@ -176,7 +214,14 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
         router.delete(`${base}/access/${a.id}`, { data: { reason }, preserveScroll: true });
     };
 
-    const typeForm = useForm<{ code: string; name: string; default_seat_group_id: string; is_walkin: boolean; reentry_allowed: '' | '1' | '0'; max_per_registration: number }>({
+    const typeForm = useForm<{
+        code: string;
+        name: string;
+        default_seat_group_id: string;
+        is_walkin: boolean;
+        reentry_allowed: '' | '1' | '0';
+        max_per_registration: number;
+    }>({
         code: '',
         name: '',
         default_seat_group_id: '',
@@ -202,13 +247,18 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
     const mismatch = configuredCapacity !== event.approved_capacity;
 
     return (
-        <EventLayout event={event} title="Gates & seat groups" actions={<span className="text-muted-foreground text-sm">Scanner config version {event.config_version}</span>}>
+        <EventLayout
+            event={event}
+            title="Gates & seat groups"
+            actions={<span className="text-muted-foreground text-sm">Scanner config version {event.config_version}</span>}
+        >
             {/* Zones (seats are set on the Venues page) */}
             <Section
                 title={`Zones of ${venue.name}`}
                 description={
                     <>
-                        Each seat group sits in one zone, and a zone's seat groups cannot exceed its seats. Gates only admit seat groups of their own zone. Change zone seats on the{' '}
+                        Each seat group sits in one zone, and a zone's seat groups cannot exceed its seats. Gates only admit seat groups of their own
+                        zone. Change zone seats on the{' '}
                         <a href="/config/venues" className="underline">
                             Venues page
                         </a>
@@ -246,7 +296,8 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 title="Seat groups & capacity"
                 description={
                     <>
-                        Capacity-controlled sections (not individually assigned seats). Configured total {n(configuredCapacity)} of approved {n(event.approved_capacity)}.
+                        Capacity-controlled sections (not individually assigned seats). Configured total {n(configuredCapacity)} of approved{' '}
+                        {n(event.approved_capacity)}.
                         {mismatch && !event.capacity_override && <span className="ml-1 font-medium text-amber-700">Totals do not reconcile.</span>}
                     </>
                 }
@@ -272,7 +323,10 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     )
                 }
             >
-                <Table head={['Seat group', 'Zone', 'Capacity', 'Allocated', 'Issued', 'Checked in', 'Remaining', 'Cancelled/void', 'Gates', '']} empty={seatGroups.length === 0}>
+                <Table
+                    head={['Seat group', 'Zone', 'Capacity', 'Allocated', 'Issued', 'Checked in', 'Remaining', 'Cancelled/void', 'Gates', '']}
+                    empty={seatGroups.length === 0}
+                >
                     {seatGroups.map((g) => (
                         <tr key={g.id}>
                             <td>
@@ -301,14 +355,20 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                         .map((a) => (
                                             <span
                                                 key={a.id}
-                                                title={a.temporary ? `Temporary until ${fmtDate(a.effective_until, tz)}: ${a.reason ?? ''}` : undefined}
+                                                title={
+                                                    a.temporary ? `Temporary until ${fmtDate(a.effective_until, tz)}: ${a.reason ?? ''}` : undefined
+                                                }
                                                 className={`rounded border px-1.5 py-0.5 text-xs ${a.is_primary ? 'border-primary font-semibold' : ''} ${a.temporary ? 'border-dashed border-amber-500' : ''}`}
                                             >
                                                 {a.gate.gate_code}
                                                 {a.is_primary && ' ★'}
                                                 {a.temporary && ' ⏱'}
                                                 {editable && (
-                                                    <button className="text-muted-foreground ml-1 hover:text-red-600" onClick={() => endAccess(a)} aria-label={`End access ${a.gate.gate_code}`}>
+                                                    <button
+                                                        className="text-muted-foreground ml-1 hover:text-red-600"
+                                                        onClick={() => endAccess(a)}
+                                                        aria-label={`End access ${a.gate.gate_code}`}
+                                                    >
                                                         ×
                                                     </button>
                                                 )}
@@ -328,9 +388,23 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     ))}
                 </Table>
                 {editable && showGroupForm && (
-                    <form onSubmit={saveGroup} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
-                        <Field label="Code" id="sg_code" required value={groupForm.data.code} error={groupForm.errors.code} onChange={(v) => groupForm.setData('code', v)} />
-                        <Field label="Name" id="sg_name" required value={groupForm.data.name} error={groupForm.errors.name} onChange={(v) => groupForm.setData('name', v)} />
+                    <form id="seat-group-form" onSubmit={saveGroup} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
+                        <Field
+                            label="Code"
+                            id="sg_code"
+                            required
+                            value={groupForm.data.code}
+                            error={groupForm.errors.code}
+                            onChange={(v) => groupForm.setData('code', v)}
+                        />
+                        <Field
+                            label="Name"
+                            id="sg_name"
+                            required
+                            value={groupForm.data.name}
+                            error={groupForm.errors.name}
+                            onChange={(v) => groupForm.setData('name', v)}
+                        />
                         <Field
                             label="Capacity"
                             id="sg_cap"
@@ -346,15 +420,40 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 return `Up to ${n(z.capacity - z.used + own)} seats left in zone ${z.code}.`;
                             })()}
                         />
-                        <Field label="Color" id="sg_color" type="color" value={groupForm.data.color} onChange={(v) => groupForm.setData('color', v)} />
+                        <Field
+                            label="Color"
+                            id="sg_color"
+                            type="color"
+                            value={groupForm.data.color}
+                            onChange={(v) => groupForm.setData('color', v)}
+                        />
                         <Field label="Zone" id="sg_zone" required error={groupForm.errors.venue_zone_id}>
-                            <NativeSelect id="sg_zone" value={groupForm.data.venue_zone_id} onChange={(v) => groupForm.setData('venue_zone_id', v)} options={zoneOptions} placeholder="Choose zone…" />
+                            <NativeSelect
+                                id="sg_zone"
+                                value={groupForm.data.venue_zone_id}
+                                onChange={(v) => groupForm.setData('venue_zone_id', v)}
+                                options={zoneOptions}
+                                placeholder="Choose zone…"
+                            />
                         </Field>
                         <Field label="Status" id="sg_status">
-                            <NativeSelect id="sg_status" value={groupForm.data.status} onChange={(v) => groupForm.setData('status', v)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+                            <NativeSelect
+                                id="sg_status"
+                                value={groupForm.data.status}
+                                onChange={(v) => groupForm.setData('status', v)}
+                                options={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                ]}
+                            />
                         </Field>
                         <div className="ems-action flex items-start">
-                            <CheckboxField id="sg_walkin" label="Allow walk-in tickets" checked={groupForm.data.allow_walkin} onChange={(v) => groupForm.setData('allow_walkin', v)} />
+                            <CheckboxField
+                                id="sg_walkin"
+                                label="Allow walk-in tickets"
+                                checked={groupForm.data.allow_walkin}
+                                onChange={(v) => groupForm.setData('allow_walkin', v)}
+                            />
                         </div>
                         <div className="ems-action flex items-start gap-2">
                             <Button disabled={groupForm.processing}>{editingGroup ? 'Save seat group' : 'Create seat group'}</Button>
@@ -366,61 +465,17 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 )}
             </Section>
 
-            {/* Gate access mapping */}
-            {editable && (
-                <Section
-                    title="Gate access mapping"
-                    description="Which gates admit each seat group. ★ = primary gate printed on tickets. Temporary reassignments need a time window and reason, and are audited."
-                >
-                    <form onSubmit={saveAccess} className="ems-form grid gap-3 md:grid-cols-4">
-                        <Field label="Seat group" id="ac_sg" error={accessForm.errors.seat_group_id}>
-                            <NativeSelect
-                                id="ac_sg"
-                                value={accessForm.data.seat_group_id}
-                                onChange={(v) => accessForm.setData((d) => ({ ...d, seat_group_id: v, gate_id: '' }))}
-                                options={seatGroups.map((g) => ({ value: g.id, label: `${g.name}${zoneById(g.venue_zone_id) ? ` (${zoneById(g.venue_zone_id)!.code})` : ''}` }))}
-                                placeholder="Choose…"
-                            />
-                        </Field>
-                        <Field
-                            label="Gate"
-                            id="ac_gate"
-                            error={accessForm.errors.gate_id}
-                            hint={(() => {
-                                const g = gates.find((x) => x.id === accessForm.data.gate_id);
-                                const sg = seatGroups.find((x) => x.id === accessForm.data.seat_group_id);
-                                if (!g || !sg || g.venue_zone_id === sg.venue_zone_id) return undefined;
-                                return `${g.gate_code} will move to zone ${zoneById(sg.venue_zone_id)?.code ?? ''}.`;
-                            })()}
-                        >
-                            <GatePicker
-                                gates={gates}
-                                seatGroup={seatGroups.find((x) => x.id === accessForm.data.seat_group_id) ?? null}
-                                zoneLabel={zoneLabel}
-                                value={accessForm.data.gate_id}
-                                onChange={(v) => accessForm.setData('gate_id', v)}
-                            />
-                        </Field>
-                        <div className="ems-action flex flex-col gap-2">
-                            <CheckboxField id="ac_primary" label="Primary gate" checked={accessForm.data.is_primary} onChange={(v) => accessForm.setData('is_primary', v)} />
-                            <CheckboxField id="ac_temp" label="Temporary (emergency / operational)" checked={accessForm.data.temporary} onChange={(v) => accessForm.setData('temporary', v)} />
-                        </div>
-                        <div className="ems-action flex items-start">
-                            <Button disabled={accessForm.processing}>Add gate access</Button>
-                        </div>
-                        {accessForm.data.temporary && (
-                            <>
-                                <Field label="From" id="ac_from" type="datetime-local" value={accessForm.data.effective_from} onChange={(v) => accessForm.setData('effective_from', v)} />
-                                <Field label="Until" id="ac_until" type="datetime-local" required value={accessForm.data.effective_until} error={accessForm.errors.effective_until} onChange={(v) => accessForm.setData('effective_until', v)} />
-                                <Field label="Reason" id="ac_reason" className="md:col-span-2" required value={accessForm.data.reason} error={accessForm.errors.reason} onChange={(v) => accessForm.setData('reason', v)} />
-                            </>
-                        )}
-                    </form>
-                </Section>
-            )}
-
             {/* Gates */}
-            <Section title="Gates" actions={editable && <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>New gate</Button>}>
+            <Section
+                title="Gates"
+                actions={
+                    editable && (
+                        <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>
+                            New gate
+                        </Button>
+                    )
+                }
+            >
                 <Table head={['', 'Gate', 'Zone', 'Seat groups', 'Type', 'Location', 'Status', 'Devices / staff', '']} empty={gates.length === 0}>
                     {gates.map((g, i) => (
                         <tr key={g.id}>
@@ -442,7 +497,10 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             <td className="whitespace-nowrap">{zoneLabel(g.venue_zone_id) ?? <span className="text-red-600">no zone!</span>}</td>
                             <td>
                                 {g.used_by.length === 0 ? (
-                                    <span className="rounded border border-dashed border-amber-500 px-1.5 py-0.5 text-xs text-amber-600" title="Not used by any seat group. Add it in Gate access mapping.">
+                                    <span
+                                        className="rounded border border-dashed border-amber-500 px-1.5 py-0.5 text-xs text-amber-600"
+                                        title="Not used by any seat group. Add it in Gate access mapping."
+                                    >
                                         unassigned
                                     </span>
                                 ) : (
@@ -474,18 +532,62 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     ))}
                 </Table>
                 {editable && showGateForm && (
-                    <form onSubmit={saveGate} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
-                        <Field label="Gate number / code" id="g_code" required value={gateForm.data.gate_code} error={gateForm.errors.gate_code} onChange={(v) => gateForm.setData('gate_code', v)} />
-                        <Field label="Display name" id="g_name" required value={gateForm.data.name} error={gateForm.errors.name} onChange={(v) => gateForm.setData('name', v)} />
+                    <form id="gate-form" onSubmit={saveGate} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
+                        <Field
+                            label="Gate number / code"
+                            id="g_code"
+                            required
+                            value={gateForm.data.gate_code}
+                            error={gateForm.errors.gate_code}
+                            onChange={(v) => gateForm.setData('gate_code', v)}
+                        />
+                        <Field
+                            label="Display name"
+                            id="g_name"
+                            required
+                            value={gateForm.data.name}
+                            error={gateForm.errors.name}
+                            onChange={(v) => gateForm.setData('name', v)}
+                        />
                         <Field label="Type" id="g_type">
-                            <NativeSelect id="g_type" value={gateForm.data.gate_type} onChange={(v) => gateForm.setData('gate_type', v)} options={gateTypes.map((t) => ({ value: t, label: gateTypeLabel[t] ?? t }))} />
+                            <NativeSelect
+                                id="g_type"
+                                value={gateForm.data.gate_type}
+                                onChange={(v) => gateForm.setData('gate_type', v)}
+                                options={gateTypes.map((t) => ({ value: t, label: gateTypeLabel[t] ?? t }))}
+                            />
                         </Field>
-                        <Field label="Location / description" id="g_loc" value={gateForm.data.location_description} onChange={(v) => gateForm.setData('location_description', v)} />
-                        <Field label="Zone" id="g_zone" required error={gateForm.errors.venue_zone_id} hint="The gate only admits seat groups of this zone.">
-                            <NativeSelect id="g_zone" value={gateForm.data.venue_zone_id} onChange={(v) => gateForm.setData('venue_zone_id', v)} options={zoneOptions} placeholder="Choose zone…" />
+                        <Field
+                            label="Location / description"
+                            id="g_loc"
+                            value={gateForm.data.location_description}
+                            onChange={(v) => gateForm.setData('location_description', v)}
+                        />
+                        <Field
+                            label="Zone"
+                            id="g_zone"
+                            required
+                            error={gateForm.errors.venue_zone_id}
+                            hint="The gate only admits seat groups of this zone."
+                        >
+                            <NativeSelect
+                                id="g_zone"
+                                value={gateForm.data.venue_zone_id}
+                                onChange={(v) => gateForm.setData('venue_zone_id', v)}
+                                options={zoneOptions}
+                                placeholder="Choose zone…"
+                            />
                         </Field>
                         <Field label="Status" id="g_status" hint="Inactive gates reject all scans.">
-                            <NativeSelect id="g_status" value={gateForm.data.status} onChange={(v) => gateForm.setData('status', v)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+                            <NativeSelect
+                                id="g_status"
+                                value={gateForm.data.status}
+                                onChange={(v) => gateForm.setData('status', v)}
+                                options={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'inactive', label: 'Inactive' },
+                                ]}
+                            />
                         </Field>
                         <div className="flex gap-2 md:col-span-3">
                             <Button disabled={gateForm.processing}>{editingGate ? 'Save gate' : 'Create gate'}</Button>
@@ -497,9 +599,129 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 )}
             </Section>
 
+            {/* Gate access mapping */}
+            {editable && (
+                <Section
+                    title="Gate access mapping"
+                    description="Which gates admit each seat group. ★ = primary gate printed on tickets. Temporary reassignments need a time window and reason, and are audited."
+                >
+                    {seatGroups.length === 0 || gates.length === 0 ? (
+                        <div className="rounded-lg border border-dashed p-4 text-sm">
+                            <p className="font-medium">Before mapping, this event needs:</p>
+                            <ul className="mt-1 list-disc pl-5">
+                                <li className={seatGroups.length ? 'text-muted-foreground line-through' : ''}>
+                                    at least one seat group ({seatGroups.length} now)
+                                </li>
+                                <li className={gates.length ? 'text-muted-foreground line-through' : ''}>at least one gate ({gates.length} now)</li>
+                            </ul>
+                            <div className="mt-3 flex flex-wrap gap-2">
+                                {seatGroups.length === 0 && zonesWithoutGroup.length > 0 && (
+                                    <Button size="sm" onClick={() => router.post(`${base}/seat-groups/from-zones`, {}, { preserveScroll: true })}>
+                                        Create seat groups from zones
+                                    </Button>
+                                )}
+                                {seatGroups.length === 0 && (
+                                    <Button size="sm" variant="outline" onClick={() => startGroupEdit(null)}>
+                                        New seat group
+                                    </Button>
+                                )}
+                                {gates.length === 0 && (
+                                    <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>
+                                        New gate
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <form onSubmit={saveAccess} className="ems-form grid gap-3 md:grid-cols-4">
+                            <Field label="Seat group" id="ac_sg" error={accessForm.errors.seat_group_id}>
+                                <NativeSelect
+                                    id="ac_sg"
+                                    value={accessForm.data.seat_group_id}
+                                    onChange={(v) => accessForm.setData((d) => ({ ...d, seat_group_id: v, gate_id: '' }))}
+                                    options={seatGroups.map((g) => ({
+                                        value: g.id,
+                                        label: `${g.name}${zoneById(g.venue_zone_id) ? ` (${zoneById(g.venue_zone_id)!.code})` : ''}`,
+                                    }))}
+                                    placeholder="Choose…"
+                                />
+                            </Field>
+                            <Field
+                                label="Gate"
+                                id="ac_gate"
+                                error={accessForm.errors.gate_id}
+                                hint={(() => {
+                                    const g = gates.find((x) => x.id === accessForm.data.gate_id);
+                                    const sg = seatGroups.find((x) => x.id === accessForm.data.seat_group_id);
+                                    if (!g || !sg || g.venue_zone_id === sg.venue_zone_id) return undefined;
+                                    return `${g.gate_code} will move to zone ${zoneById(sg.venue_zone_id)?.code ?? ''}.`;
+                                })()}
+                            >
+                                <GatePicker
+                                    gates={gates}
+                                    seatGroup={seatGroups.find((x) => x.id === accessForm.data.seat_group_id) ?? null}
+                                    zoneLabel={zoneLabel}
+                                    value={accessForm.data.gate_id}
+                                    onChange={(v) => accessForm.setData('gate_id', v)}
+                                />
+                            </Field>
+                            <div className="ems-action flex flex-col gap-2">
+                                <CheckboxField
+                                    id="ac_primary"
+                                    label="Primary gate"
+                                    checked={accessForm.data.is_primary}
+                                    onChange={(v) => accessForm.setData('is_primary', v)}
+                                />
+                                <CheckboxField
+                                    id="ac_temp"
+                                    label="Temporary (emergency / operational)"
+                                    checked={accessForm.data.temporary}
+                                    onChange={(v) => accessForm.setData('temporary', v)}
+                                />
+                            </div>
+                            <div className="ems-action flex items-start">
+                                <Button disabled={accessForm.processing}>Add gate access</Button>
+                            </div>
+                            {accessForm.data.temporary && (
+                                <>
+                                    <Field
+                                        label="From"
+                                        id="ac_from"
+                                        type="datetime-local"
+                                        value={accessForm.data.effective_from}
+                                        onChange={(v) => accessForm.setData('effective_from', v)}
+                                    />
+                                    <Field
+                                        label="Until"
+                                        id="ac_until"
+                                        type="datetime-local"
+                                        required
+                                        value={accessForm.data.effective_until}
+                                        error={accessForm.errors.effective_until}
+                                        onChange={(v) => accessForm.setData('effective_until', v)}
+                                    />
+                                    <Field
+                                        label="Reason"
+                                        id="ac_reason"
+                                        className="md:col-span-2"
+                                        required
+                                        value={accessForm.data.reason}
+                                        error={accessForm.errors.reason}
+                                        onChange={(v) => accessForm.setData('reason', v)}
+                                    />
+                                </>
+                            )}
+                        </form>
+                    )}
+                </Section>
+            )}
+
             {/* Ticket types */}
             <Section title="Ticket types" description="Each type issues tickets into a default seat group. The walk-in type is used by the kiosk.">
-                <Table head={['Code', 'Name', 'Default seat group', 'Walk-in', 'Re-entry', 'Max per registration', '']} empty={ticketTypes.length === 0}>
+                <Table
+                    head={['Code', 'Name', 'Default seat group', 'Walk-in', 'Re-entry', 'Max per registration', '']}
+                    empty={ticketTypes.length === 0}
+                >
                     {ticketTypes.map((t) => (
                         <tr key={t.id}>
                             <td className="font-mono">{t.code}</td>
@@ -534,22 +756,57 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 </Table>
                 {editable && (
                     <form onSubmit={saveType} className="ems-form mt-4 grid gap-3 md:grid-cols-6">
-                        <Field label="Code" id="tt_code" required value={typeForm.data.code} error={typeForm.errors.code} onChange={(v) => typeForm.setData('code', v)} />
-                        <Field label="Name" id="tt_name" required value={typeForm.data.name} error={typeForm.errors.name} onChange={(v) => typeForm.setData('name', v)} />
+                        <Field
+                            label="Code"
+                            id="tt_code"
+                            required
+                            value={typeForm.data.code}
+                            error={typeForm.errors.code}
+                            onChange={(v) => typeForm.setData('code', v)}
+                        />
+                        <Field
+                            label="Name"
+                            id="tt_name"
+                            required
+                            value={typeForm.data.name}
+                            error={typeForm.errors.name}
+                            onChange={(v) => typeForm.setData('name', v)}
+                        />
                         <Field label="Default seat group" id="tt_sg" error={typeForm.errors.default_seat_group_id}>
-                            <NativeSelect id="tt_sg" value={typeForm.data.default_seat_group_id} onChange={(v) => typeForm.setData('default_seat_group_id', v)} options={seatGroups.map((g) => ({ value: g.id, label: g.name }))} placeholder="Choose…" />
+                            <NativeSelect
+                                id="tt_sg"
+                                value={typeForm.data.default_seat_group_id}
+                                onChange={(v) => typeForm.setData('default_seat_group_id', v)}
+                                options={seatGroups.map((g) => ({ value: g.id, label: g.name }))}
+                                placeholder="Choose…"
+                            />
                         </Field>
                         <Field label="Re-entry" id="tt_re">
                             <NativeSelect
                                 id="tt_re"
                                 value={typeForm.data.reentry_allowed}
                                 onChange={(v) => typeForm.setData('reentry_allowed', v as '' | '1' | '0')}
-                                options={[{ value: '', label: 'Event default' }, { value: '1', label: 'Allowed' }, { value: '0', label: 'Not allowed' }]}
+                                options={[
+                                    { value: '', label: 'Event default' },
+                                    { value: '1', label: 'Allowed' },
+                                    { value: '0', label: 'Not allowed' },
+                                ]}
                             />
                         </Field>
-                        <Field label="Max / registration" id="tt_max" type="number" value={typeForm.data.max_per_registration} onChange={(v) => typeForm.setData('max_per_registration', Number(v))} />
+                        <Field
+                            label="Max / registration"
+                            id="tt_max"
+                            type="number"
+                            value={typeForm.data.max_per_registration}
+                            onChange={(v) => typeForm.setData('max_per_registration', Number(v))}
+                        />
                         <div className="ems-action flex flex-col gap-2">
-                            <CheckboxField id="tt_walkin" label="Walk-in type" checked={typeForm.data.is_walkin} onChange={(v) => typeForm.setData('is_walkin', v)} />
+                            <CheckboxField
+                                id="tt_walkin"
+                                label="Walk-in type"
+                                checked={typeForm.data.is_walkin}
+                                onChange={(v) => typeForm.setData('is_walkin', v)}
+                            />
                             <Button disabled={typeForm.processing}>{editingType ? 'Save type' : 'Add type'}</Button>
                         </div>
                     </form>
@@ -583,7 +840,7 @@ function GatePicker({
     if (!seatGroup) {
         return (
             <select id="ac_gate" className={cls} disabled value="">
-                <option value="">Pick a seat group first</option>
+                <option value="">← choose the seat group first</option>
             </select>
         );
     }
@@ -626,4 +883,12 @@ function GatePicker({
             )}
         </select>
     );
+}
+
+/** Opened forms can be far down a long page: scroll to them and focus the first field. */
+function revealForm(formId: string, focusId: string) {
+    window.setTimeout(() => {
+        document.getElementById(formId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        (document.getElementById(focusId) as HTMLInputElement | null)?.focus({ preventScroll: true });
+    }, 50);
 }

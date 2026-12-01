@@ -1,4 +1,5 @@
 import { SidebarInset } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 import * as React from 'react';
 
 interface AppContentProps extends React.ComponentProps<'div'> {
@@ -7,7 +8,13 @@ interface AppContentProps extends React.ComponentProps<'div'> {
 
 export function AppContent({ variant = 'header', children, ...props }: AppContentProps) {
     if (variant === 'sidebar') {
-        return <SidebarInset {...props}>{children}</SidebarInset>;
+        // min-w-0: never grow wider than the space beside the sidebar. Wide tables scroll inside
+        // their own box instead of pushing the page sideways under the (fixed) sidebar.
+        return (
+            <SidebarInset {...props} className={cn('min-w-0', props.className)}>
+                {children}
+            </SidebarInset>
+        );
     }
 
     return (
