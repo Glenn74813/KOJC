@@ -13,7 +13,7 @@ class SeatGroup extends Model
 
     protected function casts(): array
     {
-        return ['allow_walkin' => 'boolean', 'follows_zone' => 'boolean', 'numbered' => 'boolean'];
+        return ['allow_walkin' => 'boolean', 'allow_online' => 'boolean', 'follows_zone' => 'boolean', 'numbered' => 'boolean'];
     }
 
     public function event()

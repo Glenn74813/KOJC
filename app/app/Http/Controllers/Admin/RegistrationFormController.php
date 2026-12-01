@@ -28,8 +28,7 @@ class RegistrationFormController extends Controller
         return Inertia::render('events/form', [
             'event' => $event->only(['id', 'name', 'slug', 'status']),
             'form' => $form,
-            'zones' => $event->seatGroups()->where('status', 'active')->orderBy('sort_order')->get(['id', 'code', 'name', 'capacity', 'allocated_count', 'numbered']),
-            'defaultZone' => $event->registrationSeatGroup()?->only(['id', 'name']),
+            'onlineZones' => $event->onlineSeatGroups()->get(['id', 'code', 'name', 'capacity', 'allocated_count']),
             'fieldTypes' => RegistrationFormField::TYPES,
             'publicUrl' => route('public.register', $event->slug),
             'templates' => FormTemplate::orderBy('name')->get(['id', 'name']),
@@ -55,7 +54,6 @@ class RegistrationFormController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'status' => ['required', Rule::in(['active', 'closed'])],
-            'seat_group_id' => ['nullable', Rule::exists('seat_groups', 'id')->where('event_id', $event->id)->where('status', 'active')],
             'requires_approval' => ['boolean'],
             'waitlist_enabled' => ['boolean'],
             'email_required' => ['boolean'],

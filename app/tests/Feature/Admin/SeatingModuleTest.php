@@ -7,6 +7,7 @@ use App\Exceptions\CapacityExceeded;
 use App\Models\Attendee;
 use App\Models\Event;
 use App\Models\EventGate;
+use App\Models\Registration;
 use App\Models\SeatGroup;
 use App\Models\SeatGroupGateAccess;
 use App\Models\Venue;
@@ -166,18 +167,32 @@ it('gives tickets in a numbered zone seats in order, consecutive for a group, fr
     expect($row[10])->toBe('VIP-3');
 });
 
-it('seats online registrations in the form\'s zone, and reports a zone that is off', function () {
+it('lets attendees choose a zone open for online registration, kept through approval', function () {
     $s = Scenario::make();
-    $s->form->update(['seat_group_id' => $s->ub->id]);
-    $registration = $s->attendee()->registration;
-    $registration->update(['status' => 'pending', 'form_id' => $s->form->id]);
-    app(ApproveRegistration::class)->handle($registration->fresh());
-    expect($registration->fresh()->tickets()->first()->seat_group_id)->toBe($s->ub->id);
+    $person = fn (string $phone) => ['first_name' => 'Ana', 'last_name' => 'Reyes', 'phone' => $phone];
 
-    $s->event->seatGroups()->update(['status' => 'inactive']);
-    expect($s->event->fresh()->registrationProblems())->toContain('Online registrations are seated in Upper Box, which is off for this event (Seating tab).');
-    $s->form->update(['seat_group_id' => null]);
-    expect($s->event->fresh()->registrationProblems())->toContain('No zone is on for this event (Seating tab).');
+    // the chosen zone is used
+    $this->post("/e/{$s->event->slug}", ['seat_group_id' => $s->ub->id, 'leader' => $person('09171110001'), 'consent' => true])->assertSessionHasNoErrors();
+    expect(Registration::latest('created_at')->first()->tickets()->first()->seat_group_id)->toBe($s->ub->id);
+
+    // a zone closed for online registration (or another event's) is refused
+    $s->vip->update(['allow_online' => false]);
+    $this->post("/e/{$s->event->slug}", ['seat_group_id' => $s->vip->id, 'leader' => $person('09171110002'), 'consent' => true])->assertSessionHasErrors('seat_group_id');
+
+    // with approval required, the choice waits on the registration
+    $s->form->update(['requires_approval' => true]);
+    $this->post("/e/{$s->event->slug}", ['seat_group_id' => $s->ub->id, 'leader' => $person('09171110003'), 'consent' => true]);
+    $pending = Registration::where('status', 'pending')->firstOrFail();
+    expect($pending->seat_group_id)->toBe($s->ub->id);
+    app(ApproveRegistration::class)->handle($pending);
+    expect($pending->fresh()->tickets()->first()->seat_group_id)->toBe($s->ub->id);
+
+    // the Seating tab switch; no zone open online = registration not open
+    $this->actingAs(Scenario::admin())->put("/events/{$s->event->id}/seating/{$s->ga->id}", ['status' => 'active', 'follows_zone' => true, 'allow_walkin' => true, 'allow_online' => false])
+        ->assertSessionHasNoErrors();
+    expect($s->ga->fresh()->allow_online)->toBeFalse();
+    $s->ub->update(['allow_online' => false]);
+    expect($s->event->fresh()->registrationProblems())->toContain('No zone is open for online registration (Seating tab → Online registration).');
 });
 
 // ---------------------------------------------------------------- gates
@@ -294,6 +309,6 @@ it('shows attendees the seats left in each zone that is on', function () {
 
     $this->get("/e/{$s->event->slug}")->assertInertia(fn ($p) => $p
         ->has('zones', 2)
-        ->where('zones.0', ['name' => 'General Admission', 'code' => 'GA', 'total' => 1000, 'left' => 999, 'numbered' => false, 'walkin' => true, 'online' => true])
-        ->where('zones.1.left', 299)->where('zones.1.online', false));
+        ->where('zones.0', ['id' => $s->ga->id, 'name' => 'General Admission', 'code' => 'GA', 'total' => 1000, 'left' => 999, 'numbered' => false, 'walkin' => true, 'online' => true])
+        ->where('zones.1.left', 299)->where('zones.1.online', true));
 });

@@ -43,11 +43,12 @@ class RegisterAttendees
             throw ValidationException::withMessages(['leader.phone' => 'This mobile number is already registered for this event.']);
         }
 
-        $registration = DB::transaction(function () use ($event, $form, $data, $channel, $ip, $importBatchId) {
+        $registration = DB::transaction(function () use ($event, $form, $data, $channel, $ip, $importBatchId, $seatGroup) {
             $members = $data['members'] ?? [];
             $registration = Registration::create([
                 'event_id' => $event->id,
                 'form_id' => $form?->id,
+                'seat_group_id' => $seatGroup?->id, // the zone chosen; approval and waitlist promotion use it
                 'reference_code' => $this->uniqueReference(),
                 'type' => $members ? 'group' : 'individual',
                 'channel' => $channel,

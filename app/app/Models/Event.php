@@ -110,11 +110,10 @@ class Event extends Model
         if (! $form) {
             $problems[] = 'The registration form is closed or missing (Registration form tab).';
         }
-        $zone = $form?->seatGroup ?? $this->registrationSeatGroup();
-        if (! $zone) {
-            $problems[] = 'No zone is on for this event (Seating tab).';
-        } elseif ($zone->status !== 'active') {
-            $problems[] = "Online registrations are seated in {$zone->name}, which is off for this event (Seating tab).";
+        if (! $this->onlineSeatGroups()->exists()) {
+            $problems[] = $this->seatGroups()->where('status', 'active')->exists()
+                ? 'No zone is open for online registration (Seating tab → Online registration).'
+                : 'No zone is on for this event (Seating tab).';
         }
 
         return $problems;
@@ -141,10 +140,16 @@ class Event extends Model
         return $find() ?? (app(EventSeating::class)->sync($this) ? $find() : null);
     }
 
-    /** Where online registrations are seated when the form names no zone: the biggest zone that is on. */
+    /** Zones attendees can choose when registering online (on for this event and open online). */
+    public function onlineSeatGroups()
+    {
+        return $this->seatGroups()->where('status', 'active')->where('allow_online', true)->orderBy('sort_order');
+    }
+
+    /** The default zone when none was chosen (staff registrations, old links): the biggest online zone, else the biggest that is on. */
     public function registrationSeatGroup(): ?SeatGroup
     {
-        return $this->seatGroups()->where('status', 'active')->orderByDesc('capacity')->orderBy('sort_order')->first();
+        return $this->seatGroups()->where('status', 'active')->orderByDesc('allow_online')->orderByDesc('capacity')->orderBy('sort_order')->first();
     }
 
     public function configuredCapacity(): int

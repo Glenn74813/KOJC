@@ -46,7 +46,7 @@ class EventSeating
                     ?? $groups->first(fn ($g) => $g->venue_zone_id === null && $g->code === $zone->code);
                 if (! $group) {
                     $group = new SeatGroup([
-                        'event_id' => $event->id, 'allow_walkin' => false, 'status' => 'active', 'follows_zone' => true,
+                        'event_id' => $event->id, 'allow_walkin' => false, 'allow_online' => true, 'status' => 'active', 'follows_zone' => true,
                         'color' => self::PALETTE[$i % count(self::PALETTE)], 'allocated_count' => 0,
                     ]);
                 }

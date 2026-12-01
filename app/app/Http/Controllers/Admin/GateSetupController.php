@@ -47,7 +47,7 @@ class GateSetupController extends Controller
             'zones' => $event->seatGroups()->orderBy('sort_order')->get()->map(function (SeatGroup $g) use ($stats, $checkedIn, $gates, $zones) {
                 $zone = $zones->get($g->venue_zone_id);
 
-                return $g->only(['id', 'code', 'name', 'color', 'status', 'capacity', 'follows_zone', 'numbered', 'allow_walkin', 'allocated_count', 'venue_zone_id']) + [
+                return $g->only(['id', 'code', 'name', 'color', 'status', 'capacity', 'follows_zone', 'numbered', 'allow_walkin', 'allow_online', 'allocated_count', 'venue_zone_id']) + [
                     'zone_seats' => $zone ? EventSeating::zoneSeats($zone) : 0,
                     'zone_numbering' => $zone?->seat_numbering,
                     'issued' => (int) ($stats[$g->id]->active ?? 0),
@@ -86,6 +86,7 @@ class GateSetupController extends Controller
             'follows_zone' => ['boolean'],
             'capacity' => ['nullable', 'required_unless:follows_zone,true', 'integer', 'min:'.$seatGroup->allocated_count, 'max:'.$zoneSeats],
             'allow_walkin' => ['boolean'],
+            'allow_online' => ['boolean'],
         ], [
             'capacity.min' => 'At least '.number_format($seatGroup->allocated_count).' (tickets already issued).',
             'capacity.max' => 'The zone has '.number_format($zoneSeats).' seats.',
@@ -96,6 +97,7 @@ class GateSetupController extends Controller
             'follows_zone' => $follows,
             'capacity' => $follows ? max($zoneSeats, $seatGroup->allocated_count) : (int) $data['capacity'],
             'allow_walkin' => (bool) ($data['allow_walkin'] ?? false),
+            'allow_online' => (bool) ($data['allow_online'] ?? false),
         ], 'seat_group.updated');
         $this->seating->sync($event);
         $event->bumpConfigVersion();

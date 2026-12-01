@@ -12,7 +12,6 @@ interface Props {
         id: string;
         name: string;
         status: string;
-        seat_group_id: string | null;
         requires_approval: boolean;
         waitlist_enabled: boolean;
         email_required: boolean;
@@ -21,8 +20,7 @@ interface Props {
         consent_version: string;
         fields: FormFieldRow[];
     };
-    zones: { id: string; code: string; name: string; capacity: number; allocated_count: number; numbered: boolean }[];
-    defaultZone: { id: string; name: string } | null;
+    onlineZones: { id: string; code: string; name: string; capacity: number; allocated_count: number }[];
     fieldTypes: string[];
     publicUrl: string;
     templates: { id: string; name: string }[];
@@ -33,8 +31,7 @@ interface Props {
 export default function RegistrationFormPage({
     event,
     form,
-    zones,
-    defaultZone,
+    onlineZones,
     fieldTypes,
     publicUrl,
     templates,
@@ -44,7 +41,6 @@ export default function RegistrationFormPage({
     const settings = useForm({
         name: form.name,
         status: form.status,
-        seat_group_id: form.seat_group_id ?? '',
         requires_approval: form.requires_approval,
         waitlist_enabled: form.waitlist_enabled,
         email_required: form.email_required,
@@ -145,23 +141,19 @@ export default function RegistrationFormPage({
                                 ]}
                             />
                         </Field>
-                        <Field
-                            label="Seat online registrations in"
-                            id="f_zone"
-                            error={settings.errors.seat_group_id}
-                            hint="A zone that is on for this event (Seating tab)."
-                        >
-                            <NativeSelect
-                                id="f_zone"
-                                value={settings.data.seat_group_id}
-                                onChange={(v) => settings.setData('seat_group_id', v)}
-                                options={zones.map((z) => ({
-                                    value: z.id,
-                                    label: `${z.code} – ${z.name} (${(z.capacity - z.allocated_count).toLocaleString()} left${z.numbered ? ', numbered seats' : ''})`,
-                                }))}
-                                placeholder={`Biggest zone that is on${defaultZone ? ` (now ${defaultZone.name})` : ''}`}
-                            />
-                        </Field>
+                        <div className="grid gap-1.5 text-sm">
+                            <span className="font-medium">Zones attendees can choose</span>
+                            <span>
+                                {onlineZones.length ? (
+                                    onlineZones.map((z) => z.name).join(', ')
+                                ) : (
+                                    <span className="text-amber-700">none — no one can register online</span>
+                                )}
+                            </span>
+                            <a href={`/events/${event.id}/setup`} className="text-muted-foreground text-xs underline">
+                                Change on the Seating tab (Online registration per zone)
+                            </a>
+                        </div>
                         <Field
                             label="Max group size"
                             id="f_group"

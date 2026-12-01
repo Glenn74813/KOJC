@@ -21,7 +21,7 @@ type Person = {
     email: string;
     custom: Record<string, string | boolean>;
 };
-type RegForm = { leader: Person; members: Person[]; consent: boolean; website: string };
+type RegForm = { seat_group_id: string; leader: Person; members: Person[]; consent: boolean; website: string };
 interface Props {
     event: {
         name: string;
@@ -38,13 +38,21 @@ interface Props {
     form: { max_group_size: number; email_required: boolean; consent_text: string; requires_approval: boolean } | null;
     fields: FieldDef[];
     zones: ZoneAvailability[];
+    waitlist: boolean;
 }
 
 const blank = (): Person => ({ first_name: '', last_name: '', phone: '', email: '', custom: {} });
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base';
 
-export default function Register({ event, open, notice, form, fields, zones }: Props) {
-    const f = useForm<RegForm>({ leader: blank(), members: [], consent: false, website: '' });
+export default function Register({ event, open, notice, form, fields, zones, waitlist }: Props) {
+    // Attendees choose among the zones open for online registration (Event → Seating). One zone = chosen for them.
+    const online = zones.filter((z) => z.online);
+    const f = useForm<RegForm>({ seat_group_id: online.length === 1 ? online[0].id : '', leader: blank(), members: [], consent: false, website: '' });
+    const groupSize = f.data.members.length + 1;
+    const chooseZone = (id: string) => {
+        f.setData('seat_group_id', id);
+        setModal(true);
+    };
     const errors = f.errors as Record<string, string>;
     // The form opens in a modal: straight away when coming from "Register" on the events list (?register),
     // and it stays open while there are errors to fix.
@@ -193,7 +201,7 @@ export default function Register({ event, open, notice, form, fields, zones }: P
                     <p className="mt-2 text-sm text-slate-600">Registration closes {fmtDate(event.registration_closes_at)}.</p>
                 )}
 
-                <SeatAvailability zones={zones} />
+                <SeatAvailability zones={zones} onChoose={open ? chooseZone : undefined} />
 
                 <div className="mt-6 rounded-xl border bg-white p-5 text-center">
                     <p className="text-slate-700">
@@ -241,6 +249,56 @@ export default function Register({ event, open, notice, form, fields, zones }: P
                             autoComplete="off"
                             aria-hidden="true"
                         />
+                        <fieldset className="rounded-xl border bg-white p-4">
+                            <legend className="px-1 font-semibold">Where do you want to sit?</legend>
+                            {online.length === 0 ? (
+                                <p className="text-sm text-amber-800">No zone is open for online registration.</p>
+                            ) : (
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                    {online.map((z) => {
+                                        const full = z.left === 0;
+                                        const short = !full && z.left < groupSize;
+                                        const disabled = (full || short) && !waitlist;
+                                        const selected = f.data.seat_group_id === z.id;
+                                        return (
+                                            <label
+                                                key={z.id}
+                                                className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${selected ? 'border-brand bg-brand/5 ring-brand/30 ring-2' : 'bg-white'} ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="seat_group_id"
+                                                    className="mt-1"
+                                                    checked={selected}
+                                                    disabled={disabled}
+                                                    onChange={() => f.setData('seat_group_id', z.id)}
+                                                />
+                                                <span className="text-sm">
+                                                    <span className="block font-medium">{z.name}</span>
+                                                    <span className={full ? 'text-red-700' : short ? 'text-amber-700' : 'text-slate-600'}>
+                                                        {full
+                                                            ? waitlist
+                                                                ? 'Full — you will be waitlisted'
+                                                                : 'Full'
+                                                            : short
+                                                              ? `Only ${z.left.toLocaleString('en-PH')} left — not enough for ${groupSize}${waitlist ? '; you will be waitlisted' : ''}`
+                                                              : `${z.left.toLocaleString('en-PH')} seats left`}
+                                                    </span>
+                                                    <span className="block text-xs text-slate-500">
+                                                        {z.numbered ? 'Numbered seats: you get a seat number' : 'Free seating'}
+                                                    </span>
+                                                </span>
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            {form.max_group_size > 1 && online.length > 1 && (
+                                <p className="mt-2 text-xs text-slate-500">Your whole group sits in the zone you choose.</p>
+                            )}
+                            <InputError message={errors.seat_group_id} />
+                        </fieldset>
+
                         <fieldset className="rounded-xl border bg-white p-4">
                             <legend className="px-1 font-semibold">{form.max_group_size > 1 ? 'Your details (group leader)' : 'Your details'}</legend>
                             {personFields('leader')}
@@ -298,9 +356,9 @@ export default function Register({ event, open, notice, form, fields, zones }: P
                         )}
                         <button
                             className="bg-brand hover:bg-brand-dark w-full rounded-xl px-4 py-3 text-lg font-semibold text-white disabled:opacity-50"
-                            disabled={f.processing}
+                            disabled={f.processing || !f.data.seat_group_id}
                         >
-                            {f.processing ? 'Submitting…' : 'Register'}
+                            {f.processing ? 'Submitting…' : f.data.seat_group_id ? 'Register' : 'Choose a zone first'}
                         </button>
                     </form>
                 </DialogContent>

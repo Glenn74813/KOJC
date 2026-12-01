@@ -21,6 +21,12 @@ class Registration extends Model
         return $this->belongsTo(Event::class);
     }
 
+    /** The zone the attendee chose when registering. */
+    public function seatGroup()
+    {
+        return $this->belongsTo(SeatGroup::class);
+    }
+
     public function form()
     {
         return $this->belongsTo(RegistrationForm::class, 'form_id');

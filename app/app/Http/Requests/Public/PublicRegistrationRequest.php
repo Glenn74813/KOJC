@@ -7,6 +7,7 @@ use App\Models\RegistrationForm;
 use App\Support\PhoneNumber;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /** Builds validation rules from the event's form, including custom fields. */
 class PublicRegistrationRequest extends FormRequest
@@ -34,6 +35,9 @@ class PublicRegistrationRequest extends FormRequest
         };
         $rules = [
             'website' => ['prohibited'], // honeypot
+            // the zone chosen: one that is on and open for online registration (blank = the default zone)
+            'seat_group_id' => ['nullable', 'string', Rule::exists('seat_groups', 'id')
+                ->where('event_id', $this->route('event')->id)->where('status', 'active')->where('allow_online', true)],
             'consent' => ['accepted'],
             'leader.first_name' => ['required', 'string', 'max:100'],
             'leader.last_name' => ['required', 'string', 'max:100'],

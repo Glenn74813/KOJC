@@ -10,6 +10,7 @@ use App\Jobs\DeliverTicketCredential;
 use App\Models\Attendee;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Models\SeatGroup;
 use App\Models\Ticket;
 use App\Services\Credentials\QrImage;
 use App\Support\BlindIndex;
@@ -49,26 +50,27 @@ class PublicRegistrationController extends Controller
                 default => 'unavailable',
             },
             'form' => $form?->only(['max_group_size', 'email_required', 'consent_text', 'consent_version', 'requires_approval']),
-            // Seats left per zone, so attendees know what is still available. Online registrations go to one zone.
-            'zones' => $this->zoneAvailability($event, $form?->seat_group_id),
+            // Seats left per zone; attendees choose among the zones open for online registration.
+            'zones' => $this->zoneAvailability($event),
+            'waitlist' => (bool) ($form?->waitlist_enabled ?? false),
             'fields' => $form?->fields->map->only(['key', 'label', 'type', 'options', 'is_required', 'applies_to']) ?? [],
         ]);
     }
 
-    /** @return array<int, array{name: string, code: string, total: int, left: int, numbered: bool, walkin: bool, online: bool}> */
-    private function zoneAvailability(Event $event, ?string $formZoneId): array
+    /** @return array<int, array{id: string, name: string, code: string, total: int, left: int, numbered: bool, walkin: bool, online: bool}> */
+    private function zoneAvailability(Event $event): array
     {
         $groups = $event->seatGroups()->where('status', 'active')->where('capacity', '>', 0)->orderBy('sort_order')->get();
-        $online = $groups->firstWhere('id', $formZoneId)?->id ?? $event->registrationSeatGroup()?->id;
 
         return $groups->map(fn ($g) => [
+            'id' => $g->id,
             'name' => $g->name,
             'code' => $g->code,
             'total' => (int) $g->capacity,
             'left' => max(0, (int) $g->capacity - (int) $g->allocated_count),
             'numbered' => (bool) $g->numbered,
             'walkin' => (bool) $g->allow_walkin,
-            'online' => $g->id === $online,
+            'online' => (bool) $g->allow_online,
         ])->values()->all();
     }
 
@@ -76,7 +78,8 @@ class PublicRegistrationController extends Controller
     {
         abort_unless($event->isRegistrationOpen() && $event->registrationProblems() === [], 403, 'Registration is not open.');
         try {
-            $registration = $register->handle($event, $request->form(), $request->validated(), 'online', $request->ip());
+            $zone = $request->validated('seat_group_id') ? SeatGroup::find($request->validated('seat_group_id')) : null;
+            $registration = $register->handle($event, $request->form(), $request->validated(), 'online', $request->ip(), seatGroup: $zone);
         } catch (CapacityExceeded $e) {
             return back()->withErrors(['leader.first_name' => $e->getMessage()]);
         }

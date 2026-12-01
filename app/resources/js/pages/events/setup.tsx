@@ -27,6 +27,7 @@ interface Zone {
     follows_zone: boolean;
     numbered: boolean;
     allow_walkin: boolean;
+    allow_online: boolean;
     allocated_count: number;
     zone_seats: number;
     zone_numbering: 'numbered' | 'free' | null;
@@ -134,7 +135,13 @@ function Stat({ label, value, sub, warn }: { label: string; value: string; sub?:
 
 function ZoneCard({ zone: z, base, editable }: { zone: Zone; base: string; editable: boolean }) {
     const [editing, setEditing] = useState(false);
-    const form = useForm({ status: z.status, follows_zone: z.follows_zone, capacity: z.capacity, allow_walkin: z.allow_walkin });
+    const form = useForm({
+        status: z.status,
+        follows_zone: z.follows_zone,
+        capacity: z.capacity,
+        allow_walkin: z.allow_walkin,
+        allow_online: z.allow_online,
+    });
     const on = z.status === 'active';
     const save = (data?: Partial<typeof form.data>) => {
         if (data) {
@@ -178,6 +185,10 @@ function ZoneCard({ zone: z, base, editable }: { zone: Zone; base: string; edita
                     </div>
                     <Meter value={z.allocated_count} max={Math.max(1, z.capacity)} className="mt-1" />
                     {z.voided > 0 && <div className="text-muted-foreground text-xs">{n(z.voided)} cancelled / void</div>}
+                </div>
+                <div className="text-sm">
+                    <div className="text-muted-foreground text-xs uppercase">Online registration</div>
+                    <div className={cn('font-medium', !z.allow_online && 'text-muted-foreground')}>{z.allow_online ? 'Open' : 'No'}</div>
                 </div>
                 <div className="text-sm">
                     <div className="text-muted-foreground text-xs uppercase">Walk-ins</div>
@@ -233,12 +244,20 @@ function ZoneCard({ zone: z, base, editable }: { zone: Zone; base: string; edita
                             />
                         )}
                     </div>
-                    <CheckboxField
-                        id={`wi_${z.id}`}
-                        label="Sell walk-in tickets in this zone (kiosk)"
-                        checked={form.data.allow_walkin}
-                        onChange={(v) => form.setData('allow_walkin', v)}
-                    />
+                    <div className="flex flex-col gap-2">
+                        <CheckboxField
+                            id={`on_${z.id}`}
+                            label="Attendees can choose this zone when registering online"
+                            checked={form.data.allow_online}
+                            onChange={(v) => form.setData('allow_online', v)}
+                        />
+                        <CheckboxField
+                            id={`wi_${z.id}`}
+                            label="Sell walk-in tickets in this zone (kiosk)"
+                            checked={form.data.allow_walkin}
+                            onChange={(v) => form.setData('allow_walkin', v)}
+                        />
+                    </div>
                     <div className="ems-action flex gap-2">
                         <Button disabled={form.processing}>Save</Button>
                         <Button type="button" variant="ghost" onClick={() => setEditing(false)}>

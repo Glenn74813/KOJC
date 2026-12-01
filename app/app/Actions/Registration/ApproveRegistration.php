@@ -27,11 +27,11 @@ class ApproveRegistration
         if (! in_array($registration->status, ['pending', 'waitlisted'], true)) {
             return $registration->status;
         }
-        $registration->loadMissing('form.seatGroup', 'attendees', 'event');
+        $registration->loadMissing('seatGroup', 'attendees', 'event');
         $type ??= $registration->event->registrationTicketType();
-        // Seated in the form's zone (Registration form tab), else the biggest zone that is on.
-        $formZone = $registration->form?->seatGroup;
-        $seatGroup ??= ($formZone?->status === 'active' ? $formZone : null) ?? $registration->event->registrationSeatGroup();
+        // The zone the attendee chose (kept on the registration), else the default zone.
+        $chosen = $registration->seatGroup;
+        $seatGroup ??= ($chosen?->status === 'active' ? $chosen : null) ?? $registration->event->registrationSeatGroup();
         if (! $type || ! $seatGroup) {
             throw new RuntimeException('No zone is on for this event (Seating tab).');
         }
