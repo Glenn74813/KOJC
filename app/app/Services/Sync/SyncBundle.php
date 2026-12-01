@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
+use JsonException;
 use RuntimeException;
 
 /**
@@ -18,10 +19,19 @@ use RuntimeException;
  *  - Raw column values are copied, so encrypted personal data stays encrypted
  *    (both servers must share APP_KEY and EMS_BLIND_INDEX_KEY).
  *  - Private keys are never exported. Only public signing keys travel.
+ *
+ * File format v2 (gzip, one JSON object per line) — streamed in both directions
+ * so memory stays flat no matter how big the event is:
+ *   {"manifest": {format, event_id, origin, generated_at, since}}
+ *   {"t": "<table>", "rows": [ ...up to 1000 rows... ]}          (repeated)
+ *   {"end": {counts, sha256, signature}}
+ * sha256 covers every byte before the "end" line; signature = HMAC(EMS_SYNC_SECRET, sha256).
  */
 class SyncBundle
 {
-    public const FORMAT = 1;
+    public const FORMAT = 2;
+
+    private const CHUNK = 1000;
 
     /** table => [mode, timestamp column used for "since"] in dependency order */
     private const TABLES = [
@@ -58,77 +68,114 @@ class SyncBundle
 
     public function __construct(private AdmissionProjector $projector, private SeatGroupCapacity $capacity) {}
 
-    public function export(Event $event, ?string $since = null): array
+    /**
+     * Writes the bundle to a gzip file and returns its manifest + counts.
+     *
+     * @return array{path: string, counts: array<string,int>, sha256: string}
+     */
+    public function exportToFile(Event $event, ?string $since, string $path): array
     {
-        $tables = [];
-        foreach (self::TABLES as $table => [$mode, $tsColumn]) {
-            $query = $this->scope($table, $event);
-            if ($since) {
-                $query->where("{$table}.{$tsColumn}", '>=', $since);
-            }
-            $rows = $query->select("{$table}.*")->get()->map(function ($r) use ($table) {
-                $row = (array) $r;
-                foreach (self::EXCLUDE_COLUMNS[$table] ?? [] as $c) {
-                    unset($row[$c]);
-                }
-                unset($row['remember_token']);
+        $secret = $this->secret();
+        @mkdir(dirname($path), 0700, true);
+        $gz = gzopen($path, 'wb6');
+        if ($gz === false) {
+            throw new RuntimeException("Cannot write {$path}");
+        }
+        $hash = hash_init('sha256');
+        $write = function (array $line) use ($gz, $hash) {
+            $json = json_encode($line, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n";
+            hash_update($hash, $json);
+            gzwrite($gz, $json);
+        };
 
-                return $row;
-            });
-            if ($table === 'users') {
-                $roles = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
-                    ->where('model_type', User::class)->get(['model_id', 'name'])->groupBy('model_id');
-                $rows = $rows->map(fn ($u) => $u + ['_roles' => $roles->get($u['id'])?->pluck('name')->all() ?? []]);
+        $write(['manifest' => [
+            'format' => self::FORMAT,
+            'event_id' => $event->id,
+            'origin' => config('ems.origin'),
+            'generated_at' => now()->toIso8601String(),
+            'since' => $since,
+        ]]);
+
+        $roles = DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->where('model_type', User::class)->get(['model_id', 'name'])->groupBy('model_id');
+
+        $counts = [];
+        try {
+            foreach (self::TABLES as $table => [, $tsColumn]) {
+                $counts[$table] = 0;
+                $query = $this->scope($table, $event)->select("{$table}.*");
+                if ($since) {
+                    $query->where("{$table}.{$tsColumn}", '>=', $since);
+                }
+                $buffer = [];
+                foreach ($query->lazyById(self::CHUNK, "{$table}.id", 'id') as $r) {
+                    $row = (array) $r;
+                    foreach (self::EXCLUDE_COLUMNS[$table] ?? [] as $c) {
+                        unset($row[$c]);
+                    }
+                    unset($row['remember_token']);
+                    if ($table === 'users') {
+                        $row['_roles'] = $roles->get($row['id'])?->pluck('name')->all() ?? [];
+                    }
+                    $buffer[] = $row;
+                    if (count($buffer) === self::CHUNK) {
+                        $write(['t' => $table, 'rows' => $buffer]);
+                        $counts[$table] += count($buffer);
+                        $buffer = [];
+                    }
+                }
+                if ($buffer) {
+                    $write(['t' => $table, 'rows' => $buffer]);
+                    $counts[$table] += count($buffer);
+                }
             }
-            $tables[$table] = $rows->values()->all();
+            $digest = hash_final($hash);
+            gzwrite($gz, json_encode(['end' => [
+                'counts' => $counts,
+                'sha256' => $digest,
+                'signature' => hash_hmac('sha256', $digest, $secret),
+            ]], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");
+        } finally {
+            gzclose($gz);
         }
 
-        $data = ['tables' => $tables];
-        $json = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-
-        return [
-            'manifest' => [
-                'format' => self::FORMAT,
-                'event_id' => $event->id,
-                'origin' => config('ems.origin'),
-                'generated_at' => now()->toIso8601String(),
-                'since' => $since,
-                'counts' => array_map('count', $tables),
-                'sha256' => hash('sha256', $json),
-            ],
-            'signature' => hash_hmac('sha256', hash('sha256', $json), $this->secret()),
-            'data' => $data,
-        ];
+        return ['path' => $path, 'counts' => $counts, 'sha256' => $digest];
     }
 
-    /** @return array<string, int> rows inserted or updated per table */
-    public function import(array $bundle): array
+    /**
+     * Verifies the whole file first (checksum + signature), then applies it.
+     *
+     * @return array{event_id: string, counts: array<string,int>}
+     */
+    public function importFile(string $path): array
     {
-        $json = json_encode($bundle['data'] ?? null, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        $hash = hash('sha256', $json);
-        if (($bundle['manifest']['sha256'] ?? null) !== $hash
-            || ! hash_equals(hash_hmac('sha256', $hash, $this->secret()), (string) ($bundle['signature'] ?? ''))) {
-            throw new RuntimeException('Sync bundle signature/checksum mismatch. Refusing to import.');
-        }
-        if (($bundle['manifest']['format'] ?? null) !== self::FORMAT) {
-            throw new RuntimeException('Unsupported sync bundle format.');
-        }
-
-        $this->guardStaffConflicts($bundle['data']['tables']['users'] ?? []);
+        $manifest = $this->verify($path);
         if (! DB::table('roles')->exists()) {
             (new RolesAndPermissionsSeeder)->run();
         }
 
-        $counts = [];
+        // Staff accounts come from the cloud; a different local account with the same email must be resolved by a person.
+        foreach ($this->lines($path) as $line) {
+            if (($line['t'] ?? null) === 'users') {
+                $this->guardStaffConflicts($line['rows']);
+            }
+        }
+
+        $counts = array_fill_keys(array_keys(self::TABLES), 0);
         $newCheckins = [];
-        DB::transaction(function () use ($bundle, &$counts, &$newCheckins) {
+        DB::transaction(function () use ($path, &$counts, &$newCheckins) {
             DB::statement('SET FOREIGN_KEY_CHECKS=0');
             try {
-                foreach (self::TABLES as $table => [$mode]) {
-                    $rows = $bundle['data']['tables'][$table] ?? [];
-                    $counts[$table] = 0;
-                    foreach (array_chunk($rows, 500) as $chunk) {
-                        $counts[$table] += $mode === 'append'
+                foreach ($this->lines($path) as $line) {
+                    $table = $line['t'] ?? null;
+                    if (! $table) {
+                        continue;
+                    }
+                    if (! isset(self::TABLES[$table])) {
+                        throw new RuntimeException("Unknown table {$table} in bundle.");
+                    }
+                    foreach (array_chunk($line['rows'], 500) as $chunk) {
+                        $counts[$table] += self::TABLES[$table][0] === 'append'
                             ? $this->insertMissing($table, $chunk, $newCheckins)
                             : $this->upsertNewer($table, $chunk);
                     }
@@ -138,20 +185,97 @@ class SyncBundle
             }
         });
 
-        // Rebuild derived data on this side.
-        usort($newCheckins, fn ($a, $b) => strcmp($a->device_scanned_at, $b->device_scanned_at));
-        foreach ($newCheckins as $row) {
-            $this->projector->apply($row);
+        // Rebuild derived data on this side (newly arrived check-ins in scan order).
+        foreach (array_chunk($newCheckins, 1000) as $ids) {
+            DB::table('checkin_events')->whereIn('id', $ids)->orderBy('device_scanned_at')->get()
+                ->each(fn ($row) => $this->projector->apply($row));
         }
-        $eventId = $bundle['manifest']['event_id'];
-        foreach (DB::table('seat_groups')->where('event_id', $eventId)->pluck('id') as $sg) {
+        foreach (DB::table('seat_groups')->where('event_id', $manifest['event_id'])->pluck('id') as $sg) {
             $this->capacity->reconcile($sg);
         }
 
-        return $counts;
+        return ['event_id' => $manifest['event_id'], 'counts' => $counts];
     }
 
-    /** Staff accounts come from the cloud. A different local account with the same email must be resolved by a person. */
+    /** Pass 1: checksum + signature over the whole file before anything is written. */
+    private function verify(string $path): array
+    {
+        $gz = @gzopen($path, 'rb');
+        if ($gz === false) {
+            throw new RuntimeException("Cannot read {$path}");
+        }
+        $hash = hash_init('sha256');
+        $manifest = null;
+        $end = null;
+        try {
+            while (($raw = $this->readLine($gz)) !== null) {
+                $line = $this->decode($raw);
+                if (isset($line['end'])) {
+                    $end = $line['end'];
+                    break;
+                }
+                hash_update($hash, $raw);
+                $manifest ??= $line['manifest'] ?? null;
+            }
+        } finally {
+            gzclose($gz);
+        }
+        if (! $manifest || ($manifest['format'] ?? null) !== self::FORMAT) {
+            throw new RuntimeException('Not a KOJC EMS sync bundle (format '.self::FORMAT.'). Re-export it from an up-to-date server.');
+        }
+        $digest = hash_final($hash);
+        if (! $end || ! hash_equals((string) ($end['sha256'] ?? ''), $digest)
+            || ! hash_equals(hash_hmac('sha256', $digest, $this->secret()), (string) ($end['signature'] ?? ''))) {
+            throw new RuntimeException('Sync bundle signature/checksum mismatch (file damaged, incomplete, or from a server with a different EMS_SYNC_SECRET). Refusing to import.');
+        }
+
+        return $manifest;
+    }
+
+    /** Pass 2: decoded lines (memory holds one chunk at a time). */
+    private function lines(string $path): \Generator
+    {
+        $gz = gzopen($path, 'rb');
+        try {
+            while (($raw = $this->readLine($gz)) !== null) {
+                $line = $this->decode($raw);
+                if (isset($line['end'])) {
+                    return;
+                }
+                yield $line;
+            }
+        } finally {
+            gzclose($gz);
+        }
+    }
+
+    /** gzgets() needs a max length; chunks can be several MB, so read until newline. */
+    private function readLine($gz): ?string
+    {
+        $line = '';
+        while (! gzeof($gz)) {
+            $part = gzgets($gz, 1 << 20);
+            if ($part === false) {
+                break;
+            }
+            $line .= $part;
+            if (str_ends_with($part, "\n")) {
+                return $line;
+            }
+        }
+
+        return $line === '' ? null : $line;
+    }
+
+    private function decode(string $raw): array
+    {
+        try {
+            return json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new RuntimeException('Sync bundle is damaged (invalid line).');
+        }
+    }
+
     private function guardStaffConflicts(array $users): void
     {
         $byEmail = collect($users)->pluck('id', 'email');
@@ -192,7 +316,7 @@ class SyncBundle
             $touched[] = $row['id'];
         }
         if ($inserts) {
-            DB::table($table)->insert($inserts); // one statement per chunk
+            DB::table($table)->insert($inserts);
         }
         if ($table === 'users') {
             foreach ($touched as $id) {
@@ -211,9 +335,7 @@ class SyncBundle
             return 0;
         }
         if ($table === 'checkin_events') {
-            foreach ($new as $r) {
-                $newCheckins[] = (object) $r;
-            }
+            array_push($newCheckins, ...array_column($new, 'id'));
         }
         DB::table($table)->insertOrIgnore($new);
 
@@ -240,7 +362,22 @@ class SyncBundle
 
     public static function sign(string $method, string $path, string $timestamp, string $body): string
     {
-        return hash_hmac('sha256', strtoupper($method)."\n{$path}\n{$timestamp}\n".hash('sha256', $body), (string) config('ems.sync.secret'));
+        return self::signHash($method, $path, $timestamp, hash('sha256', $body));
+    }
+
+    /** Same as sign(), from the body's sha256 (lets big files be signed without loading them). */
+    public static function signHash(string $method, string $path, string $timestamp, string $bodySha256): string
+    {
+        return hash_hmac('sha256', strtoupper($method)."\n{$path}\n{$timestamp}\n".$bodySha256, (string) config('ems.sync.secret'));
+    }
+
+    /** A fresh temp path for bundles (deleted by callers after use). */
+    public static function tempPath(string $prefix): string
+    {
+        $dir = storage_path('app/private/sync');
+        @mkdir($dir, 0700, true);
+
+        return $dir.'/'.$prefix.'-'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(4)).'.jsonl.gz';
     }
 
     private function secret(): string

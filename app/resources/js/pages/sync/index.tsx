@@ -41,7 +41,7 @@ export default function Sync({ origin, cloudUrl, configured, events, runs }: { o
                 </p>
             </Section>
             <div className="grid gap-4 lg:grid-cols-2">
-                <Section title="Export bundle (download)" description="Signed, checksummed .json.gz of everything for one event. Personal data stays encrypted. No private keys.">
+                <Section title="Export bundle (download)" description="Signed, checksummed .jsonl.gz of everything for one event. Personal data stays encrypted. No private keys.">
                     <ul className="space-y-2">
                         {events.map((e) => (
                             <li key={e.id} className="flex items-center justify-between gap-2 text-sm">

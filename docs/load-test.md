@@ -10,7 +10,7 @@ php-fpm). Data: `DEMO_LOADTEST=1 php artisan db:seed --class=DemoSeeder` (100,00
 | Same download into a real browser's IndexedDB (scanner PWA, desktop Chromium) | < 2 min | **≈ 10 s** end-to-end incl. enrollment |
 | Local scan validation with 100k tickets on device (Vitest, fake-indexeddb) | < 300 ms | **< 300 ms** (asserted in `perf.test.ts`) |
 | Check-in ingest, 10,000 events in 20 uploads of 500 | 417/min | **≈ 13,000/min** single process, 0 false conflicts |
-| Cloud → on-site bundle for 100k attendees | — | export 12 s (31 MB gz), import 81 s |
+| Cloud → on-site bundle for 100k attendees (streamed, PHP memory capped at 256 MB) | no memory blow-up | export 5 s (26 MB gz), import 46 s |
 | Concurrent seat-group allocation (6 OS processes, capacity 10, 30 attempts) | never exceed | exactly 10 issued |
 
 Not yet measured (needs the pilot hardware): IndexedDB import time on low-end Android phones, Wi-Fi with 50 phones

@@ -30,38 +30,38 @@ class SyncController extends Controller
     public function export(Request $request, Event $event, SyncBundle $sync, AuditLogger $audit)
     {
         abort_unless($request->user()->can('sync.manage'), 403);
-        $bundle = $sync->export($event, $request->query('since'));
+        // Streamed to a temp file (memory stays flat for 100k+ attendees), then downloaded and deleted.
+        $result = $sync->exportToFile($event, $request->query('since'), SyncBundle::tempPath('export'));
         SyncRun::create(['event_id' => $event->id, 'direction' => config('ems.origin') === 'cloud' ? 'cloud_to_onsite' : 'onsite_to_cloud',
-            'mode' => 'bundle_file', 'status' => 'completed', 'counts' => $bundle['manifest']['counts'], 'checksum' => $bundle['manifest']['sha256'],
+            'mode' => 'bundle_file', 'status' => 'completed', 'counts' => $result['counts'], 'checksum' => $result['sha256'],
             'initiated_by' => $request->user()->id, 'started_at' => now(), 'finished_at' => now()]);
-        $audit->log('sync.exported', $event, [], ['counts' => $bundle['manifest']['counts']], null, $event->id);
+        $audit->log('sync.exported', $event, [], ['counts' => $result['counts']], null, $event->id);
 
-        return response()->streamDownload(
-            fn () => print (gzencode(json_encode($bundle, JSON_UNESCAPED_SLASHES), 6)),
-            "{$event->slug}-".config('ems.origin').'-'.now()->format('Ymd-His').'.json.gz',
+        return response()->download(
+            $result['path'],
+            "{$event->slug}-".config('ems.origin').'-'.now()->format('Ymd-His').'.jsonl.gz',
             ['Content-Type' => 'application/gzip'],
-        );
+        )->deleteFileAfterSend();
     }
 
     public function import(Request $request, SyncBundle $sync, AuditLogger $audit)
     {
         abort_unless($request->user()->can('sync.manage'), 403);
-        $file = $request->validate(['file' => ['required', 'file', 'max:512000']])['file'];
-        $raw = file_get_contents($file->getRealPath());
+        $file = $request->validate(['file' => ['required', 'file', 'max:1048576']])['file'];
         $run = SyncRun::create(['direction' => config('ems.origin') === 'cloud' ? 'onsite_to_cloud' : 'cloud_to_onsite', 'mode' => 'bundle_file',
             'initiated_by' => $request->user()->id, 'started_at' => now()]);
         try {
-            $decoded = @gzdecode($raw);
-            $bundle = json_decode($decoded !== false ? $decoded : $raw, true, 512, JSON_THROW_ON_ERROR);
-            $counts = $sync->import($bundle);
-            $run->update(['status' => 'completed', 'event_id' => $bundle['manifest']['event_id'] ?? null, 'counts' => $counts, 'finished_at' => now()]);
-            $audit->log('sync.imported', null, [], ['counts' => $counts], null, $bundle['manifest']['event_id'] ?? null);
+            $result = $sync->importFile($file->getRealPath());
+            $run->update(['status' => 'completed', 'event_id' => $result['event_id'], 'counts' => $result['counts'], 'finished_at' => now()]);
+            $audit->log('sync.imported', null, [], ['counts' => $result['counts']], null, $result['event_id']);
         } catch (Throwable $e) {
             $run->update(['status' => 'failed', 'error' => $e->getMessage(), 'finished_at' => now()]);
 
             return back()->with('error', 'Import failed: '.$e->getMessage());
         }
 
-        return back()->with('success', 'Imported: '.collect($counts)->filter()->map(fn ($n, $t) => "{$t} {$n}")->implode(', '));
+        $changed = collect($result['counts'])->filter()->map(fn ($n, $t) => "{$t} {$n}")->implode(', ');
+
+        return back()->with('success', 'Imported: '.($changed ?: 'nothing new'));
     }
 }

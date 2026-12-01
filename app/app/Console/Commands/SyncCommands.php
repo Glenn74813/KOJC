@@ -17,7 +17,7 @@ class SyncCommands extends Command
         {action : export | import | pull | push}
         {target? : event id/slug (export, pull, push) or bundle file path (import)}
         {--since= : only rows changed since this ISO time (export)}
-        {--path= : output file for export (default storage/app/sync/<slug>-<time>.json.gz)}';
+        {--path= : output file for export (default storage/app/private/sync/<slug>-<time>.jsonl.gz)}';
 
     protected $description = 'Cloud <-> on-site sync: export/import bundle files, or pull/push over the sync API.';
 
@@ -67,34 +67,29 @@ class SyncCommands extends Command
     private function export(SyncBundle $sync): array
     {
         $event = $this->event();
-        $bundle = $sync->export($event, $this->option('since'));
-        $path = $this->option('path') ?: storage_path('app/sync/'.$event->slug.'-'.now()->format('Ymd-His').'.json.gz');
-        @mkdir(dirname($path), 0700, true);
-        file_put_contents($path, gzencode(json_encode($bundle, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), 6));
+        $path = $this->option('path') ?: SyncBundle::tempPath($event->slug);
+        $result = $sync->exportToFile($event, $this->option('since'), $path);
         $this->info("Wrote {$path}");
 
-        return ['event_id' => $event->id, 'counts' => $bundle['manifest']['counts']];
+        return ['event_id' => $event->id, 'counts' => $result['counts']];
     }
 
     private function import(SyncBundle $sync): array
     {
-        $path = (string) $this->argument('target');
-        $raw = @file_get_contents($path);
-        if ($raw === false) {
-            throw new \RuntimeException("Cannot read {$path}");
-        }
-        $bundle = json_decode(str_ends_with($path, '.gz') ? gzdecode($raw) : $raw, true, 512, JSON_THROW_ON_ERROR);
-
-        return ['event_id' => $bundle['manifest']['event_id'] ?? null, 'counts' => $sync->import($bundle)];
+        return $sync->importFile((string) $this->argument('target'));
     }
 
     /** On-site: download everything for the event from the cloud. */
     private function pull(SyncBundle $sync): array
     {
-        $eventKey = (string) $this->argument('target');
-        $bundle = app(SyncClient::class)->get("/api/sync/v1/events/{$eventKey}/export");
+        $tmp = SyncBundle::tempPath('pull');
+        try {
+            app(SyncClient::class)->download('/api/sync/v1/events/'.$this->argument('target').'/export', $tmp);
 
-        return ['event_id' => $bundle['manifest']['event_id'], 'counts' => $sync->import($bundle)];
+            return $sync->importFile($tmp);
+        } finally {
+            @unlink($tmp);
+        }
     }
 
     /** On-site: upload check-ins, walk-ins and device data changed since the last successful push. */
@@ -103,8 +98,13 @@ class SyncCommands extends Command
         $event = $this->event();
         $cursor = DB::table('sync_cursors')->where(['peer' => 'cloud', 'event_id' => $event->id, 'direction' => 'push'])->value('last_synced_at');
         $startedAt = now()->subSeconds(5);
-        $bundle = $sync->export($event, $cursor);
-        app(SyncClient::class)->post("/api/sync/v1/events/{$event->id}/import", $bundle);
+        $tmp = SyncBundle::tempPath('push');
+        try {
+            $result = $sync->exportToFile($event, $cursor, $tmp);
+            app(SyncClient::class)->upload("/api/sync/v1/events/{$event->id}/import", $tmp);
+        } finally {
+            @unlink($tmp);
+        }
         DB::table('sync_cursors')->updateOrInsert(
             ['peer' => 'cloud', 'event_id' => $event->id, 'direction' => 'push'],
             ['last_synced_at' => $startedAt, 'updated_at' => now(), 'created_at' => now()],
@@ -112,6 +112,6 @@ class SyncCommands extends Command
         DB::table('checkin_events')->where('event_id', $event->id)->whereNull('synced_to_cloud_at')
             ->where('received_at', '<=', $startedAt)->update(['synced_to_cloud_at' => now()]);
 
-        return ['event_id' => $event->id, 'counts' => $bundle['manifest']['counts']];
+        return ['event_id' => $event->id, 'counts' => $result['counts']];
     }
 }
