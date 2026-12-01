@@ -6,7 +6,8 @@ export default function PublicLayout({ title, children }: { title: string; child
         <div className="min-h-screen bg-slate-50 text-slate-900">
             <Head title={title} />
             <header className="bg-slate-900 px-4 py-3 text-white">
-                <a href="/" className="font-semibold">
+                <a href="/" className="flex items-center gap-2 font-semibold">
+                    <img src="/kjc-logo.png" alt="KJC" className="size-9" />
                     KOJC Events
                 </a>
             </header>

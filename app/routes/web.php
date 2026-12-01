@@ -44,6 +44,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('venues/{venue}', [VenueController::class, 'update'])->name('venues.update');
     Route::post('venues/{venue}/zones', [VenueController::class, 'storeZone'])->name('venues.zones.store');
     Route::put('venues/{venue}/zones/{zone}', [VenueController::class, 'updateZone'])->name('venues.zones.update');
+    Route::delete('venues/{venue}/zones/{zone}', [VenueController::class, 'destroyZone'])->name('venues.zones.destroy');
 
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
 

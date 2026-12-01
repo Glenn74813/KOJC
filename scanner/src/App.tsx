@@ -37,7 +37,10 @@ function Shell({ rt }: { rt: ScannerRuntime }) {
   return (
     <div className="flex h-full flex-col text-slate-100">
       <header className="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-        <h1 className="text-lg font-semibold">KOJC Scanner</h1>
+        <h1 className="flex items-center gap-2 text-lg font-semibold">
+          <img src="/kjc-logo.png" alt="KJC" className="size-8" />
+          KOJC Scanner
+        </h1>
         {s.phase === 'enrolled' && <span className="text-xs text-slate-400">{s.config?.device.name ?? ''}</span>}
       </header>
       {/* An unenrolled device never renders the scanner. */}

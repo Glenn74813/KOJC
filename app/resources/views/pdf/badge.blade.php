@@ -12,7 +12,7 @@ td { vertical-align: top; }
 <div class="page"><table width="100%"><tr>
   <td width="45%"><img src="{{ $item['qr'] }}" style="width: 100px; height: 100px;"></td>
   <td>
-    <div><b>{{ $t->event->name }}</b></div>
+    <div><img src="{{ $logo }}" style="width: 26px; height: 26px; vertical-align: middle;"> <b>{{ $t->event->name }}</b></div>
     <div class="name" style="margin-top:6px">{{ $t->attendee->first_name }}<br>{{ $t->attendee->last_name }}</div>
     <div style="margin-top:6px">{{ $t->seatGroup->name }}</div>
     @if ($t->assignedGate)<div>Gate {{ $t->assignedGate->gate_code }}</div>@endif

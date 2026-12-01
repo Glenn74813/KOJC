@@ -86,3 +86,12 @@ it('renders ticket PDFs in all three formats', function () {
         expect(substr($res->getContent(), 0, 4))->toBe('%PDF');
     }
 });
+
+it('renders the ticket email with the logo and QR as embedded images', function () {
+    $s = Scenario::make();
+    $t = $s->ticket(attendee: ['email' => 'x@example.com']);
+    Mail::to('x@example.com')->send(new TicketMail($t));
+    $raw = collect(app('mailer')->getSymfonyTransport()->messages())->last()->toString();
+
+    expect($raw)->toContain('cid:')->toContain('kjc-logo.png')->toContain('ticket-qr.png')->not->toContain('src="data:image');
+});

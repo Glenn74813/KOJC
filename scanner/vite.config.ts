@@ -34,7 +34,12 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
-        icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        icons: [
+          { src: '/kjc-icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/kjc-icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/kjc-icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: '/kjc-icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
     }),
   ],

@@ -15,6 +15,12 @@ class TicketPdf
         'wristband' => [0, 0, 720.0, 72.0],   // 254 x 25 mm strip
     ];
 
+    /** KJC logo as a data URI (dompdf and email clients cannot fetch /kjc-logo.png). */
+    public static function logoDataUri(): string
+    {
+        return 'data:image/png;base64,'.base64_encode((string) file_get_contents(public_path('kjc-logo.png')));
+    }
+
     /** @param Collection<int, Ticket>|Ticket $tickets */
     public function render(Collection|Ticket $tickets, string $format = 'ticket'): \Barryvdh\DomPDF\PDF
     {
@@ -27,7 +33,7 @@ class TicketPdf
             'barcode' => QrImage::code128PngDataUri($t->short_code),
         ]);
 
-        return Pdf::loadView("pdf.{$format}", ['items' => $items, 'tz' => config('ems.display_timezone')])
+        return Pdf::loadView("pdf.{$format}", ['items' => $items, 'tz' => config('ems.display_timezone'), 'logo' => self::logoDataUri()])
             ->setPaper(self::FORMATS[$format] ?? self::FORMATS['ticket']);
     }
 }

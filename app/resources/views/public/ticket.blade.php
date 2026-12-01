@@ -2,6 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/kjc-logo.png">
 <title>Ticket – {{ $ticket->event->name }}</title>
 <style>
 body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; }
@@ -13,6 +14,7 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color
 .tip { font-size: 13px; color: #475569; margin-top: 14px; }
 </style></head><body>
 <div class="card">
+  <img src="/kjc-logo.png" alt="KJC" width="64" height="64" style="display:block;margin:0 auto 6px">
   <div style="font-weight:700; font-size:18px">{{ $ticket->event->name }}</div>
   <div style="color:#64748b">{{ $ticket->event->starts_at->timezone($tz)->format('D, M j, Y g:i A') }}</div>
   @if ($ticket->status !== 'active')

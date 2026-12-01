@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\AuditLog;
+use App\Models\Event;
 use App\Models\EventGate;
 use App\Models\Registration;
 use App\Models\ScannerDevice;
 use App\Models\User;
+use App\Models\Venue;
 use Tests\Support\FakePhone;
 use Tests\Support\Scenario;
 
@@ -122,4 +124,28 @@ it('restricts Horizon and Pulse dashboards to Super Admins', function () {
     $this->actingAs(Scenario::userWithRole('Event Admin'))->get('/horizon')->assertForbidden();
     $this->actingAs(Scenario::userWithRole('Event Admin'))->get('/pulse')->assertForbidden();
     $this->actingAs(Scenario::admin())->get('/horizon')->assertOk();
+});
+
+it('edits and deletes venue zones, refusing to delete zones still in use', function () {
+    $admin = Scenario::admin();
+    $venue = Venue::factory()->create();
+    $free = $venue->zones()->create(['code' => 'FL', 'name' => 'Floor']);
+    $used = $venue->zones()->create(['code' => 'LB', 'name' => 'Lower Bowl']);
+    $event = Event::factory()->create(['venue_id' => $venue->id]);
+    EventGate::create(['event_id' => $event->id, 'gate_code' => 'G1', 'name' => 'Gate 1', 'venue_zone_id' => $used->id]);
+
+    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'FLR', 'name' => 'Floor area', 'description' => 'Standing'])->assertSessionHasNoErrors();
+    expect($free->fresh()->code)->toBe('FLR')
+        ->and(AuditLog::where('action', 'venue_zone.updated')->exists())->toBeTrue();
+
+    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'LB', 'name' => 'Dup'])->assertSessionHasErrors('code');
+
+    $this->actingAs($admin)->delete("/venues/{$venue->id}/zones/{$used->id}")->assertSessionHas('error');
+    expect($used->fresh())->not->toBeNull();
+
+    $this->actingAs($admin)->delete("/venues/{$venue->id}/zones/{$free->id}")->assertSessionHas('success');
+    expect($free->fresh())->toBeNull()
+        ->and(AuditLog::where('action', 'venue_zone.deleted')->exists())->toBeTrue();
+
+    $this->actingAs(Scenario::userWithRole('Gate Scanner'))->delete("/venues/{$venue->id}/zones/{$used->id}")->assertForbidden();
 });

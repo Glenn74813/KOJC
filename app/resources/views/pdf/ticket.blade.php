@@ -13,6 +13,7 @@ h1 { font-size: 13px; margin: 0 0 4px; }
 @foreach ($items as $item)
 @php($t = $item['ticket'])
 <div class="page">
+  <img src="{{ $logo }}" style="width: 44px; height: 44px;">
   <h1>{{ $t->event->name }}</h1>
   <div class="muted">{{ $t->event->starts_at->timezone($tz)->format('D, M j, Y g:i A') }}</div>
   <img src="{{ $item['qr'] }}" style="width: 190px; height: 190px; margin-top: 6px;">
