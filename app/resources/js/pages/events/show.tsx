@@ -24,6 +24,7 @@ interface Props {
         checked_in: number;
         devices: number;
         public_url: string;
+        registration_problems: string[];
     };
 }
 
@@ -51,6 +52,18 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                     Seat groups add up to {n(summary.configured_capacity)} but the approved venue capacity is {n(event.approved_capacity)}. Adjust seat groups, or tick
                     the authorized override below with a reason.
                 </p>
+            )}
+            {summary.registration_problems.length > 0 ? (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                    <p className="font-semibold">Online registration is not open yet:</p>
+                    <ul className="mt-1 list-disc pl-5">
+                        {summary.registration_problems.map((p) => (
+                            <li key={p}>{p}</li>
+                        ))}
+                    </ul>
+                </div>
+            ) : (
+                <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">Online registration is open.</p>
             )}
             <p className="text-sm">
                 Public registration link:{' '}

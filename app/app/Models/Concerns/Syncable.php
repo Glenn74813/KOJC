@@ -12,6 +12,16 @@ trait Syncable
 {
     use HasUlids;
 
+    /**
+     * Store every date in UTC. Laravel keeps the clock time of a value like
+     * "2026-12-01T08:57:00+08:00" and drops the offset; convert it first so
+     * Manila times typed in the admin are saved as the right instant.
+     */
+    public function fromDateTime($value)
+    {
+        return empty($value) ? $value : $this->asDateTime($value)->utc()->format($this->getDateFormat());
+    }
+
     public static function bootSyncable(): void
     {
         static::creating(function ($model) {

@@ -81,6 +81,39 @@ class Event extends Model
             && ($this->registration_closes_at === null || $this->registration_closes_at > $now);
     }
 
+    /**
+     * Why online registration is not working right now (empty = it works).
+     * Shown to staff on the event overview; the public page shows a friendly summary.
+     *
+     * @return list<string>
+     */
+    public function registrationProblems(): array
+    {
+        $tz = config('ems.display_timezone');
+        $problems = [];
+        if ($this->status !== 'registration_open') {
+            $problems[] = 'Status is "'.str_replace('_', ' ', $this->status).'". Set it to "registration open".';
+        }
+        if ($this->registration_opens_at && $this->registration_opens_at->isFuture()) {
+            $problems[] = 'Registration opens '.$this->registration_opens_at->timezone($tz)->format('M j, Y g:i A').'.';
+        }
+        if ($this->registration_closes_at && $this->registration_closes_at->isPast()) {
+            $problems[] = 'Registration closed '.$this->registration_closes_at->timezone($tz)->format('M j, Y g:i A').'.';
+        }
+        $form = $this->forms()->where('status', 'active')->first();
+        if (! $form) {
+            $problems[] = 'The registration form is closed or missing (Registration form tab).';
+        }
+        $type = $form?->ticketType ?? $this->ticketTypes()->where('is_walkin', false)->first();
+        if (! $type) {
+            $problems[] = 'No ticket type yet (Gates & seat groups → Ticket types).';
+        } elseif (! $type->defaultSeatGroup || $type->defaultSeatGroup->status !== 'active') {
+            $problems[] = "Ticket type {$type->name} has no active default seat group.";
+        }
+
+        return $problems;
+    }
+
     /** Bump whenever gates, seat groups or gate access change, so devices refetch config. */
     public function bumpConfigVersion(): void
     {

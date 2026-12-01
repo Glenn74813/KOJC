@@ -20,8 +20,9 @@ type Person = {
 };
 type RegForm = { leader: Person; members: Person[]; consent: boolean; website: string };
 interface Props {
-    event: { name: string; slug: string; description: string | null; starts_at: string; venue: string | null; registration_closes_at: string | null };
+    event: { name: string; slug: string; description: string | null; starts_at: string; venue: string | null; registration_opens_at: string | null; registration_closes_at: string | null };
     open: boolean;
+    notice: 'not_yet' | 'closed' | 'unavailable' | null;
     form: { max_group_size: number; email_required: boolean; consent_text: string; requires_approval: boolean } | null;
     fields: FieldDef[];
 }
@@ -29,7 +30,7 @@ interface Props {
 const blank = (): Person => ({ first_name: '', last_name: '', phone: '', email: '', custom: {} });
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base';
 
-export default function Register({ event, open, form, fields }: Props) {
+export default function Register({ event, open, notice, form, fields }: Props) {
     const f = useForm<RegForm>({ leader: blank(), members: [], consent: false, website: '' });
     const errors = f.errors as Record<string, string>;
 
@@ -37,7 +38,13 @@ export default function Register({ event, open, form, fields }: Props) {
         return (
             <PublicLayout title={event.name}>
                 <h1 className="text-2xl font-bold">{event.name}</h1>
-                <p className="mt-4 rounded-lg bg-amber-100 p-4">Online registration is closed.</p>
+                <p className="mt-4 rounded-lg bg-amber-100 p-4">
+                    {notice === 'not_yet' && event.registration_opens_at
+                        ? `Registration opens on ${fmtDate(event.registration_opens_at)}. Please come back then.`
+                        : notice === 'closed'
+                          ? 'Online registration is closed.'
+                          : 'Online registration is not available yet. Please check back later.'}
+                </p>
             </PublicLayout>
         );
     }

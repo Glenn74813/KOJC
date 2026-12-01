@@ -25,7 +25,7 @@ class PublicRegistrationController extends Controller
         return Inertia::render('public/home', [
             'events' => Event::whereIn('status', ['registration_open', 'registration_closed', 'live'])->orderBy('starts_at')
                 ->get(['id', 'name', 'slug', 'starts_at', 'status', 'registration_closes_at'])
-                ->map(fn ($e) => $e->toArray() + ['open' => $e->isRegistrationOpen()]),
+                ->map(fn ($e) => $e->toArray() + ['open' => $e->isRegistrationOpen() && $e->registrationProblems() === []]),
         ]);
     }
 
@@ -33,9 +33,17 @@ class PublicRegistrationController extends Controller
     {
         $form = $event->forms()->where('status', 'active')->with('fields')->first();
 
+        $open = $form !== null && $event->isRegistrationOpen() && $event->registrationProblems() === [];
+
         return Inertia::render('public/register', [
-            'event' => $event->only(['name', 'slug', 'description', 'starts_at', 'ends_at', 'registration_closes_at']) + ['venue' => $event->venue?->name],
-            'open' => $form !== null && $event->isRegistrationOpen(),
+            'event' => $event->only(['name', 'slug', 'description', 'starts_at', 'ends_at', 'registration_opens_at', 'registration_closes_at']) + ['venue' => $event->venue?->name],
+            'open' => $open,
+            // Why it is not open, in attendee terms.
+            'notice' => $open ? null : match (true) {
+                $event->status === 'registration_open' && $event->registration_opens_at?->isFuture() => 'not_yet',
+                $event->registration_closes_at?->isPast() || $event->status === 'registration_closed' => 'closed',
+                default => 'unavailable',
+            },
             'form' => $form?->only(['max_group_size', 'email_required', 'consent_text', 'consent_version', 'requires_approval']),
             'fields' => $form?->fields->map->only(['key', 'label', 'type', 'options', 'is_required', 'applies_to']) ?? [],
         ]);
@@ -43,7 +51,7 @@ class PublicRegistrationController extends Controller
 
     public function store(PublicRegistrationRequest $request, Event $event, RegisterAttendees $register)
     {
-        abort_unless($event->isRegistrationOpen(), 403, 'Registration is closed.');
+        abort_unless($event->isRegistrationOpen() && $event->registrationProblems() === [], 403, 'Registration is not open.');
         try {
             $registration = $register->handle($event, $request->form(), $request->validated(), 'online', $request->ip());
         } catch (CapacityExceeded $e) {

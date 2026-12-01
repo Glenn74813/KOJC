@@ -66,6 +66,7 @@ class EventController extends Controller
                 'checked_in' => DB::table('ticket_admissions')->where('event_id', $event->id)->where('admit_count', '>', 0)->count(),
                 'devices' => DB::table('scanner_device_assignments')->where('event_id', $event->id)->where('status', 'active')->count(),
                 'public_url' => route('public.register', $event->slug),
+                'registration_problems' => $event->registrationProblems(),
             ],
         ]);
     }
