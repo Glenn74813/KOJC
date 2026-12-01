@@ -7,15 +7,24 @@ export default function PublicLayout({
     children,
     wide,
     image,
+    background,
 }: {
     title: string;
     children: ReactNode;
     wide?: boolean;
     image?: string | null;
+    /** a full-page background picture (the event's poster) */
+    background?: string | null;
 }) {
     const { organization } = usePage<SharedData>().props;
     return (
-        <div className="min-h-screen bg-slate-50 text-slate-900">
+        <div className={`relative isolate min-h-screen text-slate-900 ${background ? 'bg-slate-950' : 'bg-slate-50'}`}>
+            {background && (
+                <div className="fixed inset-0 -z-10" aria-hidden="true">
+                    <img src={background} alt="" className="size-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-black/80" />
+                </div>
+            )}
             <Head title={title}>
                 {/* how the link looks when shared (Facebook, Messenger, Viber) */}
                 <meta property="og:title" content={title} />
@@ -28,7 +37,7 @@ export default function PublicLayout({
                 </a>
             </header>
             <main className={`mx-auto p-4 ${wide ? 'max-w-5xl' : 'max-w-2xl'}`}>{children}</main>
-            <footer className={`mx-auto p-4 text-xs text-slate-500 ${wide ? 'max-w-5xl' : 'max-w-2xl'}`}>
+            <footer className={`mx-auto p-4 text-xs ${background ? 'text-white/80' : 'text-slate-500'} ${wide ? 'max-w-5xl' : 'max-w-2xl'}`}>
                 Your personal data is processed under the Data Privacy Act of 2012 (RA 10173).
             </footer>
         </div>

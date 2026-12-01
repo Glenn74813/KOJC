@@ -54,18 +54,17 @@ export default function Register({ event, open, notice, form, fields }: Props) {
 
     if (!open || !form) {
         return (
-            <PublicLayout title={event.name} image={event.poster_url}>
-                {event.poster_url && (
-                    <img src={event.poster_url} alt={`${event.name} poster`} className="mb-4 max-h-[70vh] w-full rounded-xl object-contain" />
-                )}
-                <h1 className="text-2xl font-bold">{event.name}</h1>
-                <p className="mt-4 rounded-lg bg-amber-100 p-4">
-                    {notice === 'not_yet' && event.registration_opens_at
-                        ? `Registration opens on ${fmtDate(event.registration_opens_at)}. Please come back then.`
-                        : notice === 'closed'
-                          ? 'Online registration is closed.'
-                          : 'Online registration is not available yet. Please check back later.'}
-                </p>
+            <PublicLayout title={event.name} image={event.poster_url} background={event.poster_url}>
+                <div className={event.poster_url ? 'mt-[30vh] rounded-2xl bg-white/90 p-5 shadow-xl backdrop-blur' : ''}>
+                    <h1 className="text-2xl font-bold">{event.name}</h1>
+                    <p className="mt-4 rounded-lg bg-amber-100 p-4">
+                        {notice === 'not_yet' && event.registration_opens_at
+                            ? `Registration opens on ${fmtDate(event.registration_opens_at)}. Please come back then.`
+                            : notice === 'closed'
+                              ? 'Online registration is closed.'
+                              : 'Online registration is not available yet. Please check back later.'}
+                    </p>
+                </div>
             </PublicLayout>
         );
     }
@@ -180,37 +179,36 @@ export default function Register({ event, open, notice, form, fields }: Props) {
     };
 
     return (
-        <PublicLayout title={`Register – ${event.name}`} image={event.poster_url}>
-            {event.poster_url && (
-                <img src={event.poster_url} alt={`${event.name} poster`} className="mb-4 max-h-[70vh] w-full rounded-xl object-contain" />
-            )}
-            <h1 className="text-2xl font-bold">{event.name}</h1>
-            <p className="text-slate-600">
-                {fmtDate(event.starts_at)} {event.venue && `· ${event.venue}`}
-            </p>
-            {event.description && <p className="mt-2 whitespace-pre-line text-slate-700">{event.description}</p>}
-            {event.registration_closes_at && (
-                <p className="mt-2 text-sm text-slate-600">Registration closes {fmtDate(event.registration_closes_at)}.</p>
-            )}
+        <PublicLayout title={`Register – ${event.name}`} image={event.poster_url} background={event.poster_url}>
+            <div className={event.poster_url ? 'mt-[30vh] rounded-2xl bg-white/90 p-5 shadow-xl backdrop-blur' : ''}>
+                <h1 className="text-2xl font-bold">{event.name}</h1>
+                <p className="text-slate-600">
+                    {fmtDate(event.starts_at)} {event.venue && `· ${event.venue}`}
+                </p>
+                {event.description && <p className="mt-2 whitespace-pre-line text-slate-700">{event.description}</p>}
+                {event.registration_closes_at && (
+                    <p className="mt-2 text-sm text-slate-600">Registration closes {fmtDate(event.registration_closes_at)}.</p>
+                )}
 
-            <div className="mt-6 rounded-xl border bg-white p-5 text-center">
-                <p className="text-slate-700">
-                    {form.max_group_size > 1
-                        ? `Register yourself, or your group of up to ${form.max_group_size} people, in one go.`
-                        : 'Register to get your ticket.'}
-                </p>
-                <button
-                    type="button"
-                    className="bg-brand hover:bg-brand-dark mt-4 w-full rounded-xl px-4 py-3 text-lg font-semibold text-white sm:w-auto sm:px-10"
-                    onClick={() => setModal(true)}
-                >
-                    Register now
-                </button>
-                <p className="mt-3 text-sm">
-                    <a href={`/e/${event.slug}/resend`} className="text-slate-600 underline">
-                        Already registered? Get your ticket again
-                    </a>
-                </p>
+                <div className="mt-6 rounded-xl border bg-white p-5 text-center">
+                    <p className="text-slate-700">
+                        {form.max_group_size > 1
+                            ? `Register yourself, or your group of up to ${form.max_group_size} people, in one go.`
+                            : 'Register to get your ticket.'}
+                    </p>
+                    <button
+                        type="button"
+                        className="bg-brand hover:bg-brand-dark mt-4 w-full rounded-xl px-4 py-3 text-lg font-semibold text-white sm:w-auto sm:px-10"
+                        onClick={() => setModal(true)}
+                    >
+                        Register now
+                    </button>
+                    <p className="mt-3 text-sm">
+                        <a href={`/e/${event.slug}/resend`} className="text-slate-600 underline">
+                            Already registered? Get your ticket again
+                        </a>
+                    </p>
+                </div>
             </div>
 
             <Dialog open={modal} onOpenChange={(o) => !f.processing && setModal(o)}>
