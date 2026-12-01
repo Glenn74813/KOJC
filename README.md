@@ -52,7 +52,7 @@ Stop with `make down`. Your database is kept in a Docker volume between restarts
 
 ```bash
 make shell
-php artisan db:seed --class=DemoSeeder        # 1 event, 12 gates, 6 seat groups, 100k attendees (75k ticketed)
+php artisan db:seed --class=DemoSeeder        # 1 event, 4 zones, 12 gates, 4 seat groups, 100k attendees (75k ticketed)
 ```
 
 Local test logins (all use the password `password123`):

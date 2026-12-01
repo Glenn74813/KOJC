@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 
 /**
  * Demo / load-test data: one event at the 75,000-seat arena with zones, 12 gates,
- * 6 seat groups and DEMO_ATTENDEES (default 100,000) attendees with signed tickets.
+ * 4 seat groups (one per zone) and DEMO_ATTENDEES (default 100,000) attendees with signed tickets.
  *
  *   php artisan db:seed --class=DemoSeeder
  *   DEMO_ATTENDEES=5000 php artisan db:seed --class=DemoSeeder   (quick)
@@ -93,23 +93,21 @@ class DemoSeeder extends Seeder
         $plan = [
             ['VIP', 'VIP', 500, 'VIP', [1], false],
             ['Upper Box', 'UBX', 300, 'UBX', [2], false],
-            ['Lower Box A', 'LBA', 15000, 'LB', [3, 4], false],
-            ['Lower Box B', 'LBB', 15000, 'LB', [5, 6], false],
-            ['General Admission A', 'GAA', 22000, 'GA', [7, 8], true],
-            ['General Admission B', 'GAB', 22200, 'GA', [9, 10], true],
+            ['Lower Box', 'LB', 30000, 'LB', [3, 4, 5, 6], false],
+            ['General Admission', 'GA', 44200, 'GA', [7, 8, 9, 10], true],
         ];
         $groups = [];
         foreach ($plan as $i => [$name, $code, $cap, $zone, $gateNos, $walkin]) {
             $cap = (int) floor($cap * $scale);
             $g = SeatGroup::create(['event_id' => $event->id, 'venue_zone_id' => $zones[$zone]->id, 'code' => $code, 'name' => $name, 'capacity' => $cap, 'allow_walkin' => $walkin, 'sort_order' => $i,
-                'color' => ['#a855f7', '#f59e0b', '#2563eb', '#0891b2', '#16a34a', '#65a30d'][$i]]);
+                'color' => ['#a855f7', '#f59e0b', '#2563eb', '#16a34a'][$i]]);
             foreach ($gateNos as $j => $no) {
                 SeatGroupGateAccess::create(['seat_group_id' => $g->id, 'gate_id' => $gates[$no]->id, 'is_primary' => $j === 0]);
             }
             $groups[] = ['model' => $g, 'primary' => $gates[$gateNos[0]]->id];
         }
-        $regular = TicketType::create(['event_id' => $event->id, 'code' => 'REG', 'name' => 'Regular', 'default_seat_group_id' => $groups[4]['model']->id]);
-        TicketType::create(['event_id' => $event->id, 'code' => 'WALKIN', 'name' => 'Walk-in', 'is_walkin' => true, 'default_seat_group_id' => $groups[5]['model']->id]);
+        $regular = TicketType::create(['event_id' => $event->id, 'code' => 'REG', 'name' => 'Regular', 'default_seat_group_id' => $groups[3]['model']->id]);
+        TicketType::create(['event_id' => $event->id, 'code' => 'WALKIN', 'name' => 'Walk-in', 'is_walkin' => true, 'default_seat_group_id' => $groups[3]['model']->id]);
         RegistrationForm::create(['event_id' => $event->id, 'ticket_type_id' => $regular->id, 'name' => 'Registration', 'max_group_size' => 10,
             'consent_text' => 'I consent to the processing of my personal data for this event under RA 10173.']);
 
