@@ -339,3 +339,11 @@ it('shows attendees the seats left in each zone that is on', function () {
         ->where('zones.0', ['id' => $s->ga->id, 'name' => 'General Admission', 'code' => 'GA', 'total' => 1000, 'left' => 999, 'numbered' => false, 'walkin' => true, 'online' => true])
         ->where('zones.1.left', 299)->where('zones.1.online', true));
 });
+
+it('seats registrations without a chosen zone in the biggest zone open online', function () {
+    $s = Scenario::make();
+    // GA (1,000) is the biggest; VIP sorts first
+    expect($s->event->registrationSeatGroup()->id)->toBe($s->ga->id);
+    $s->ga->update(['allow_online' => false]);
+    expect($s->event->fresh()->registrationSeatGroup()->id)->toBe($s->ub->id);
+});

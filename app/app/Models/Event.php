@@ -149,7 +149,8 @@ class Event extends Model
     /** The default zone when none was chosen (staff registrations, old links): the biggest online zone, else the biggest that is on. */
     public function registrationSeatGroup(): ?SeatGroup
     {
-        return $this->seatGroups()->where('status', 'active')->orderByDesc('allow_online')->orderByDesc('capacity')->orderBy('sort_order')->first();
+        // reorder(): the relation sorts by sort_order first, which would win over the size order
+        return $this->seatGroups()->reorder()->where('status', 'active')->orderByDesc('allow_online')->orderByDesc('capacity')->orderBy('sort_order')->first();
     }
 
     public function configuredCapacity(): int

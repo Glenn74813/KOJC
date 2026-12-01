@@ -32,7 +32,7 @@ it('registers a group/delegation with one ticket per member', function () {
     $s = Scenario::make();
     $reg = app(RegisterAttendees::class)->handle($s->event, $s->form, [
         'leader' => person(), 'members' => [person(['phone' => null]), person(['phone' => null])], 'consent' => true,
-    ]);
+    ], seatGroup: $s->ga);
 
     expect($reg->type)->toBe('group')->and($reg->attendees()->count())->toBe(3)->and($reg->tickets()->count())->toBe(3);
 });
@@ -66,7 +66,7 @@ it('holds registrations for approval when the form requires it', function () {
 it('waitlists when full and promotes in order when capacity frees up', function () {
     $s = Scenario::make();
     $s->ga->update(['capacity' => 2]);
-    $register = fn () => app(RegisterAttendees::class)->handle($s->event, $s->form, ['leader' => person(), 'consent' => true]);
+    $register = fn () => app(RegisterAttendees::class)->handle($s->event, $s->form, ['leader' => person(), 'consent' => true], seatGroup: $s->ga);
     $a = $register();
     $b = $register();
     $c = $register();
@@ -86,7 +86,7 @@ it('keeps groups all-or-nothing when capacity is short', function () {
     $s->ga->update(['capacity' => 2]);
     $reg = app(RegisterAttendees::class)->handle($s->event, $s->form, [
         'leader' => person(), 'members' => [person(['phone' => null]), person(['phone' => null])], 'consent' => true,
-    ]);
+    ], seatGroup: $s->ga);
 
     expect($reg->status)->toBe('waitlisted')
         ->and(Ticket::count())->toBe(0)
