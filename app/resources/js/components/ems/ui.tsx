@@ -107,11 +107,17 @@ export function Flash() {
     );
 }
 
-export function Meter({ value, max, className }: { value: number; max: number; className?: string }) {
-    const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+/**
+ * Progress bar. `goal` = filling it is the aim (zone seats, allocation): brand blue up to 100%,
+ * red only when over. Without `goal` it is a warning meter (amber at 90%, red when full).
+ */
+export function Meter({ value, max, className, goal = false }: { value: number; max: number; className?: string; goal?: boolean }) {
+    const ratio = max > 0 ? value / max : 0;
+    const pct = Math.min(100, ratio * 100);
+    const color = goal ? (ratio > 1 ? 'bg-destructive' : 'bg-primary') : ratio >= 1 ? 'bg-destructive' : ratio >= 0.9 ? 'bg-amber-500' : 'bg-emerald-500';
     return (
         <div className={cn('bg-muted h-2 w-full overflow-hidden rounded-full', className)} role="meter" aria-valuenow={value} aria-valuemax={max}>
-            <div className={cn('h-full rounded-full', pct >= 100 ? 'bg-red-500' : pct >= 90 ? 'bg-amber-500' : 'bg-emerald-500')} style={{ width: `${pct}%` }} />
+            <div className={cn('h-full rounded-full', color)} style={{ width: `${pct}%` }} />
         </div>
     );
 }

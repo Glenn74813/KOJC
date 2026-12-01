@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditController;
+use App\Http\Controllers\Admin\ConfigurationController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\EventController;
@@ -35,22 +36,34 @@ Route::get('t/{ticket}', [PublicRegistrationController::class, 'ticket'])->middl
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    Route::get('users', [UserController::class, 'index'])->name('users.index');
-    Route::post('users', [UserController::class, 'store'])->name('users.store');
-    Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+    // Configuration module (system-wide settings; event setup stays inside each event)
+    Route::prefix('config')->group(function () {
+        Route::redirect('/', '/config/settings');
+        Route::get('settings', [ConfigurationController::class, 'settings'])->name('config.settings');
+        Route::put('settings', [ConfigurationController::class, 'updateSettings'])->name('config.settings.update');
+        Route::get('roles', [ConfigurationController::class, 'roles'])->name('config.roles');
 
-    Route::get('venues', [VenueController::class, 'index'])->name('venues.index');
-    Route::post('venues', [VenueController::class, 'store'])->name('venues.store');
-    Route::put('venues/{venue}', [VenueController::class, 'update'])->name('venues.update');
-    Route::post('venues/{venue}/zones', [VenueController::class, 'storeZone'])->name('venues.zones.store');
-    Route::put('venues/{venue}/zones/{zone}', [VenueController::class, 'updateZone'])->name('venues.zones.update');
-    Route::delete('venues/{venue}/zones/{zone}', [VenueController::class, 'destroyZone'])->name('venues.zones.destroy');
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+
+        Route::get('venues', [VenueController::class, 'index'])->name('venues.index');
+        Route::post('venues', [VenueController::class, 'store'])->name('venues.store');
+        Route::put('venues/{venue}', [VenueController::class, 'update'])->name('venues.update');
+        Route::post('venues/{venue}/zones', [VenueController::class, 'storeZone'])->name('venues.zones.store');
+        Route::put('venues/{venue}/zones/{zone}', [VenueController::class, 'updateZone'])->name('venues.zones.update');
+        Route::delete('venues/{venue}/zones/{zone}', [VenueController::class, 'destroyZone'])->name('venues.zones.destroy');
+
+        Route::get('sync', [SyncController::class, 'index'])->name('sync.index');
+        Route::get('sync/export/{event}', [SyncController::class, 'export'])->name('sync.export');
+        Route::post('sync/import', [SyncController::class, 'import'])->name('sync.import');
+    });
+    // Old addresses keep working.
+    Route::redirect('users', '/config/users');
+    Route::redirect('venues', '/config/venues');
+    Route::redirect('sync', '/config/sync');
 
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
-
-    Route::get('sync', [SyncController::class, 'index'])->name('sync.index');
-    Route::get('sync/export/{event}', [SyncController::class, 'export'])->name('sync.export');
-    Route::post('sync/import', [SyncController::class, 'import'])->name('sync.import');
 
     Route::get('devices/{device}', [DeviceController::class, 'show'])->name('devices.show');
     Route::put('devices/{device}/status', [DeviceController::class, 'status'])->name('devices.status');
@@ -125,7 +138,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('kiosk', [KioskController::class, 'show'])->name('kiosk');
         Route::post('kiosk', [KioskController::class, 'store'])->name('kiosk.store');
         Route::get('kiosk/tickets/{ticket}/print', [KioskController::class, 'print'])->name('kiosk.print');
-        Route::put('kiosk/printer', [KioskController::class, 'printer'])->name('kiosk.printer');
     });
 });
 

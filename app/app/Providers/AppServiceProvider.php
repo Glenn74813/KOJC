@@ -7,6 +7,7 @@ use App\Services\Messaging\LogSmsGateway;
 use App\Services\Messaging\SemaphoreSmsGateway;
 use App\Services\Messaging\SmsGateway;
 use App\Support\Permissions;
+use App\Support\SystemSettings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
@@ -42,6 +43,9 @@ class AppServiceProvider extends ServiceProvider
             $this->timestamps();
             $this->index('updated_at');
         });
+
+        // Configuration -> System settings override config values at runtime.
+        SystemSettings::apply();
 
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 

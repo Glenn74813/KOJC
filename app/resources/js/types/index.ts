@@ -26,6 +26,7 @@ export interface NavItem {
 export interface SharedData {
     name: string;
     origin: string;
+    organization: string;
     tz: string;
     auth: Auth;
     flash: { success?: string | null; error?: string | null };

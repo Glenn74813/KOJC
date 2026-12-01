@@ -7,9 +7,7 @@ use App\Exceptions\CapacityExceeded;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\SeatGroup;
-use App\Models\Setting;
 use App\Models\Ticket;
-use App\Services\AuditLogger;
 use App\Services\Credentials\KeyStore;
 use App\Services\Credentials\TicketPdf;
 use App\Services\Printing\EscPosTicketPrinter;
@@ -29,7 +27,7 @@ class KioskController extends Controller
             'event' => $event->only(['id', 'name', 'slug']),
             'seatGroups' => $event->seatGroups()->where('allow_walkin', true)->where('status', 'active')
                 ->get(['id', 'name', 'capacity', 'allocated_count']),
-            'printer' => Setting::where('event_id', $event->id)->where('key', 'kiosk.printer')->value('value'),
+            'printer' => ['host' => config('ems.kiosk.printer_host'), 'port' => config('ems.kiosk.printer_port')],
             'canSign' => $keys->canSign('walkin'),
             'last' => session('walkin'),
         ]);
@@ -80,25 +78,15 @@ class KioskController extends Controller
         return $pdf->render($ticket, 'ticket')->stream("walkin-{$ticket->short_code}.pdf");
     }
 
-    public function printer(Request $request, Event $event, AuditLogger $audit)
-    {
-        abort_unless($request->user()->can('events.manage'), 403);
-        $data = $request->validate(['host' => ['nullable', 'string', 'max:100'], 'port' => ['nullable', 'integer', 'between:1,65535']]);
-        $setting = Setting::updateOrCreate(['event_id' => $event->id, 'key' => 'kiosk.printer'], ['value' => $data, 'updated_by' => $request->user()->id]);
-        $audit->log('kiosk.printer_configured', $setting, [], $data, null, $event->id);
-
-        return back()->with('success', 'Printer saved.');
-    }
-
     /** @return true|string true on success, otherwise an error message for staff */
     private function printEscPos(Event $event, Ticket $ticket): bool|string
     {
-        $printer = Setting::where('event_id', $event->id)->where('key', 'kiosk.printer')->value('value');
-        if (empty($printer['host'])) {
-            return 'No thermal printer configured — use "Print PDF" instead.';
+        $host = config('ems.kiosk.printer_host');
+        if (empty($host)) {
+            return 'No thermal printer configured (Configuration → System settings) — use "Print PDF" instead.';
         }
         try {
-            app(EscPosTicketPrinter::class)->print($ticket, null, $printer['host'], (int) ($printer['port'] ?? 9100));
+            app(EscPosTicketPrinter::class)->print($ticket, null, $host, (int) config('ems.kiosk.printer_port', 9100));
 
             return true;
         } catch (Throwable $e) {

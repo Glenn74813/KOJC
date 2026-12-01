@@ -4,10 +4,10 @@
 body { font-family: DejaVu Sans, sans-serif; font-size: 10px; color: #111; }
 .page { page-break-after: always; text-align: center; }
 .page:last-child { page-break-after: auto; }
-h1 { font-size: 13px; margin: 0 0 4px; }
+h1 { font-size: 13px; margin: 0 0 4px; color: #0800b5; }
 .name { font-size: 15px; font-weight: bold; margin: 6px 0 2px; }
-.box { border: 1px solid #111; border-radius: 6px; padding: 6px; margin-top: 6px; }
-.big { font-size: 16px; font-weight: bold; }
+.box { border: 2px solid #0800b5; border-radius: 6px; padding: 6px; margin-top: 6px; }
+.big { font-size: 16px; font-weight: bold; color: #0800b5; }
 .muted { color: #555; }
 </style></head><body>
 @foreach ($items as $item)

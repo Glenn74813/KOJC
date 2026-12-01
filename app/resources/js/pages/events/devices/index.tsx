@@ -77,7 +77,7 @@ export default function Devices({ event, devices, invitations, gates, staff, can
             {canEnroll && (
                 <Section title="Enroll a phone" description="Creates a single-use, time-limited pairing code. Staff login alone never authorizes an unknown phone.">
                     <form
-                        className="grid items-end gap-3 md:grid-cols-6"
+                        className="ems-form grid gap-3 md:grid-cols-6"
                         onSubmit={(e) => {
                             e.preventDefault();
                             invite.post(`${base}/invitations`, { preserveScroll: true });

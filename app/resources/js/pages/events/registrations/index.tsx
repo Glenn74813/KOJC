@@ -61,7 +61,7 @@ export default function Registrations({
             {adding && (
                 <Section title="Manual registration" description="For help-desk / phone registrations. Tickets are issued immediately if capacity allows.">
                     <form
-                        className="grid items-end gap-3 md:grid-cols-5"
+                        className="ems-form grid gap-3 md:grid-cols-5"
                         onSubmit={(e) => {
                             e.preventDefault();
                             add.post(base);

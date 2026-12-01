@@ -24,6 +24,11 @@ class EventController extends Controller
             'venues' => Venue::orderBy('name')->get(['id', 'name', 'approved_capacity']),
             'statuses' => Event::STATUSES,
             'policies' => Event::REENTRY_POLICIES,
+            'defaults' => [
+                'reentry_policy' => config('ems.events.default_reentry_policy'),
+                'duplicate_window_seconds' => (int) config('ems.events.default_duplicate_window_seconds'),
+                'device_lease_hours' => (int) config('ems.events.default_device_lease_hours'),
+            ],
         ]);
     }
 

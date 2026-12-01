@@ -5,12 +5,12 @@
 <link rel="icon" type="image/png" href="/kjc-logo.png">
 <title>Ticket – {{ $ticket->event->name }}</title>
 <style>
-body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; }
-.card { max-width: 380px; margin: 16px auto; background: #fff; color: #111; border-radius: 16px; padding: 20px; text-align: center; }
+body { font-family: system-ui, sans-serif; margin: 0; background: #0800b5; color: #f8fafc; }
+.card { max-width: 380px; margin: 16px auto; background: #fff; border-top: 6px solid #fdfb02; color: #111; border-radius: 16px; padding: 20px; text-align: center; }
 .qr svg { width: 100%; height: auto; }
 .label { color: #64748b; font-size: 12px; text-transform: uppercase; margin-top: 10px; }
 .value { font-size: 20px; font-weight: 700; }
-.status { padding: 8px; border-radius: 8px; background: #fee2e2; color: #991b1b; font-weight: 700; }
+.status { padding: 8px; border-radius: 8px; background: #fee2e2; color: #d80100; font-weight: 700; }
 .tip { font-size: 13px; color: #475569; margin-top: 14px; }
 </style></head><body>
 <div class="card">

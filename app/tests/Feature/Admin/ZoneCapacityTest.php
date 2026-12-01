@@ -7,18 +7,18 @@ use Tests\Support\Scenario;
 it('keeps the zones of a venue within its approved capacity', function () {
     $admin = Scenario::admin();
     $venue = Venue::factory()->create(['approved_capacity' => 1000]);
-    $this->actingAs($admin)->post("/venues/{$venue->id}/zones", ['code' => 'A', 'name' => 'A', 'capacity' => 700])->assertSessionHasNoErrors();
-    $this->actingAs($admin)->post("/venues/{$venue->id}/zones", ['code' => 'B', 'name' => 'B', 'capacity' => 301])->assertSessionHasErrors('capacity');
-    $this->actingAs($admin)->post("/venues/{$venue->id}/zones", ['code' => 'B', 'name' => 'B', 'capacity' => 300])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post("/config/venues/{$venue->id}/zones", ['code' => 'A', 'name' => 'A', 'capacity' => 700])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->post("/config/venues/{$venue->id}/zones", ['code' => 'B', 'name' => 'B', 'capacity' => 301])->assertSessionHasErrors('capacity');
+    $this->actingAs($admin)->post("/config/venues/{$venue->id}/zones", ['code' => 'B', 'name' => 'B', 'capacity' => 300])->assertSessionHasNoErrors();
 
     // Editing a zone counts only the other zones.
     $a = $venue->zones()->where('code', 'A')->first();
-    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$a->id}", ['code' => 'A', 'name' => 'A', 'capacity' => 701])->assertSessionHasErrors('capacity');
-    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$a->id}", ['code' => 'A', 'name' => 'A', 'capacity' => 650])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put("/config/venues/{$venue->id}/zones/{$a->id}", ['code' => 'A', 'name' => 'A', 'capacity' => 701])->assertSessionHasErrors('capacity');
+    $this->actingAs($admin)->put("/config/venues/{$venue->id}/zones/{$a->id}", ['code' => 'A', 'name' => 'A', 'capacity' => 650])->assertSessionHasNoErrors();
 
     // The venue's approved capacity can't drop below what its zones hold.
-    $this->actingAs($admin)->put("/venues/{$venue->id}", ['name' => $venue->name, 'approved_capacity' => 900])->assertSessionHasErrors('approved_capacity');
-    $this->actingAs($admin)->put("/venues/{$venue->id}", ['name' => $venue->name, 'approved_capacity' => 950])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put("/config/venues/{$venue->id}", ['name' => $venue->name, 'approved_capacity' => 900])->assertSessionHasErrors('approved_capacity');
+    $this->actingAs($admin)->put("/config/venues/{$venue->id}", ['name' => $venue->name, 'approved_capacity' => 950])->assertSessionHasNoErrors();
 });
 
 it('caps seat groups by the seats of their zone, per event', function () {
@@ -36,7 +36,7 @@ it('caps seat groups by the seats of their zone, per event', function () {
     $this->actingAs($admin)->post($url, ['code' => 'OFF', 'name' => 'Off', 'status' => 'inactive', 'capacity' => 50, 'venue_zone_id' => $s->vipZone->id])->assertSessionHasNoErrors();
 
     // A zone cannot shrink below what seat groups use.
-    $this->actingAs($admin)->put("/venues/{$s->event->venue_id}/zones/{$s->mainZone->id}", ['code' => 'MAIN', 'name' => 'Main', 'capacity' => 1299])->assertSessionHasErrors('capacity');
+    $this->actingAs($admin)->put("/config/venues/{$s->event->venue_id}/zones/{$s->mainZone->id}", ['code' => 'MAIN', 'name' => 'Main', 'capacity' => 1299])->assertSessionHasErrors('capacity');
 });
 
 it('only lets a seat group use gates of its own zone', function () {

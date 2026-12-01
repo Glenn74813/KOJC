@@ -19,7 +19,6 @@ export default function Kiosk({ event, seatGroups, printer, canSign, last }: Pro
     const can = useCan();
     const first = useRef<HTMLInputElement>(null);
     const form = useForm({ first_name: '', last_name: '', phone: '', seat_group_id: seatGroups[0]?.id ?? '', print: printer?.host ? 'escpos' : 'none' });
-    const printerForm = useForm({ host: printer?.host ?? '', port: printer?.port ?? 9100 });
     const base = `/events/${event.id}/kiosk`;
 
     useEffect(() => first.current?.focus(), [last]);
@@ -91,23 +90,14 @@ export default function Kiosk({ event, seatGroups, printer, canSign, last }: Pro
                     {seatGroups.length === 0 && <p className="text-sm text-amber-700 md:col-span-2">No seat group allows walk-ins. Enable it under Gates & seat groups.</p>}
                 </form>
             </Section>
-            {can('events.manage') && (
-                <Section title="Thermal printer (ESC/POS over network)" description="Raw TCP printing, usually port 9100. Leave the host empty to print PDFs from the browser instead.">
-                    <form
-                        className="flex flex-wrap items-end gap-3"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            printerForm.put(`${base}/printer`, { preserveScroll: true });
-                        }}
-                    >
-                        <Field label="Printer IP / host" id="p_host" value={printerForm.data.host} onChange={(v) => printerForm.setData('host', v)} placeholder="192.168.10.50" />
-                        <Field label="Port" id="p_port" type="number" value={printerForm.data.port} onChange={(v) => printerForm.setData('port', Number(v))} />
-                        <Button variant="outline" disabled={printerForm.processing}>
-                            Save printer
-                        </Button>
-                    </form>
-                </Section>
-            )}
+            <p className="text-muted-foreground text-sm">
+                Thermal printer: {printer?.host ? `${printer.host}:${printer.port}` : 'none (PDF printing)'}.{' '}
+                {can('settings.manage') && (
+                    <a href="/config/settings" className="underline">
+                        Change in Configuration → System settings
+                    </a>
+                )}
+            </p>
         </EventLayout>
     );
 }

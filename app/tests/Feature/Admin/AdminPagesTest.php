@@ -18,7 +18,7 @@ it('renders every admin page for a super admin', function () {
     $reg = Registration::first();
     $e = $s->event->id;
 
-    foreach (['/dashboard', '/events', '/venues', '/users', '/audit', '/sync', "/events/{$e}", "/events/{$e}/setup", "/events/{$e}/form",
+    foreach (['/dashboard', '/events', '/config/settings', '/config/venues', '/config/users', '/config/roles', '/audit', '/config/sync', "/events/{$e}", "/events/{$e}/setup", "/events/{$e}/form",
         "/events/{$e}/registrations", "/events/{$e}/registrations/{$reg->id}", "/events/{$e}/imports", "/events/{$e}/devices",
         "/events/{$e}/live", "/events/{$e}/reports", "/events/{$e}/kiosk", "/devices/{$phone->deviceId}"] as $url) {
         $this->actingAs($admin)->get($url)->assertOk();
@@ -31,7 +31,7 @@ it('enforces role-based access', function () {
     $scanner = Scenario::userWithRole('Gate Scanner');
     $e = $s->event->id;
 
-    $this->actingAs($scanner)->get('/users')->assertForbidden();
+    $this->actingAs($scanner)->get('/config/users')->assertForbidden();
     $this->actingAs($scanner)->get("/events/{$e}/registrations")->assertForbidden();
     $this->actingAs($scanner)->get("/events/{$e}/reports/export/attendees")->assertForbidden();
     $this->actingAs($scanner)->post("/events/{$e}/gates", ['gate_code' => 'X', 'name' => 'X', 'gate_type' => 'entry', 'status' => 'active'])->assertForbidden();
@@ -84,7 +84,7 @@ it('configures gates and seat groups, bumping the scanner config version and aud
 it('creates staff with a scanner PIN that verifies the same way the scanner does', function () {
     Scenario::make();
     $admin = Scenario::admin();
-    $this->actingAs($admin)->post('/users', [
+    $this->actingAs($admin)->post('/config/users', [
         'name' => 'Sup', 'email' => 'sup@example.com', 'status' => 'active', 'roles' => ['Gate Supervisor'], 'password' => 'a-long-password', 'scanner_pin' => '482915',
     ])->assertSessionHasNoErrors()->assertRedirect();
     $u = User::where('email', 'sup@example.com')->first();
@@ -135,18 +135,18 @@ it('edits and deletes venue zones, refusing to delete zones still in use', funct
     $event = Event::factory()->create(['venue_id' => $venue->id]);
     EventGate::create(['event_id' => $event->id, 'gate_code' => 'G1', 'name' => 'Gate 1', 'venue_zone_id' => $used->id]);
 
-    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'FLR', 'name' => 'Floor area', 'description' => 'Standing', 'capacity' => 200])->assertSessionHasNoErrors();
+    $this->actingAs($admin)->put("/config/venues/{$venue->id}/zones/{$free->id}", ['code' => 'FLR', 'name' => 'Floor area', 'description' => 'Standing', 'capacity' => 200])->assertSessionHasNoErrors();
     expect($free->fresh()->code)->toBe('FLR')
         ->and(AuditLog::where('action', 'venue_zone.updated')->exists())->toBeTrue();
 
-    $this->actingAs($admin)->put("/venues/{$venue->id}/zones/{$free->id}", ['code' => 'LB', 'name' => 'Dup', 'capacity' => 1])->assertSessionHasErrors('code');
+    $this->actingAs($admin)->put("/config/venues/{$venue->id}/zones/{$free->id}", ['code' => 'LB', 'name' => 'Dup', 'capacity' => 1])->assertSessionHasErrors('code');
 
-    $this->actingAs($admin)->delete("/venues/{$venue->id}/zones/{$used->id}")->assertSessionHas('error');
+    $this->actingAs($admin)->delete("/config/venues/{$venue->id}/zones/{$used->id}")->assertSessionHas('error');
     expect($used->fresh())->not->toBeNull();
 
-    $this->actingAs($admin)->delete("/venues/{$venue->id}/zones/{$free->id}")->assertSessionHas('success');
+    $this->actingAs($admin)->delete("/config/venues/{$venue->id}/zones/{$free->id}")->assertSessionHas('success');
     expect($free->fresh())->toBeNull()
         ->and(AuditLog::where('action', 'venue_zone.deleted')->exists())->toBeTrue();
 
-    $this->actingAs(Scenario::userWithRole('Gate Scanner'))->delete("/venues/{$venue->id}/zones/{$used->id}")->assertForbidden();
+    $this->actingAs(Scenario::userWithRole('Gate Scanner'))->delete("/config/venues/{$venue->id}/zones/{$used->id}")->assertForbidden();
 });

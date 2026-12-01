@@ -151,7 +151,7 @@ export default function Register({ event, open, form, fields }: Props) {
                 </div>
 
                 {form.requires_approval && <p className="text-sm text-slate-600">Registrations are reviewed by the organizers. You will receive your ticket by SMS once approved.</p>}
-                <button className="w-full rounded-xl bg-slate-900 px-4 py-3 text-lg font-semibold text-white disabled:opacity-50" disabled={f.processing}>
+                <button className="w-full rounded-xl bg-brand hover:bg-brand-dark px-4 py-3 text-lg font-semibold text-white disabled:opacity-50" disabled={f.processing}>
                     {f.processing ? 'Submitting…' : 'Register'}
                 </button>
             </form>

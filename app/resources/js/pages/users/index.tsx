@@ -1,4 +1,4 @@
-import { PageShell } from '@/components/ems/event-layout';
+import ConfigLayout from '@/components/ems/config-layout';
 import { Field, NativeSelect } from '@/components/ems/field';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
@@ -32,12 +32,12 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
         const opts = { preserveScroll: true, onSuccess: () => setOpen(false) };
-        if (editing) form.put(`/users/${editing.id}`, opts);
-        else form.post('/users', opts);
+        if (editing) form.put(`/config/users/${editing.id}`, opts);
+        else form.post('/config/users', opts);
     };
 
     return (
-        <PageShell title="Users & roles" breadcrumbs={[{ title: 'Users', href: '/users' }]} actions={<Button onClick={() => start(null)}>New user</Button>}>
+        <ConfigLayout title="Users" description="Staff accounts, their roles and scanner override PINs." actions={<Button onClick={() => start(null)}>New user</Button>}>
             {open && (
                 <Section title={editing ? `Edit ${editing.name}` : 'New staff account'}>
                     <form onSubmit={submit} className="grid gap-4 md:grid-cols-3">
@@ -101,6 +101,6 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
                     </tr>
                 ))}
             </Table>
-        </PageShell>
+        </ConfigLayout>
     );
 }

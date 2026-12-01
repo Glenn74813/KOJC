@@ -124,7 +124,7 @@ export default function LiveDashboard({ event, initial }: { event: { id: string;
                                 <td className="tabular-nums">{n(s.issued)}</td>
                                 <td className="tabular-nums">{n(s.capacity)}</td>
                                 <td className="w-32">
-                                    <Meter value={s.checked_in} max={Math.max(1, s.issued)} />
+                                    <Meter goal value={s.checked_in} max={Math.max(1, s.issued)} />
                                 </td>
                             </tr>
                         ))}

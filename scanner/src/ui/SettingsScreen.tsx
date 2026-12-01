@@ -88,7 +88,7 @@ export function SettingsScreen() {
         <span className="text-sm text-slate-400">Backup server URL</span>
         <input className="min-h-12 rounded-lg bg-slate-800 px-3" value={backup} onChange={(e) => setBackup(e.target.value)} autoCapitalize="off" inputMode="url" placeholder="https://backup.onsite.local" />
       </label>
-      <button className="min-h-12 rounded-lg bg-indigo-600 font-bold" onClick={() => rt.updateServers({ serverUrl: server, backupServerUrl: backup })}>
+      <button className="min-h-12 rounded-lg bg-[#0800b5] font-bold" onClick={() => rt.updateServers({ serverUrl: server, backupServerUrl: backup })}>
         Save server addresses
       </button>
       <Toggle label="Use backup server (failover)" value={s.useBackup} onChange={(v) => rt.updateServers({ useBackup: v })} />

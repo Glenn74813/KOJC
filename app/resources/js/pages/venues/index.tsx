@@ -1,4 +1,4 @@
-import { PageShell } from '@/components/ems/event-layout';
+import ConfigLayout from '@/components/ems/config-layout';
 import { Field } from '@/components/ems/field';
 import { Meter, Section, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
@@ -28,13 +28,13 @@ interface Venue {
 export default function Venues({ venues }: { venues: Venue[] }) {
     const form = useForm({ name: '', address: '', approved_capacity: 75000 });
     return (
-        <PageShell title="Venues" breadcrumbs={[{ title: 'Venues', href: '/venues' }]}>
+        <ConfigLayout title="Venues & zones" description="Venues, their zones and the seats in each zone. Seat groups and gates of every event are capped by these zones.">
             <Section title="New venue">
                 <form
-                    className="grid items-end gap-3 md:grid-cols-4"
+                    className="ems-form grid gap-3 md:grid-cols-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        form.post('/venues', { onSuccess: () => form.reset() });
+                        form.post('/config/venues', { onSuccess: () => form.reset() });
                     }}
                 >
                     <Field label="Name" id="v_name" required value={form.data.name} error={form.errors.name} onChange={(v) => form.setData('name', v)} />
@@ -46,7 +46,7 @@ export default function Venues({ venues }: { venues: Venue[] }) {
             {venues.map((v) => (
                 <VenueCard key={v.id} venue={v} />
             ))}
-        </PageShell>
+        </ConfigLayout>
     );
 }
 
@@ -63,10 +63,10 @@ function VenueCard({ venue }: { venue: Venue }) {
         edit.setData({ code: z.code, name: z.name, description: z.description ?? '', capacity: z.capacity });
         setEditingId(z.id);
     };
-    const saveEdit = (z: Zone) => edit.put(`/venues/${venue.id}/zones/${z.id}`, { preserveScroll: true, onSuccess: () => setEditingId(null) });
+    const saveEdit = (z: Zone) => edit.put(`/config/venues/${venue.id}/zones/${z.id}`, { preserveScroll: true, onSuccess: () => setEditingId(null) });
     const remove = (z: Zone) => {
         if (confirm(`Delete zone ${z.code} – ${z.name}? This cannot be undone.`)) {
-            router.delete(`/venues/${venue.id}/zones/${z.id}`, { preserveScroll: true });
+            router.delete(`/config/venues/${venue.id}/zones/${z.id}`, { preserveScroll: true });
         }
     };
 
@@ -84,10 +84,10 @@ function VenueCard({ venue }: { venue: Venue }) {
         >
             {editingVenue && (
                 <form
-                    className="bg-muted/40 mb-4 grid items-end gap-3 rounded-lg p-3 md:grid-cols-4"
+                    className="ems-form bg-muted/40 mb-4 grid gap-3 rounded-lg p-3 md:grid-cols-4"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        venueForm.put(`/venues/${venue.id}`, { preserveScroll: true, onSuccess: () => setEditingVenue(false) });
+                        venueForm.put(`/config/venues/${venue.id}`, { preserveScroll: true, onSuccess: () => setEditingVenue(false) });
                     }}
                 >
                     <Field label="Name" id={`ve_name_${venue.id}`} value={venueForm.data.name} error={venueForm.errors.name} onChange={(v) => venueForm.setData('name', v)} />
@@ -100,7 +100,7 @@ function VenueCard({ venue }: { venue: Venue }) {
                         error={venueForm.errors.approved_capacity}
                         onChange={(v) => venueForm.setData('approved_capacity', Number(v))}
                     />
-                    <div className="flex gap-2">
+                    <div className="ems-action flex gap-2">
                         <Button disabled={venueForm.processing}>Save venue</Button>
                         <Button type="button" variant="ghost" onClick={() => setEditingVenue(false)}>
                             Cancel
@@ -118,7 +118,7 @@ function VenueCard({ venue }: { venue: Venue }) {
                         {left === 0 ? 'All approved seats are assigned to zones.' : `${n(left)} approved seats not yet in any zone.`}
                     </span>
                 </div>
-                <Meter value={venue.allocated} max={venue.approved_capacity} className="mt-1" />
+                <Meter goal value={venue.allocated} max={venue.approved_capacity} className="mt-1" />
             </div>
 
             <Table head={['Zone code', 'Name', 'Seats', 'Used by seat groups', 'Gates', 'Description', '']} empty={venue.zones.length === 0}>
@@ -146,7 +146,7 @@ function VenueCard({ venue }: { venue: Venue }) {
                             <td>
                                 <Field label="Description" id={`ze_desc_${z.id}`} value={edit.data.description} error={edit.errors.description} onChange={(v) => edit.setData('description', v)} />
                             </td>
-                            <td className="text-right align-bottom whitespace-nowrap">
+                            <td className="text-right whitespace-nowrap md:!pt-7">
                                 <Button size="sm" onClick={() => saveEdit(z)} disabled={edit.processing}>
                                     Save
                                 </Button>
@@ -162,7 +162,7 @@ function VenueCard({ venue }: { venue: Venue }) {
                             <td className="tabular-nums">{n(z.capacity)}</td>
                             <td className="w-40 tabular-nums">
                                 <span className={z.used > z.capacity ? 'font-semibold text-red-600' : ''}>{n(z.used)}</span>
-                                <Meter value={z.used} max={Math.max(1, z.capacity)} className="mt-1" />
+                                <Meter goal value={z.used} max={Math.max(1, z.capacity)} className="mt-1" />
                             </td>
                             <td className="tabular-nums">{z.gates}</td>
                             <td className="text-muted-foreground">{z.description}</td>
@@ -179,10 +179,10 @@ function VenueCard({ venue }: { venue: Venue }) {
                 )}
             </Table>
             <form
-                className="mt-3 grid items-end gap-3 md:grid-cols-5"
+                className="ems-form mt-3 grid gap-3 md:grid-cols-5"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    zone.post(`/venues/${venue.id}/zones`, { preserveScroll: true, onSuccess: () => zone.reset() });
+                    zone.post(`/config/venues/${venue.id}/zones`, { preserveScroll: true, onSuccess: () => zone.reset() });
                 }}
             >
                 <Field label="Zone code" id={`z_code_${venue.id}`} value={zone.data.code} error={zone.errors.code} onChange={(v) => zone.setData('code', v)} />

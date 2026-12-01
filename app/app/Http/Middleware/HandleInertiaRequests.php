@@ -22,6 +22,7 @@ class HandleInertiaRequests extends Middleware
         return array_merge(parent::share($request), [
             'name' => config('app.name'),
             'origin' => config('ems.origin'),
+            'organization' => config('ems.organization_name'),
             'tz' => config('ems.display_timezone'),
             'auth' => [
                 'user' => $user?->only(['id', 'name', 'email']),

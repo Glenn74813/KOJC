@@ -22,13 +22,14 @@ interface Props {
     venues: { id: string; name: string; approved_capacity: number }[];
     statuses: string[];
     policies: string[];
+    defaults: { reentry_policy: string; duplicate_window_seconds: number; device_lease_hours: number };
 }
 
-export default function EventsIndex({ events, venues, statuses, policies }: Props) {
+export default function EventsIndex({ events, venues, statuses, policies, defaults }: Props) {
     const tz = useTz();
     const can = useCan();
     const [open, setOpen] = useState(false);
-    const form = useForm(emptyEvent(venues[0]?.id ?? '', venues[0]?.approved_capacity ?? 75000));
+    const form = useForm({ ...emptyEvent(venues[0]?.id ?? '', venues[0]?.approved_capacity ?? 75000), ...defaults });
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -45,7 +46,7 @@ export default function EventsIndex({ events, venues, statuses, policies }: Prop
             {venues.length === 0 && can('events.manage') && (
                 <p className="text-sm">
                     First{' '}
-                    <Link href="/venues" className="underline">
+                    <Link href="/config/venues" className="underline">
                         create a venue
                     </Link>
                     , then create events in it.

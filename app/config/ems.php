@@ -9,7 +9,13 @@ return [
     */
     'origin' => env('EMS_ORIGIN', 'cloud'),
 
-    /* Data is stored in UTC; this zone is used when showing times to people. */
+    /*
+    | Values below marked (setting) can be changed at runtime in
+    | Configuration -> System settings (App\Support\SystemSettings); these are defaults.
+    */
+    'organization_name' => env('EMS_ORGANIZATION_NAME', 'Kingdom of Jesus Christ'), // (setting)
+
+    /* Data is stored in UTC; this zone is used when showing times to people. (setting) */
     'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Manila'),
 
     /* HMAC key for blind indexes. MUST be the same on cloud and on-site servers. */
@@ -21,6 +27,25 @@ return [
     | `bundle` keys. Never commit or copy the ticket key to on-site machines.
     */
     'keys_path' => env('EMS_KEYS_PATH', storage_path('keys')),
+
+    'events' => [ // defaults for new events (setting)
+        'default_reentry_policy' => 'none',
+        'default_duplicate_window_seconds' => 10,
+        'default_device_lease_hours' => 12,
+    ],
+
+    'registration' => [
+        'default_consent_text' => 'I consent to the collection and processing of my personal data by the organizers for event registration, ticketing and venue security, in accordance with the Data Privacy Act of 2012 (RA 10173). Data is kept only as long as necessary.', // (setting)
+    ],
+
+    'sms' => [
+        'ticket_template' => 'KOJC: Your ticket for {event}. Code {code}. Show this QR at the gate: {url}', // (setting)
+    ],
+
+    'kiosk' => [ // default thermal printer (setting)
+        'printer_host' => env('EMS_KIOSK_PRINTER_HOST'),
+        'printer_port' => (int) env('EMS_KIOSK_PRINTER_PORT', 9100),
+    ],
 
     'tickets' => [
         // Tickets stay valid this many hours after the event ends.

@@ -38,7 +38,7 @@ export function LookupScreen({ onPick }: { onPick: (t: LocalTicket) => void }) {
           className="min-h-14 flex-1 rounded-lg bg-slate-800 px-3 text-lg"
           autoComplete="off"
         />
-        <button disabled={busy} className="min-h-14 rounded-lg bg-indigo-600 px-5 font-bold">
+        <button disabled={busy} className="min-h-14 rounded-lg bg-[#0800b5] px-5 font-bold">
           Search
         </button>
       </form>

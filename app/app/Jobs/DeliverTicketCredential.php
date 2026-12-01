@@ -39,7 +39,9 @@ class DeliverTicketCredential implements ShouldQueue
         try {
             if ($delivery->channel === 'sms') {
                 $url = URL::signedRoute('tickets.public', ['ticket' => $ticket->id]);
-                $message = "KOJC: Your ticket for {$ticket->event->name}. Code {$ticket->short_code}. Show this QR at the gate: {$url}";
+                $message = strtr((string) config('ems.sms.ticket_template'), [
+                    '{name}' => $attendee->first_name, '{event}' => $ticket->event->name, '{code}' => $ticket->short_code, '{url}' => $url,
+                ]);
                 $id = $sms->send($attendee->phone, $message);
                 $delivery->update(['status' => 'sent', 'provider' => $sms->name(), 'provider_message_id' => $id, 'sent_at' => now(), 'last_error' => null]);
             } else {

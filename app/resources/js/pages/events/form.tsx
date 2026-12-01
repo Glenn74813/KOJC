@@ -153,7 +153,7 @@ export default function RegistrationFormPage({ event, form, ticketTypes, fieldTy
                         </tr>
                     ))}
                 </Table>
-                <form onSubmit={saveField} className="bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
+                <form onSubmit={saveField} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
                     <Field label="Key" id="ff_key" required value={field.data.key} error={field.errors.key} onChange={(v) => field.setData('key', v)} hint="lowercase_with_underscores" />
                     <Field label="Label" id="ff_label" required value={field.data.label} error={field.errors.label} onChange={(v) => field.setData('label', v)} />
                     <Field label="Type" id="ff_type">
@@ -165,11 +165,11 @@ export default function RegistrationFormPage({ event, form, ticketTypes, fieldTy
                     {field.data.type === 'select' && (
                         <Field label="Options (comma separated)" id="ff_opts" className="md:col-span-2" value={field.data.options} error={field.errors.options} onChange={(v) => field.setData('options', v)} />
                     )}
-                    <div className="flex flex-col gap-2">
+                    <div className="ems-action flex flex-col gap-2">
                         <CheckboxField id="ff_req" label="Required" checked={field.data.is_required} onChange={(v) => field.setData('is_required', v)} />
                         <CheckboxField id="ff_sens" label="Sensitive (restricted)" checked={field.data.is_sensitive} onChange={(v) => field.setData('is_sensitive', v)} />
                     </div>
-                    <div className="flex items-end gap-2">
+                    <div className="ems-action flex items-start gap-2">
                         <Button disabled={field.processing}>{editing ? 'Save field' : 'Add field'}</Button>
                         {editing && (
                             <Button type="button" variant="ghost" onClick={() => { setEditing(null); field.reset(); }}>

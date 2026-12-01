@@ -51,7 +51,7 @@ export function StatusScreen() {
         {s.sync.lastError && <Row k="Last error" v={s.sync.lastError} warn />}
       </div>
       {s.sync.clockWarning && <p className="rounded-lg bg-amber-900 p-3">The phone clock looks wrong. Set date/time to automatic.</p>}
-      <button disabled={busy} className="min-h-14 rounded-xl bg-indigo-600 text-lg font-bold disabled:opacity-50" onClick={() => run(() => rt.engine.syncNow())}>
+      <button disabled={busy} className="min-h-14 rounded-xl bg-[#0800b5] text-lg font-bold disabled:opacity-50" onClick={() => run(() => rt.engine.syncNow())}>
         Sync now
       </button>
       <button disabled={busy} className="min-h-14 rounded-xl bg-slate-600 text-lg font-bold disabled:opacity-50" onClick={() => run(() => rt.engine.forceResync())}>

@@ -19,7 +19,7 @@ class RegistrationFormController extends Controller
         $this->authorize('update', $event);
         $form = $event->forms()->with('fields')->first() ?? $event->forms()->create([
             'name' => 'Registration',
-            'consent_text' => 'I consent to the collection and processing of my personal data by the organizers for event registration, ticketing and venue security, in accordance with the Data Privacy Act of 2012 (RA 10173). Data is kept only as long as necessary.',
+            'consent_text' => config('ems.registration.default_consent_text'),
             'max_group_size' => 1,
             'ticket_type_id' => $event->ticketTypes()->where('is_walkin', false)->value('id'),
         ])->load('fields');

@@ -117,7 +117,7 @@ export default function DeviceShow({ device: d, assignments, history, credential
             {canManage && (
                 <Section title="Assign to event / gate / operator">
                     <form
-                        className="grid items-end gap-3 md:grid-cols-5"
+                        className="ems-form grid gap-3 md:grid-cols-5"
                         onSubmit={(e) => {
                             e.preventDefault();
                             assign.put(`/devices/${d.id}/assignment`, { preserveScroll: true });

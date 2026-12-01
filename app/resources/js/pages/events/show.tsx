@@ -96,7 +96,7 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                 </Table>
                 {can('events.manage') && (
                     <form
-                        className="mt-3 grid items-end gap-3 md:grid-cols-4"
+                        className="ems-form mt-3 grid gap-3 md:grid-cols-4"
                         onSubmit={(e) => {
                             e.preventDefault();
                             session.transform((d) => ({ ...d, starts_at: fromLocalInput(d.starts_at), ends_at: fromLocalInput(d.ends_at) }));

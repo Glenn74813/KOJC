@@ -4,7 +4,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, Sid
 import { useCan } from '@/lib/ems';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Building2, CalendarDays, LayoutGrid, RefreshCw, ScrollText, Users } from 'lucide-react';
+import { Building2, CalendarDays, LayoutGrid, RefreshCw, ScrollText, Settings2, ShieldCheck, Users } from 'lucide-react';
 import AppLogo from './app-logo';
 
 export function AppSidebar() {
@@ -12,10 +12,15 @@ export function AppSidebar() {
     const items: (NavItem & { show: boolean })[] = [
         { title: 'Dashboard', url: '/dashboard', icon: LayoutGrid, show: true },
         { title: 'Events', url: '/events', icon: CalendarDays, show: can('events.view') },
-        { title: 'Venues', url: '/venues', icon: Building2, show: can('events.manage') },
-        { title: 'Users & roles', url: '/users', icon: Users, show: can('users.manage') },
-        { title: 'Sync', url: '/sync', icon: RefreshCw, show: can('sync.manage') },
         { title: 'Audit log', url: '/audit', icon: ScrollText, show: can('audit.view') },
+    ];
+    // Configuration module: everything system-wide.
+    const config: (NavItem & { show: boolean })[] = [
+        { title: 'System settings', url: '/config/settings', icon: Settings2, show: can('settings.manage') },
+        { title: 'Venues & zones', url: '/config/venues', icon: Building2, show: can('events.manage') },
+        { title: 'Users', url: '/config/users', icon: Users, show: can('users.manage') },
+        { title: 'Roles & permissions', url: '/config/roles', icon: ShieldCheck, show: can('users.manage') },
+        { title: 'Sync', url: '/config/sync', icon: RefreshCw, show: can('sync.manage') },
     ];
 
     return (
@@ -33,6 +38,7 @@ export function AppSidebar() {
             </SidebarHeader>
             <SidebarContent>
                 <NavMain items={items.filter((i) => i.show)} />
+                {config.some((i) => i.show) && <NavMain label="Configuration" items={config.filter((i) => i.show)} />}
             </SidebarContent>
             <SidebarFooter>
                 <NavUser />

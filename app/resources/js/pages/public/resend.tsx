@@ -23,7 +23,7 @@ export default function Resend({ event }: { event: { name: string; slug: string 
                     <input className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base" value={f.data.contact} onChange={(e) => f.setData('contact', e.target.value)} required />
                 </label>
                 <InputError message={f.errors.contact} />
-                <button className="rounded-xl bg-slate-900 px-4 py-2.5 font-semibold text-white" disabled={f.processing}>
+                <button className="rounded-xl bg-brand hover:bg-brand-dark px-4 py-2.5 font-semibold text-white" disabled={f.processing}>
                     Resend
                 </button>
             </form>

@@ -6,7 +6,7 @@ Event-day check-in works with **zero internet**: scanner phones validate tickets
 - Specification: `KOJC_EMS_CLAUDE_CODE_PROMPT (1).md` + `KOJC_EMS_FEATURE_ADDENDUM.md`
 - Plan (schema, milestones, decisions): [docs/00-plan.md](docs/00-plan.md) · [Architecture](docs/architecture.md)
 - Scanner contract: [docs/device-api.md](docs/device-api.md) · [QR format](docs/qr-format.md) · [Offline limitations](docs/offline-risk.md)
-- Operations: [Event-day runbook](docs/event-day-runbook.md) · [On-site servers](deploy/onsite/README.md) · [Cloud server](deploy/cloud/README.md) · [Load tests](docs/load-test.md)
+- Operations: [Event-day runbook](docs/event-day-runbook.md) · [On-site servers](deploy/onsite/README.md) · Settings: admin → **Configuration** · [Cloud server](deploy/cloud/README.md) · [Load tests](docs/load-test.md)
 
 ## Repository layout
 

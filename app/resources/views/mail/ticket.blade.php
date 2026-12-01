@@ -1,7 +1,7 @@
 <!doctype html>
 <html><body style="font-family: Arial, sans-serif; color: #111; max-width: 480px; margin: 0 auto;">
   <p style="text-align:center"><img src="{{ $message->embedData($logoPng, 'kjc-logo.png', 'image/png') }}" alt="KJC" width="72" height="72"></p>
-  <h2>{{ $ticket->event->name }}</h2>
+  <h2 style="color:#0800b5">{{ $ticket->event->name }}</h2>
   <p>Hi {{ $ticket->attendee->first_name }}, here is your ticket. Show this QR code at the gate.</p>
   <p style="text-align:center"><img src="{{ $message->embedData($qrPng, 'ticket-qr.png', 'image/png') }}" alt="Ticket QR code" width="240" height="240"></p>
   <table style="width:100%; border-collapse: collapse;">

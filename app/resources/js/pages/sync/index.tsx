@@ -1,4 +1,4 @@
-import { PageShell } from '@/components/ems/event-layout';
+import ConfigLayout from '@/components/ems/config-layout';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, useTz } from '@/lib/ems';
@@ -19,7 +19,7 @@ export default function Sync({ origin, cloudUrl, configured, events, runs }: { o
     const tz = useTz();
     const upload = useForm<{ file: File | null }>({ file: null });
     return (
-        <PageShell title="Cloud ↔ on-site sync" breadcrumbs={[{ title: 'Sync', href: '/sync' }]}>
+        <ConfigLayout title="Cloud ↔ on-site sync">
             <Section title="This server" description="Before the event the cloud is the master; during the event the on-site servers are; after the event, on-site data is pushed back to the cloud.">
                 <dl className="grid gap-3 text-sm sm:grid-cols-3">
                     <div>
@@ -47,7 +47,7 @@ export default function Sync({ origin, cloudUrl, configured, events, runs }: { o
                             <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
                                 {e.name}
                                 <Button asChild size="sm" variant="outline">
-                                    <a href={`/sync/export/${e.id}`}>Download</a>
+                                    <a href={`/config/sync/export/${e.id}`}>Download</a>
                                 </Button>
                             </li>
                         ))}
@@ -58,7 +58,7 @@ export default function Sync({ origin, cloudUrl, configured, events, runs }: { o
                         className="flex flex-wrap items-center gap-2"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            upload.post('/sync/import', { forceFormData: true, onSuccess: () => upload.reset() });
+                            upload.post('/config/sync/import', { forceFormData: true, onSuccess: () => upload.reset() });
                         }}
                     >
                         <input type="file" accept=".gz,.json" onChange={(e) => upload.setData('file', e.target.files?.[0] ?? null)} className="text-sm" />
@@ -89,6 +89,6 @@ export default function Sync({ origin, cloudUrl, configured, events, runs }: { o
                     ))}
                 </Table>
             </Section>
-        </PageShell>
+        </ConfigLayout>
     );
 }

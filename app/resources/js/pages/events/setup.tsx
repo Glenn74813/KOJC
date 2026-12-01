@@ -190,7 +190,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 description={
                     <>
                         Each seat group sits in one zone, and a zone's seat groups cannot exceed its seats. Gates only admit seat groups of their own zone. Change zone seats on the{' '}
-                        <a href="/venues" className="underline">
+                        <a href="/config/venues" className="underline">
                             Venues page
                         </a>
                         .
@@ -200,7 +200,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                 {zones.length === 0 ? (
                     <p className="text-sm text-amber-700">
                         This venue has no zones yet.{' '}
-                        <a href="/venues" className="underline">
+                        <a href="/config/venues" className="underline">
                             Add zones with their seats
                         </a>{' '}
                         before creating seat groups and gates.
@@ -215,7 +215,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 <div className={`tabular-nums ${z.used > z.capacity ? 'font-semibold text-red-600' : 'text-muted-foreground'}`}>
                                     {n(z.used)} of {n(z.capacity)} seats in seat groups
                                 </div>
-                                <Meter value={z.used} max={Math.max(1, z.capacity)} className="mt-1" />
+                                <Meter goal value={z.used} max={Math.max(1, z.capacity)} className="mt-1" />
                             </div>
                         ))}
                     </div>
@@ -249,7 +249,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             <td className="tabular-nums">{n(g.capacity)}</td>
                             <td className="w-40 tabular-nums">
                                 {n(g.allocated_count)}
-                                <Meter value={g.allocated_count} max={g.capacity} className="mt-1" />
+                                <Meter goal value={g.allocated_count} max={g.capacity} className="mt-1" />
                             </td>
                             <td className="tabular-nums">{n(g.issued)}</td>
                             <td className="tabular-nums">{n(g.checked_in)}</td>
@@ -289,7 +289,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     ))}
                 </Table>
                 {editable && (editingGroup !== null || groupForm.data.code !== '' || groupForm.isDirty) && (
-                    <form onSubmit={saveGroup} className="bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
+                    <form onSubmit={saveGroup} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
                         <Field label="Code" id="sg_code" required value={groupForm.data.code} error={groupForm.errors.code} onChange={(v) => groupForm.setData('code', v)} />
                         <Field label="Name" id="sg_name" required value={groupForm.data.name} error={groupForm.errors.name} onChange={(v) => groupForm.setData('name', v)} />
                         <Field
@@ -314,10 +314,10 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                         <Field label="Status" id="sg_status">
                             <NativeSelect id="sg_status" value={groupForm.data.status} onChange={(v) => groupForm.setData('status', v)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
                         </Field>
-                        <div className="flex items-end">
+                        <div className="ems-action flex items-start">
                             <CheckboxField id="sg_walkin" label="Allow walk-in tickets" checked={groupForm.data.allow_walkin} onChange={(v) => groupForm.setData('allow_walkin', v)} />
                         </div>
-                        <div className="flex items-end gap-2">
+                        <div className="ems-action flex items-start gap-2">
                             <Button disabled={groupForm.processing}>{editingGroup ? 'Save seat group' : 'Create seat group'}</Button>
                             <Button type="button" variant="ghost" onClick={() => { startGroupEdit(null); groupForm.reset(); }}>
                                 Cancel
@@ -333,7 +333,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     title="Gate access mapping"
                     description="Which gates admit each seat group. ★ = primary gate printed on tickets. Temporary reassignments need a time window and reason, and are audited."
                 >
-                    <form onSubmit={saveAccess} className="grid gap-3 md:grid-cols-4">
+                    <form onSubmit={saveAccess} className="ems-form grid gap-3 md:grid-cols-4">
                         <Field label="Seat group" id="ac_sg" error={accessForm.errors.seat_group_id}>
                             <NativeSelect
                                 id="ac_sg"
@@ -357,11 +357,11 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 placeholder={accessForm.data.seat_group_id ? 'Choose…' : 'Pick a seat group first'}
                             />
                         </Field>
-                        <div className="flex flex-col justify-end gap-2">
+                        <div className="ems-action flex flex-col gap-2">
                             <CheckboxField id="ac_primary" label="Primary gate" checked={accessForm.data.is_primary} onChange={(v) => accessForm.setData('is_primary', v)} />
                             <CheckboxField id="ac_temp" label="Temporary (emergency / operational)" checked={accessForm.data.temporary} onChange={(v) => accessForm.setData('temporary', v)} />
                         </div>
-                        <div className="flex items-end">
+                        <div className="ems-action flex items-start">
                             <Button disabled={accessForm.processing}>Add gate access</Button>
                         </div>
                         {accessForm.data.temporary && (
@@ -421,7 +421,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     ))}
                 </Table>
                 {editable && (editingGate !== null || gateForm.isDirty) && (
-                    <form onSubmit={saveGate} className="bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
+                    <form onSubmit={saveGate} className="ems-form bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
                         <Field label="Gate number / code" id="g_code" required value={gateForm.data.gate_code} error={gateForm.errors.gate_code} onChange={(v) => gateForm.setData('gate_code', v)} />
                         <Field label="Display name" id="g_name" required value={gateForm.data.name} error={gateForm.errors.name} onChange={(v) => gateForm.setData('name', v)} />
                         <Field label="Type" id="g_type">
@@ -480,7 +480,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                     ))}
                 </Table>
                 {editable && (
-                    <form onSubmit={saveType} className="mt-4 grid gap-3 md:grid-cols-6">
+                    <form onSubmit={saveType} className="ems-form mt-4 grid gap-3 md:grid-cols-6">
                         <Field label="Code" id="tt_code" required value={typeForm.data.code} error={typeForm.errors.code} onChange={(v) => typeForm.setData('code', v)} />
                         <Field label="Name" id="tt_name" required value={typeForm.data.name} error={typeForm.errors.name} onChange={(v) => typeForm.setData('name', v)} />
                         <Field label="Default seat group" id="tt_sg" error={typeForm.errors.default_seat_group_id}>
@@ -495,7 +495,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             />
                         </Field>
                         <Field label="Max / registration" id="tt_max" type="number" value={typeForm.data.max_per_registration} onChange={(v) => typeForm.setData('max_per_registration', Number(v))} />
-                        <div className="flex flex-col justify-end gap-2">
+                        <div className="ems-action flex flex-col gap-2">
                             <CheckboxField id="tt_walkin" label="Walk-in type" checked={typeForm.data.is_walkin} onChange={(v) => typeForm.setData('is_walkin', v)} />
                             <Button disabled={typeForm.processing}>{editingType ? 'Save type' : 'Add type'}</Button>
                         </div>

@@ -29,7 +29,7 @@ export default defineConfig({
         name: 'KOJC EMS Scanner',
         short_name: 'KOJC Scanner',
         description: 'Offline-first gate scanner for KOJC events',
-        theme_color: '#0f172a',
+        theme_color: '#0800b5',
         background_color: '#0f172a',
         display: 'standalone',
         orientation: 'portrait',

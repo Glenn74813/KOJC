@@ -57,7 +57,7 @@ export function ScanScreen({ router, paused, leaseExpired }: Props) {
               autoComplete="off"
               className="min-h-14 flex-1 rounded-lg bg-slate-800 px-3 font-mono text-xl uppercase"
             />
-            <button className="min-h-14 rounded-lg bg-indigo-600 px-5 text-lg font-bold">Check</button>
+            <button className="min-h-14 rounded-lg bg-[#0800b5] px-5 text-lg font-bold">Check</button>
           </form>
         </>
       )}
