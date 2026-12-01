@@ -1,0 +1,92 @@
+# KOJC EMS — local development stack.
+# Start:  docker compose -f deploy/dev/docker-compose.yml up -d
+# Host ports are chosen to avoid common clashes; override them in deploy/dev/.env.
+name: kojc-ems-dev
+
+x-php: &php
+  build:
+    context: ./php
+    args:
+      UID: ${UID:-1000}
+      GID: ${GID:-1000}
+  image: kojc-ems-php:dev
+  # The whole repo is mounted so the app can read shared fixtures in ../scanner.
+  volumes:
+    - ../..:/repo
+  working_dir: /repo/app
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  app:
+    <<: *php
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    ports:
+      - "${APP_PORT:-8100}:8000"
+
+  vite:
+    <<: *php
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+    environment:
+      VITE_DEV_ORIGIN: http://localhost:${VITE_PORT:-5180}
+    ports:
+      - "${VITE_PORT:-5180}:5173"
+
+  queue:
+    <<: *php
+    command: php artisan queue:listen --tries=1
+    restart: unless-stopped
+
+  reverb:
+    <<: *php
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    ports:
+      - "${REVERB_PORT:-8180}:8080"
+
+  scanner:
+    image: node:22-bookworm-slim
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /scanner
+    environment:
+      npm_config_cache: /tmp/.npm
+      VITE_DEV_API: http://app:8000   # scanner dev server proxies /api to Laravel
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5174"
+    volumes:
+      - ../../scanner:/scanner
+    ports:
+      - "${SCANNER_PORT:-5181}:5174"
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: kojc_ems
+      MYSQL_USER: kojc
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: root
+      TZ: UTC
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${MYSQL_PORT:-33060}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "${REDIS_PORT:-63790}:6379"
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_UI_PORT:-8026}:8025"
+
+volumes:
+  mysql-data:

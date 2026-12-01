@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\DeviceCredential;
+use App\Services\Devices\RequestSignature;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Authenticates scanner/kiosk API calls: bearer device credential + (when the
+ * device registered a public key) a fresh ECDSA request signature.
+ */
+class AuthenticateDevice
+{
+    public function handle(Request $request, Closure $next, ?string $scope = null): Response
+    {
+        $bearer = (string) $request->bearerToken();
+        $secret = str_contains($bearer, '.') ? substr($bearer, strpos($bearer, '.') + 1) : $bearer;
+        $credential = $secret === '' ? null
+            : DeviceCredential::with('device.currentAssignment')->where('token_hash', hash('sha256', $secret))->first();
+
+        if (! $credential || ! $credential->isValid()) {
+            return $this->deny('CREDENTIAL_INVALID', 'Device credential is invalid, expired or revoked. Re-enroll this device.', 401);
+        }
+        $device = $credential->device;
+        if ($device->status !== 'active') {
+            return $this->deny('DEVICE_'.strtoupper($device->status), "This device is {$device->status}.", 403);
+        }
+        if ($scope && ! in_array($scope, $credential->scopes ?? [], true)) {
+            return $this->deny('SCOPE_DENIED', 'This device is not allowed to do that.', 403);
+        }
+
+        if ($device->public_key) {
+            $ts = (string) $request->header('X-Device-Timestamp');
+            $sig = (string) $request->header('X-Device-Signature');
+            $skew = config('ems.devices.signature_skew_seconds') * 1000;
+            if (! ctype_digit($ts) || abs((int) $ts - (int) floor(microtime(true) * 1000)) > $skew) {
+                return $this->deny('SIGNATURE_STALE', 'Device clock is off or request is stale. Check the phone date/time.', 401);
+            }
+            $body = in_array($request->method(), ['GET', 'HEAD'], true) ? '' : $request->getContent();
+            $data = RequestSignature::canonical($request->method(), $request->getRequestUri(), $ts, $body);
+            if (! RequestSignature::verify($device->public_key, $data, $sig)) {
+                return $this->deny('SIGNATURE_INVALID', 'Request signature is invalid.', 401);
+            }
+        }
+
+        $now = now();
+        if (! $credential->last_used_at || $credential->last_used_at->diffInSeconds($now) > 30) {
+            $credential->forceFill(['last_used_at' => $now])->saveQuietly();
+        }
+        $device->forceFill(['last_seen_at' => $now])->saveQuietly();
+
+        $request->attributes->set('device', $device);
+        $request->attributes->set('device_credential', $credential);
+
+        return $next($request);
+    }
+
+    private function deny(string $code, string $message, int $status): Response
+    {
+        return response()->json(['code' => $code, 'message' => $message], $status);
+    }
+}

@@ -1,0 +1,34 @@
+{
+    "public_key": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+    "vectors": [
+        {
+            "name": "valid",
+            "payload": "K1.AQEAAZOpsAAAAAAAAAAAAABoAQGTqbAAAAAAAAAAAAAHbAEBk6mwAAAAAAAAAAAADMABAAFw29iAc-xMPL2b2__gvGz-pq2qEGeVrnQvU_Z2Ee87AcxNqGB4pIN0MC7QlSv26S24b-5C6sWHsrzze-I_xvAgmdL_AQ",
+            "valid": true,
+            "kid": 1,
+            "flags": 0,
+            "ticket_id": "01jemv00000000000000000t01",
+            "event_id": "01jemv0000000000000000ev01",
+            "seat_group_id": "01jemv0000000000000000sg01",
+            "credential_version": 1,
+            "expires_at": 1893456000
+        },
+        {
+            "name": "walkin",
+            "payload": "K1.AQIBAZOpsAAAAAAAAAAAAABoAgGTqbAAAAAAAAAAAAAHbAEBk6mwAAAAAAAAAAAADMABAANw29iAbppdkzDl9kyRXMx7n7rnLugAKdgmXpxY6JJjSmYBIijtXQ84D542OYFoFAGmcjk0uN-4k1XMLBUCRzcQmRkKDQ",
+            "valid": true,
+            "kid": 2,
+            "flags": 1,
+            "ticket_id": "01jemv00000000000000000t02",
+            "event_id": "01jemv0000000000000000ev01",
+            "seat_group_id": "01jemv0000000000000000sg01",
+            "credential_version": 3,
+            "expires_at": 1893456000
+        },
+        {
+            "name": "tampered",
+            "payload": "K1.AQEAAZOpsAAAAP8AAAAAAABoAQGTqbAAAAAAAAAAAAAHbAEBk6mwAAAAAAAAAAAADMABAAFw29iAc-xMPL2b2__gvGz-pq2qEGeVrnQvU_Z2Ee87AcxNqGB4pIN0MC7QlSv26S24b-5C6sWHsrzze-I_xvAgmdL_AQ",
+            "valid": false
+        }
+    ]
+}

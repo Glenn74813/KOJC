@@ -1,0 +1,14 @@
+**/node_modules
+app/vendor
+app/public/build
+app/public/hot
+app/storage/keys
+app/storage/logs/*
+app/storage/framework/*
+app/.env
+scanner/dist
+.git
+deploy/onsite/certs
+deploy/onsite/.env
+deploy/onsite/keys
+app/bootstrap/cache/*.php

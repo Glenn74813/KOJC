@@ -1,0 +1,118 @@
+<?php
+
+namespace App\Actions\Checkins;
+
+use App\Events\CheckinsRecorded;
+use App\Models\Event;
+use App\Models\ScannerDevice;
+use App\Support\ResultCode;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+
+/**
+ * Receives queued scans from a device. Idempotent: the device-generated ULID
+ * is the primary key, so retries are ignored. Original device timestamps are
+ * kept; the server only adds `received_at`. Newly stored events update the
+ * admissions projection and may raise admission conflicts.
+ */
+class IngestCheckins
+{
+    public function __construct(private AdmissionProjector $projector) {}
+
+    /** @return array{acked: list<string>, rejected: array<string, string>} */
+    public function handle(ScannerDevice $device, array $events): array
+    {
+        $acked = [];
+        $rejected = [];
+        $rows = [];
+        $now = now();
+        $eventIds = [];
+
+        foreach ($events as $e) {
+            $id = is_array($e) ? strtolower((string) ($e['id'] ?? '')) : '';
+            $v = Validator::make(is_array($e) ? $e : [], [
+                'id' => ['required', 'string', 'size:26'],
+                'event_id' => ['required', 'string', 'size:26'],
+                'ticket_id' => ['nullable', 'string', 'size:26'],
+                'raw_code_hash' => ['nullable', 'string', 'max:64'],
+                'input_method' => ['required', 'in:'.implode(',', ResultCode::INPUT_METHODS)],
+                'direction' => ['required', 'in:in,out'],
+                'result_code' => ['required', 'in:'.implode(',', ResultCode::ALL)],
+                'seat_group_id' => ['nullable', 'string', 'size:26'],
+                'assigned_gate_id' => ['nullable', 'string', 'size:26'],
+                'scanned_gate_id' => ['nullable', 'string', 'size:26'],
+                'operator_user_id' => ['nullable', 'string', 'size:26'],
+                'override_by' => ['nullable', 'string', 'size:26'],
+                'override_reason' => ['nullable', 'string', 'max:500', 'required_with:override_by'],
+                'overrides_checkin_id' => ['nullable', 'string', 'size:26'],
+                'device_scanned_at' => ['required', 'integer'], // unix ms on the device
+                'config_version' => ['nullable', 'integer'],
+            ]);
+            if ($id === '' || $v->fails() || ! Str::isUlid($id)) {
+                $rejected[$id ?: 'unknown-'.count($rejected)] = $v->errors()->first() ?: 'invalid id';
+
+                continue;
+            }
+            $d = $v->validated();
+            $rows[$id] = [
+                'id' => $id,
+                'event_id' => $d['event_id'],
+                'ticket_id' => $d['ticket_id'] ?? null,
+                'raw_code_hash' => $d['raw_code_hash'] ?? null,
+                'input_method' => $d['input_method'],
+                'direction' => $d['direction'],
+                'result_code' => $d['result_code'],
+                'admitted' => in_array($d['result_code'], ResultCode::ADMITTING, true),
+                'seat_group_id' => $d['seat_group_id'] ?? null,
+                'assigned_gate_id' => $d['assigned_gate_id'] ?? null,
+                'scanned_gate_id' => $d['scanned_gate_id'] ?? null,
+                'device_id' => $device->id, // never trust a device id from the payload
+                'operator_user_id' => $d['operator_user_id'] ?? null,
+                'override_by' => $d['override_by'] ?? null,
+                'override_reason' => $d['override_reason'] ?? null,
+                'overrides_checkin_id' => $d['overrides_checkin_id'] ?? null,
+                'device_scanned_at' => Carbon::createFromTimestampMs($d['device_scanned_at'])->format('Y-m-d H:i:s.v'),
+                'received_at' => $now->format('Y-m-d H:i:s.v'),
+                'config_version' => $d['config_version'] ?? null,
+                'origin' => 'device:'.$device->id,
+            ];
+            $eventIds[$d['event_id']] = true;
+        }
+
+        // Only events for real events are stored; others are rejected.
+        $known = Event::whereIn('id', array_keys($eventIds))->pluck('id')->flip();
+        foreach ($rows as $id => $row) {
+            if (! isset($known[$row['event_id']])) {
+                $rejected[$id] = 'unknown event';
+                unset($rows[$id]);
+            }
+        }
+
+        if ($rows) {
+            $existing = DB::table('checkin_events')->whereIn('id', array_keys($rows))->pluck('id')->flip();
+            $new = array_values(array_diff_key($rows, $existing->all()));
+            foreach (array_chunk($new, 500) as $chunk) {
+                DB::table('checkin_events')->insertOrIgnore($chunk);
+            }
+            usort($new, fn ($a, $b) => strcmp($a['device_scanned_at'], $b['device_scanned_at']));
+            foreach ($new as $row) {
+                $this->projector->apply((object) $row);
+            }
+            $acked = array_keys($rows);
+
+            $device->forceFill(['last_sync_at' => $now])->saveQuietly();
+
+            foreach (collect($new)->groupBy('event_id') as $eventId => $batch) {
+                CheckinsRecorded::dispatch($eventId, [
+                    'count' => $batch->count(),
+                    'admitted' => $batch->where('admitted', true)->count(),
+                    'by_gate' => $batch->groupBy('scanned_gate_id')->map->count(),
+                ]);
+            }
+        }
+
+        return ['acked' => $acked, 'rejected' => $rejected];
+    }
+}

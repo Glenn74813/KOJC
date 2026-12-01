@@ -1,0 +1,211 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { base64ToBytes, sha256Hex } from '../core/encoding'
+import { ResultCode } from '../core/resultCodes'
+import type { TicketWireRow } from '../core/types'
+import { META, ScannerDB, getMeta } from '../db'
+import { ScannerRuntime } from '../state/runtime'
+import { canonicalString } from '../sync/api'
+import { enroll } from '../sync/enroll'
+import { G1, G2, SG_A, TT, makeConfig, signQr, tid } from './helpers/fixtures'
+import { createMockServer } from './helpers/mockServer'
+
+const dbs: ScannerDB[] = []
+afterEach(async () => {
+  for (const d of dbs.splice(0)) await d.delete()
+})
+
+function wireRow(i: number, over: Partial<{ status: string; cred: number; code: string; sg: string }> = {}): TicketWireRow {
+  return [tid(i), over.code ?? `C${String(i).padStart(9, '0')}`, over.sg ?? SG_A, TT, over.status ?? 'active', over.cred ?? 1, `Attendee ${i}`, '0917***0000', null, false]
+}
+
+function liveConfig() {
+  const c = makeConfig()
+  c.server_time_ms = Date.now()
+  c.device.lease_expires_at = new Date(Date.now() + 3600_000).toISOString()
+  return c
+}
+
+async function enrolledRuntime(name: string, tickets: TicketWireRow[] = [wireRow(1), wireRow(2)]) {
+  const database = new ScannerDB(name)
+  dbs.push(database)
+  const server = createMockServer(liveConfig(), tickets)
+  const rt = new ScannerRuntime({ database, fetch: server.fetch, defaultServerUrl: 'http://localhost:8100', autoStartSync: false })
+  await rt.load()
+  await enroll(rt, { serverUrl: 'http://localhost:8100', code: 'ab12-cd34-ef56' })
+  await rt.engine.syncNow()
+  return { rt, server, database }
+}
+
+describe('enrollment and signed requests', () => {
+  it('enrolls, stores a non-extractable key, downloads tickets, and signs requests', async () => {
+    const { rt, server, database } = await enrolledRuntime('sync-enroll')
+    expect(rt.getState().phase).toBe('enrolled')
+    expect(await database.tickets.count()).toBe(2)
+    const key = await database.deviceKey.get('device')
+    expect(key!.privateKey.extractable).toBe(false)
+
+    const enrollReq = server.state.requests.find((r) => r.path.endsWith('/enroll'))!
+    const body = JSON.parse(enrollReq.body!)
+    expect(body.code).toBe('AB12CD34EF56')
+    expect(body.public_key).toBe(key!.publicKeySpki)
+
+    // Verify one authenticated request exactly like the PHP middleware does.
+    const req = server.state.requests.find((r) => r.path.startsWith('/api/device/v1/tickets'))!
+    expect(req.path).toBe('/api/device/v1/tickets?limit=20000')
+    const canonical = canonicalString(req.method, req.path, req.headers['X-Device-Timestamp'], await sha256Hex(''))
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      key!.publicKey,
+      base64ToBytes(req.headers['X-Device-Signature'])! as BufferSource,
+      new TextEncoder().encode(canonical),
+    )
+    expect(ok).toBe(true)
+    expect(req.headers.Authorization).toBe('Bearer dev1.secret')
+  })
+
+  it('paginates the full download with the keyset cursor', async () => {
+    const rows = Array.from({ length: 25 }, (_, i) => wireRow(i + 1))
+    const database = new ScannerDB('sync-pages')
+    dbs.push(database)
+    const server = createMockServer(liveConfig(), rows)
+    const rt = new ScannerRuntime({ database, fetch: server.fetch, autoStartSync: false, defaultServerUrl: 'http://x' })
+    await rt.load()
+    await enroll(rt, { serverUrl: 'http://x', code: 'AB12CD34EF56' })
+    // Real page size is 20000; make the mock answer in pages of 10 to exercise the cursor loop.
+    const origFetch = server.fetch
+    const smallPages: typeof fetch = (u, i) => origFetch(String(u).replace('limit=20000', 'limit=10'), i)
+    const rt2 = new ScannerRuntime({ database, fetch: smallPages, autoStartSync: false })
+    await rt2.load()
+    await rt2.engine.fullDownload()
+    expect(await database.tickets.count()).toBe(25)
+    expect(rt2.getState().sync.download).toMatchObject({ loaded: 25, pages: 3, done: true })
+    const afters = server.state.requests.filter((r) => r.path.includes('limit=10')).map((r) => new URL('http://x' + r.path).searchParams.get('after'))
+    expect(afters).toEqual([null, tid(10), tid(20)])
+  })
+})
+
+describe('durable queue', () => {
+  it('survives a DB reopen and is removed only after ack; rejected ids removed; network failure keeps them', async () => {
+    const { rt, server, database } = await enrolledRuntime('sync-queue')
+    server.state.down = true
+    const r1 = await rt.submit(signQr({ ticketId: tid(1) }), 'camera_qr')
+    const r2 = await rt.submit('garbage!!', 'hid')
+    expect(r1.decision.resultCode).toBe(ResultCode.VALID)
+    expect(r2.decision.resultCode).toBe(ResultCode.DENIED_UNKNOWN)
+    await rt.engine.syncNow() // server unreachable
+    expect(rt.getState().sync.reachable).toBe(false)
+    expect(await database.scanQueue.count()).toBe(2)
+
+    database.close()
+    const reopened = new ScannerDB('sync-queue')
+    dbs.push(reopened)
+    expect(await reopened.scanQueue.count()).toBe(2)
+
+    server.state.down = false
+    server.state.rejectIds.add(r2.event!.id)
+    const rt2 = new ScannerRuntime({ database: reopened, fetch: server.fetch, autoStartSync: false })
+    await rt2.load()
+    await rt2.engine.syncNow()
+    expect(await reopened.scanQueue.count()).toBe(0)
+    expect(server.state.received.map((e) => (e as { id: string }).id)).toEqual(expect.arrayContaining([r1.event!.id, r2.event!.id]))
+  })
+
+  it('keeps entries the server neither acked nor rejected', async () => {
+    const { rt, server, database } = await enrolledRuntime('sync-partial')
+    const origFetch = server.fetch
+    const dropAll: typeof fetch = async (u, i) => {
+      if (String(u).endsWith('/checkins')) return new Response(JSON.stringify({ acked: [], rejected: {} }), { status: 200 })
+      return origFetch(u, i)
+    }
+    const rt2 = new ScannerRuntime({ database, fetch: dropAll, autoStartSync: false })
+    await rt2.load()
+    await rt.submit(signQr({ ticketId: tid(2) }), 'camera_qr')
+    await rt2.engine.upload()
+    expect(await database.scanQueue.count()).toBe(1)
+  })
+})
+
+describe('sync after reconnect', () => {
+  it('a cancellation delivered via ticket-changes makes the next scan DENIED_STATUS', async () => {
+    const { rt, server } = await enrolledRuntime('sync-cancel')
+    server.state.down = true
+    await rt.engine.syncNow()
+    server.state.down = false
+    server.state.changes.push({ seq: 5, row: wireRow(1, { status: 'cancelled' }) })
+    await rt.engine.syncNow()
+    expect(await getMeta(META.deltaSeq, 0, rt.db)).toBe(5)
+    const r = await rt.submit(signQr({ ticketId: tid(1) }), 'camera_qr')
+    expect(r.decision.resultCode).toBe(ResultCode.DENIED_STATUS)
+  })
+
+  it('applies config / gate changes signalled by the heartbeat', async () => {
+    const { rt, server } = await enrolledRuntime('sync-config')
+    expect(rt.getState().config!.device.gate_id).toBe(G1)
+    const c = liveConfig()
+    c.device.gate_id = G2
+    c.event!.config_version = 5
+    server.state.config = c
+    await rt.engine.syncNow()
+    expect(rt.getState().config!.device.gate_id).toBe(G2)
+    expect(rt.getState().config!.event!.config_version).toBe(5)
+    // A G1-only ticket is now WRONG_GATE at this phone.
+    const r = await rt.submit(signQr({ ticketId: tid(1) }), 'camera_qr')
+    expect(r.decision.resultCode).toBe(ResultCode.WRONG_GATE)
+  })
+
+  it('merges the admissions feed so another device’s admission is a DUPLICATE here', async () => {
+    const { rt, server } = await enrolledRuntime('sync-adm')
+    server.state.admissions.push([tid(2), 'inside', 'otherdevice', '2026-12-01 07:00:00.000'])
+    await rt.engine.syncNow()
+    const r = await rt.submit(signQr({ ticketId: tid(2) }), 'camera_qr')
+    expect(r.decision.resultCode).toBe(ResultCode.DUPLICATE)
+  })
+
+  it('handles force_sync (full re-download + force_sync_done) and rotate_credential', async () => {
+    const { rt, server, database } = await enrolledRuntime('sync-force')
+    server.state.tickets.push(wireRow(3))
+    server.state.heartbeat.force_sync = true
+    server.state.heartbeat.rotate_credential = true
+    await rt.engine.syncNow()
+    expect(await database.tickets.count()).toBe(3)
+    expect(rt.getToken()).toBe('dev1.rotated')
+    const hb = server.state.requests.filter((r) => r.path.endsWith('/heartbeat')).map((r) => JSON.parse(r.body!))
+    expect(hb.some((b) => b.force_sync_done === true)).toBe(true)
+    expect(hb[0]).not.toHaveProperty('battery_level') // jsdom has no getBattery → omitted, never invented
+  })
+
+  it('CREDENTIAL_INVALID wipes the device and returns to enrollment, keeping the unsynced queue', async () => {
+    const { rt, server, database } = await enrolledRuntime('sync-wipe')
+    server.state.down = true
+    await rt.submit(signQr({ ticketId: tid(1) }), 'camera_qr')
+    server.state.down = false
+    server.state.authError = { status: 401, code: 'CREDENTIAL_INVALID' }
+    await rt.engine.syncNow()
+    expect(rt.getState().phase).toBe('unenrolled')
+    expect(rt.getState().wipedReason).toBe('CREDENTIAL_INVALID')
+    expect(await database.tickets.count()).toBe(0)
+    expect(await database.admissions.count()).toBe(0)
+    expect(await database.deviceKey.count()).toBe(0)
+    expect(await getMeta(META.token, null, database)).toBeNull()
+    expect(await getMeta(META.bundle, null, database)).toBeNull()
+    expect(await database.scanQueue.count()).toBe(1) // wipe keeps the queue
+    expect(rt.getState().sync.pending).toBe(1)
+
+    // Re-enroll: leftover scans are uploaded with the new credential.
+    server.state.authError = null
+    await enroll(rt, { serverUrl: 'http://localhost:8100', code: 'AB12CD34EF57' })
+    await rt.engine.syncNow()
+    expect(await database.scanQueue.count()).toBe(0)
+  })
+
+  it('DEVICE_SUSPENDED locks scanning but keeps data and queue', async () => {
+    const { rt, server, database } = await enrolledRuntime('sync-suspend')
+    await rt.submit(signQr({ ticketId: tid(1) }), 'camera_qr')
+    server.state.authError = { status: 403, code: 'DEVICE_SUSPENDED' }
+    await rt.engine.syncNow()
+    expect(rt.getState().suspended).toBe(true)
+    expect(rt.getState().phase).toBe('enrolled')
+    expect(await database.tickets.count()).toBe(2)
+    expect(await database.scanQueue.count()).toBe(1)
+  })
+})

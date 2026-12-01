@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Actions\Tickets;
+
+use App\Models\Attendee;
+use App\Models\SeatGroup;
+use App\Models\Ticket;
+use App\Models\TicketStatusChange;
+use App\Models\TicketType;
+use App\Services\AuditLogger;
+use App\Services\Credentials\TicketSigner;
+use App\Support\Codes;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class TicketService
+{
+    public function __construct(
+        private SeatGroupCapacity $capacity,
+        private TicketSigner $signer,
+        private AuditLogger $audit,
+    ) {}
+
+    /** Allocate capacity and issue a signed ticket. Throws CapacityExceeded when full. */
+    public function issue(Attendee $attendee, TicketType $type, ?SeatGroup $seatGroup = null, bool $walkin = false): Ticket
+    {
+        $seatGroup ??= $type->defaultSeatGroup;
+        if (! $seatGroup || $seatGroup->event_id !== $attendee->event_id || $type->event_id !== $attendee->event_id) {
+            throw new InvalidArgumentException('Ticket type / seat group does not belong to this event.');
+        }
+        if ($walkin && ! $seatGroup->allow_walkin) {
+            throw new InvalidArgumentException('Walk-in tickets are not allowed for this seat group.');
+        }
+
+        return DB::transaction(function () use ($attendee, $type, $seatGroup, $walkin) {
+            $this->capacity->reserve($seatGroup->id);
+            $event = $attendee->event;
+
+            $ticket = new Ticket([
+                'event_id' => $attendee->event_id,
+                'attendee_id' => $attendee->id,
+                'ticket_type_id' => $type->id,
+                'seat_group_id' => $seatGroup->id,
+                'assigned_gate_id' => $seatGroup->primaryGate()?->id,
+                'short_code' => $this->uniqueShortCode(),
+                'status' => 'active',
+                'credential_version' => 1,
+                'is_walkin' => $walkin,
+                'issued_at' => now(),
+                'expires_at' => ($type->valid_until ?? $event->ends_at)->copy()->addHours(config('ems.tickets.expiry_grace_hours')),
+            ]);
+            $ticket->id = $ticket->newUniqueId();
+            $this->signer->sign($ticket)->save();
+            $this->logChange($ticket, null, 'active', 'issued');
+
+            return $ticket;
+        });
+    }
+
+    /** cancel / refund / void / revoke / transfer: frees capacity and notifies scanners via the delta feed. */
+    public function changeStatus(Ticket $ticket, string $status, ?string $reason = null): Ticket
+    {
+        if (! in_array($status, Ticket::STATUSES, true) || $status === 'active') {
+            throw new InvalidArgumentException("Invalid target status {$status}.");
+        }
+
+        return DB::transaction(function () use ($ticket, $status, $reason) {
+            $ticket = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail();
+            if ($ticket->status === $status) {
+                return $ticket;
+            }
+            $from = $ticket->status;
+            $ticket->update(['status' => $status, 'revoked_at' => now(), 'revoke_reason' => $reason]);
+            if ($from === 'active') {
+                $this->capacity->release($ticket->seat_group_id);
+            }
+            $this->logChange($ticket, $from, $status, $reason);
+            $this->audit->log("ticket.{$status}", $ticket, ['status' => $from], ['status' => $status], $reason);
+
+            return $ticket;
+        });
+    }
+
+    /** Reissue after a lost/forwarded QR: bumps credential_version so the old QR is rejected. */
+    public function reissue(Ticket $ticket, ?string $reason = null): Ticket
+    {
+        if (! $ticket->isActive()) {
+            throw new InvalidArgumentException('Only active tickets can be reissued.');
+        }
+
+        return DB::transaction(function () use ($ticket, $reason) {
+            $ticket->credential_version++;
+            $this->signer->sign($ticket)->save();
+            $this->logChange($ticket, 'active', 'active', $reason ?? 'reissued');
+            $this->audit->log('ticket.reissued', $ticket, [], ['credential_version' => $ticket->credential_version], $reason);
+
+            return $ticket;
+        });
+    }
+
+    /** Move a ticket to another seat group (capacity-checked). */
+    public function moveSeatGroup(Ticket $ticket, SeatGroup $to, ?string $reason = null): Ticket
+    {
+        return DB::transaction(function () use ($ticket, $to, $reason) {
+            $from = $ticket->seat_group_id;
+            $this->capacity->reserve($to->id);
+            $this->capacity->release($from);
+            $ticket->seat_group_id = $to->id;
+            $ticket->assigned_gate_id = $to->primaryGate()?->id;
+            $ticket->credential_version++;
+            $this->signer->sign($ticket)->save();
+            $this->logChange($ticket, 'active', 'active', 'seat group changed');
+            $this->audit->log('ticket.seat_group_changed', $ticket, ['seat_group_id' => $from], ['seat_group_id' => $to->id], $reason);
+
+            return $ticket;
+        });
+    }
+
+    private function logChange(Ticket $ticket, ?string $from, string $to, ?string $reason): void
+    {
+        TicketStatusChange::create([
+            'event_id' => $ticket->event_id,
+            'ticket_id' => $ticket->id,
+            'from_status' => $from,
+            'to_status' => $to,
+            'credential_version' => $ticket->credential_version,
+            'changed_by' => auth()->id(),
+            'reason' => $reason,
+            'origin' => config('ems.origin'),
+            'changed_at' => now(),
+        ]);
+    }
+
+    private function uniqueShortCode(): string
+    {
+        do {
+            $code = Codes::random(10);
+        } while (Ticket::where('short_code', $code)->exists());
+
+        return $code;
+    }
+}

@@ -1,0 +1,116 @@
+# KOJC EMS — event-day on-site stack (runs on the venue mini PCs, staff LAN only).
+# See deploy/onsite/README.md for the step-by-step guide.
+#
+#   Main PC:    docker compose up -d
+#   Backup PC:  docker compose --profile replica up -d     (DB_HOST=mysql-replica in .env)
+name: kojc-ems-onsite
+
+x-app: &app
+  image: ${EMS_IMAGE:-kojc-ems-app}:${EMS_TAG:-latest}
+  build:
+    context: ../..
+    dockerfile: deploy/docker/Dockerfile
+    target: app
+    args:
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
+      VITE_REVERB_HOST: ${EMS_HOST}
+      VITE_REVERB_PORT: ${HTTPS_PORT:-443}
+      VITE_REVERB_SCHEME: https
+  env_file: .env
+  restart: unless-stopped
+  volumes:
+    - app-storage:/var/www/html/storage/app
+    - ./keys:/var/www/html/storage/keys   # walk-in + bundle private keys ONLY (never the ticket key)
+  depends_on:
+    redis:
+      condition: service_started
+    mysql:
+      condition: service_healthy
+      required: false   # the backup PC talks to its replica instead
+
+services:
+  nginx:
+    image: ${EMS_NGINX_IMAGE:-kojc-ems-nginx}:${EMS_TAG:-latest}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      target: nginx
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      EMS_HOST: ${EMS_HOST}
+      SCAN_HOST: ${SCAN_HOST}
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on: [app, reverb]
+
+  app:
+    <<: *app
+    environment:
+      EMS_RUN_MIGRATIONS: ${EMS_RUN_MIGRATIONS:-1}
+
+  horizon:
+    <<: *app
+    command: php artisan horizon
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+
+  reverb:
+    <<: *app
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--server-id=1", "--log-bin=mysql-bin", "--gtid-mode=ON", "--enforce-gtid-consistency=ON", "--binlog-expire-logs-seconds=1209600"]
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      REPL_PASSWORD: ${DB_REPL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init-main.sh:/docker-entrypoint-initdb.d/10-replication-user.sh:ro
+      - ./backups:/backups
+    ports:
+      - "${DB_EXPOSE_PORT:-3306}:3306"   # the backup PC replicates from this port (LAN only!)
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      retries: 30
+
+  mysql-replica:
+    profiles: ["replica"]
+    image: mysql:8.4
+    restart: unless-stopped
+    command: ["--server-id=2", "--log-bin=mysql-bin", "--gtid-mode=ON", "--enforce-gtid-consistency=ON", "--relay-log=relay-bin"]
+    # read-only is switched on (and persisted) by scripts/setup-replica.sh; setting it here would
+    # break MySQL's first-start initialization.
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - replica-data:/var/lib/mysql
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASSWORD}"]
+      interval: 10s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+
+volumes:
+  mysql-data:
+  replica-data:
+  redis-data:
+  app-storage:

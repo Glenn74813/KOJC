@@ -1,0 +1,125 @@
+<?php
+
+use App\Models\AuditLog;
+use App\Models\EventGate;
+use App\Models\Registration;
+use App\Models\ScannerDevice;
+use App\Models\User;
+use Tests\Support\FakePhone;
+use Tests\Support\Scenario;
+
+it('renders every admin page for a super admin', function () {
+    $s = Scenario::make();
+    $s->ticket();
+    $phone = FakePhone::enrolled($this, $s);
+    $admin = Scenario::admin();
+    $reg = Registration::first();
+    $e = $s->event->id;
+
+    foreach (['/dashboard', '/events', '/venues', '/users', '/audit', '/sync', "/events/{$e}", "/events/{$e}/setup", "/events/{$e}/form",
+        "/events/{$e}/registrations", "/events/{$e}/registrations/{$reg->id}", "/events/{$e}/imports", "/events/{$e}/devices",
+        "/events/{$e}/live", "/events/{$e}/reports", "/events/{$e}/kiosk", "/devices/{$phone->deviceId}"] as $url) {
+        $this->actingAs($admin)->get($url)->assertOk();
+    }
+    $this->actingAs($admin)->getJson("/events/{$e}/live/data")->assertOk()->assertJsonStructure(['inside', 'gates', 'seat_groups', 'per_minute', 'devices']);
+});
+
+it('enforces role-based access', function () {
+    $s = Scenario::make();
+    $scanner = Scenario::userWithRole('Gate Scanner');
+    $e = $s->event->id;
+
+    $this->actingAs($scanner)->get('/users')->assertForbidden();
+    $this->actingAs($scanner)->get("/events/{$e}/registrations")->assertForbidden();
+    $this->actingAs($scanner)->get("/events/{$e}/reports/export/attendees")->assertForbidden();
+    $this->actingAs($scanner)->post("/events/{$e}/gates", ['gate_code' => 'X', 'name' => 'X', 'gate_type' => 'entry', 'status' => 'active'])->assertForbidden();
+
+    $staff = Scenario::userWithRole('Registration Staff');
+    $this->actingAs($staff)->get("/events/{$e}/registrations")->assertOk();
+    $this->actingAs($staff)->get("/events/{$e}/devices")->assertForbidden();
+});
+
+it('blocks disabled staff from logging in', function () {
+    $user = User::factory()->create(['status' => 'disabled']);
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertSessionHasErrors();
+    $this->assertGuest();
+});
+
+it('does not offer public staff sign-up', function () {
+    $this->get('/register')->assertNotFound();
+});
+
+it('configures gates and seat groups, bumping the scanner config version and auditing', function () {
+    $s = Scenario::make();
+    $admin = Scenario::admin();
+    $e = $s->event;
+    $before = $e->fresh()->config_version;
+
+    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'North', 'gate_type' => 'entry', 'status' => 'active'])->assertRedirect();
+    $this->actingAs($admin)->post("/events/{$e->id}/gates", ['gate_code' => 'G9', 'name' => 'Dup', 'gate_type' => 'entry', 'status' => 'active'])->assertSessionHasErrors('gate_code');
+    $g9 = EventGate::where('gate_code', 'G9')->first();
+
+    // Temporary reassignment needs a reason.
+    $this->actingAs($admin)->post("/events/{$e->id}/access", ['seat_group_id' => $s->vip->id, 'gate_id' => $g9->id, 'is_primary' => true, 'effective_until' => now()->addHour()->toIso8601String()])
+        ->assertSessionHasErrors('reason');
+    $this->actingAs($admin)->post("/events/{$e->id}/access", ['seat_group_id' => $s->vip->id, 'gate_id' => $g9->id, 'is_primary' => false,
+        'effective_until' => now()->addHour()->toIso8601String(), 'reason' => 'G1 overcrowded'])->assertSessionHasNoErrors();
+
+    // Changing the permanent primary gate updates printed gate on active tickets.
+    $t = $s->ticket($s->vip, $s->vipType);
+    $this->actingAs($admin)->post("/events/{$e->id}/access", ['seat_group_id' => $s->vip->id, 'gate_id' => $g9->id, 'is_primary' => true])->assertSessionHasNoErrors();
+    expect($t->fresh()->assigned_gate_id)->toBe($g9->id)
+        ->and($s->vip->primaryGate()->id)->toBe($g9->id)
+        ->and($e->fresh()->config_version)->toBeGreaterThan($before)
+        ->and(AuditLog::where('action', 'gate_access.temporary_reassignment')->where('reason', 'G1 overcrowded')->exists())->toBeTrue();
+
+    // Capacity cannot be reduced below what is already allocated.
+    $this->actingAs($admin)->put("/events/{$e->id}/seat-groups/{$s->vip->id}", ['code' => 'VIP', 'name' => 'VIP', 'capacity' => 0, 'status' => 'active'])
+        ->assertSessionHasErrors('capacity');
+});
+
+it('creates staff with a scanner PIN that verifies the same way the scanner does', function () {
+    Scenario::make();
+    $admin = Scenario::admin();
+    $this->actingAs($admin)->post('/users', [
+        'name' => 'Sup', 'email' => 'sup@example.com', 'status' => 'active', 'roles' => ['Gate Supervisor'], 'password' => 'a-long-password', 'scanner_pin' => '482915',
+    ])->assertSessionHasNoErrors()->assertRedirect();
+    $u = User::where('email', 'sup@example.com')->first();
+
+    expect($u->hasRole('Gate Supervisor'))->toBeTrue()
+        ->and(hash_pbkdf2('sha256', '482915', $u->scanner_pin_salt, 100000, 64))->toBe($u->scanner_pin_hash);
+});
+
+it('lets a supervisor manage devices from the admin', function () {
+    $s = Scenario::make();
+    $sup = Scenario::userWithRole('Event Admin');
+    $this->actingAs($sup)->post("/events/{$s->event->id}/devices/invitations", ['gate_id' => $s->g1->id, 'label' => 'Lane 1'])
+        ->assertSessionHas('pairing');
+    $code = session('pairing')['code'];
+    $phone = new FakePhone($this);
+    $phone->enroll($code)->assertCreated();
+
+    $this->actingAs($sup)->put("/devices/{$phone->deviceId}/assignment", ['event_id' => $s->event->id, 'gate_id' => $s->g2->id])->assertSessionHasNoErrors();
+    $this->actingAs($sup)->post("/devices/{$phone->deviceId}/force-sync")->assertRedirect();
+    $this->actingAs($sup)->put("/devices/{$phone->deviceId}/status", ['status' => 'lost'])->assertSessionHasErrors('reason');
+    $this->actingAs($sup)->put("/devices/{$phone->deviceId}/status", ['status' => 'lost', 'reason' => 'dropped'])->assertSessionHasNoErrors();
+
+    expect(ScannerDevice::find($phone->deviceId)->status)->toBe('lost');
+});
+
+it('audits every export', function () {
+    $s = Scenario::make();
+    $s->ticket();
+    $admin = Scenario::admin();
+    foreach (['attendees', 'checkins', 'audit', 'exceptions'] as $type) {
+        $this->actingAs($admin)->get("/events/{$s->event->id}/reports/export/{$type}")->assertOk();
+    }
+    expect(AuditLog::where('action', 'like', 'export.%')->count())->toBe(4);
+});
+
+it('restricts Horizon and Pulse dashboards to Super Admins', function () {
+    Scenario::make();
+    $this->actingAs(Scenario::userWithRole('Event Admin'))->get('/horizon')->assertForbidden();
+    $this->actingAs(Scenario::userWithRole('Event Admin'))->get('/pulse')->assertForbidden();
+    $this->actingAs(Scenario::admin())->get('/horizon')->assertOk();
+});

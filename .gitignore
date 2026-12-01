@@ -1,0 +1,8 @@
+# Per-project ignores live in app/.gitignore and scanner/.gitignore.
+.DS_Store
+.idea/
+.vscode/
+deploy/dev/.env
+deploy/onsite/.env
+*.key
+*.pem

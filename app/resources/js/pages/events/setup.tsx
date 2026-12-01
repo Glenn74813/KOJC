@@ -1,0 +1,430 @@
+import EventLayout from '@/components/ems/event-layout';
+import { CheckboxField, Field, NativeSelect } from '@/components/ems/field';
+import { Meter, Section, StatusBadge, Table } from '@/components/ems/ui';
+import { Button } from '@/components/ui/button';
+import { fmtDate, fromLocalInput, n, useCan, useTz } from '@/lib/ems';
+import { router, useForm } from '@inertiajs/react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { useState } from 'react';
+
+interface Gate {
+    id: string;
+    gate_code: string;
+    name: string;
+    location_description: string | null;
+    gate_type: string;
+    status: string;
+    venue_zone_id: string | null;
+    assignments: { id: string; device: { id: string; name: string; status: string } | null; staff: { name: string } | null }[];
+}
+interface Access {
+    id: string;
+    gate_id: string;
+    gate: { gate_code: string; name: string; status: string };
+    is_primary: boolean;
+    effective_from: string | null;
+    effective_until: string | null;
+    reason: string | null;
+    active: boolean;
+    temporary: boolean;
+}
+interface SeatGroup {
+    id: string;
+    code: string;
+    name: string;
+    color: string | null;
+    capacity: number;
+    allocated_count: number;
+    issued: number;
+    voided: number;
+    checked_in: number;
+    remaining: number;
+    allow_walkin: boolean;
+    status: string;
+    venue_zone_id: string | null;
+    access: Access[];
+}
+interface TicketType {
+    id: string;
+    code: string;
+    name: string;
+    is_walkin: boolean;
+    reentry_allowed: boolean | null;
+    max_per_registration: number;
+    default_seat_group_id: string | null;
+    default_seat_group: { name: string } | null;
+}
+interface Props {
+    event: { id: string; name: string; approved_capacity: number; config_version: number; capacity_override: boolean };
+    gates: Gate[];
+    seatGroups: SeatGroup[];
+    ticketTypes: TicketType[];
+    zones: { id: string; code: string; name: string }[];
+    gateTypes: string[];
+    configuredCapacity: number;
+}
+
+const gateTypeLabel: Record<string, string> = { entry: 'Entry', exit: 'Exit', entry_exit: 'Entry + exit', internal_checkpoint: 'Internal checkpoint' };
+
+export default function Setup({ event, gates, seatGroups, ticketTypes, zones, gateTypes, configuredCapacity }: Props) {
+    const can = useCan();
+    const tz = useTz();
+    const editable = can('gates.manage');
+    const base = `/events/${event.id}`;
+    const zoneOptions = zones.map((z) => ({ value: z.id, label: `${z.code} – ${z.name}` }));
+
+    const [editingGate, setEditingGate] = useState<Gate | null>(null);
+    const gateForm = useForm({ gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: '' });
+    const startGateEdit = (g: Gate | null) => {
+        setEditingGate(g);
+        gateForm.clearErrors();
+        gateForm.setData(
+            g
+                ? { gate_code: g.gate_code, name: g.name, location_description: g.location_description ?? '', gate_type: g.gate_type, status: g.status, venue_zone_id: g.venue_zone_id ?? '' }
+                : { gate_code: '', name: '', location_description: '', gate_type: 'entry', status: 'active', venue_zone_id: '' },
+        );
+    };
+    const saveGate = (e: React.FormEvent) => {
+        e.preventDefault();
+        const opts = { preserveScroll: true, onSuccess: () => startGateEdit(null) };
+        if (editingGate) gateForm.put(`${base}/gates/${editingGate.id}`, opts);
+        else gateForm.post(`${base}/gates`, opts);
+    };
+    const move = (index: number, dir: -1 | 1) => {
+        const ids = gates.map((g) => g.id);
+        const j = index + dir;
+        if (j < 0 || j >= ids.length) return;
+        [ids[index], ids[j]] = [ids[j], ids[index]];
+        router.post(`${base}/gates/reorder`, { ids }, { preserveScroll: true });
+    };
+
+    const [editingGroup, setEditingGroup] = useState<SeatGroup | null>(null);
+    const groupForm = useForm<{ code: string; name: string; color: string; capacity: number; allow_walkin: boolean; status: string; venue_zone_id: string }>({
+        code: '',
+        name: '',
+        color: '#2563eb',
+        capacity: 0,
+        allow_walkin: false,
+        status: 'active',
+        venue_zone_id: '',
+    });
+    const startGroupEdit = (g: SeatGroup | null) => {
+        setEditingGroup(g);
+        groupForm.clearErrors();
+        groupForm.setData(
+            g
+                ? { code: g.code, name: g.name, color: g.color ?? '#2563eb', capacity: g.capacity, allow_walkin: g.allow_walkin, status: g.status, venue_zone_id: g.venue_zone_id ?? '' }
+                : { code: '', name: '', color: '#2563eb', capacity: 0, allow_walkin: false, status: 'active', venue_zone_id: '' },
+        );
+    };
+    const saveGroup = (e: React.FormEvent) => {
+        e.preventDefault();
+        const opts = { preserveScroll: true, onSuccess: () => startGroupEdit(null) };
+        if (editingGroup) groupForm.put(`${base}/seat-groups/${editingGroup.id}`, opts);
+        else groupForm.post(`${base}/seat-groups`, opts);
+    };
+
+    const accessForm = useForm<{ seat_group_id: string; gate_id: string; is_primary: boolean; temporary: boolean; effective_from: string; effective_until: string; reason: string }>({
+        seat_group_id: '',
+        gate_id: '',
+        is_primary: false,
+        temporary: false,
+        effective_from: '',
+        effective_until: '',
+        reason: '',
+    });
+    const saveAccess = (e: React.FormEvent) => {
+        e.preventDefault();
+        accessForm.transform((d) => ({
+            seat_group_id: d.seat_group_id,
+            gate_id: d.gate_id,
+            is_primary: d.is_primary,
+            effective_from: d.temporary ? fromLocalInput(d.effective_from) : null,
+            effective_until: d.temporary ? fromLocalInput(d.effective_until) : null,
+            reason: d.reason || null,
+        }));
+        accessForm.post(`${base}/access`, { preserveScroll: true, onSuccess: () => accessForm.reset() });
+    };
+    const endAccess = (a: Access) => {
+        const reason = window.prompt(`End access of ${a.gate.gate_code}? Reason (optional):`);
+        if (reason === null) return;
+        router.delete(`${base}/access/${a.id}`, { data: { reason }, preserveScroll: true });
+    };
+
+    const typeForm = useForm<{ code: string; name: string; default_seat_group_id: string; is_walkin: boolean; reentry_allowed: '' | '1' | '0'; max_per_registration: number }>({
+        code: '',
+        name: '',
+        default_seat_group_id: '',
+        is_walkin: false,
+        reentry_allowed: '',
+        max_per_registration: 10,
+    });
+    const [editingType, setEditingType] = useState<TicketType | null>(null);
+    const saveType = (e: React.FormEvent) => {
+        e.preventDefault();
+        typeForm.transform((d) => ({ ...d, reentry_allowed: d.reentry_allowed === '' ? null : d.reentry_allowed === '1' }));
+        const opts = {
+            preserveScroll: true,
+            onSuccess: () => {
+                setEditingType(null);
+                typeForm.reset();
+            },
+        };
+        if (editingType) typeForm.put(`${base}/ticket-types/${editingType.id}`, opts);
+        else typeForm.post(`${base}/ticket-types`, opts);
+    };
+
+    const mismatch = configuredCapacity !== event.approved_capacity;
+
+    return (
+        <EventLayout event={event} title="Gates & seat groups" actions={<span className="text-muted-foreground text-sm">Scanner config version {event.config_version}</span>}>
+            {/* Seat groups */}
+            <Section
+                title="Seat groups & capacity"
+                description={
+                    <>
+                        Capacity-controlled sections (not individually assigned seats). Configured total {n(configuredCapacity)} of approved {n(event.approved_capacity)}.
+                        {mismatch && !event.capacity_override && <span className="ml-1 font-medium text-amber-700">Totals do not reconcile.</span>}
+                    </>
+                }
+                actions={editable && <Button size="sm" variant="outline" onClick={() => startGroupEdit(null)}>New seat group</Button>}
+            >
+                <Table head={['Seat group', 'Capacity', 'Allocated', 'Issued', 'Checked in', 'Remaining', 'Cancelled/void', 'Gates', '']} empty={seatGroups.length === 0}>
+                    {seatGroups.map((g) => (
+                        <tr key={g.id}>
+                            <td>
+                                <div className="flex items-center gap-2 font-medium">
+                                    <span className="inline-block size-3 rounded-full" style={{ background: g.color ?? '#94a3b8' }} />
+                                    {g.name}
+                                </div>
+                                <div className="text-muted-foreground text-xs">
+                                    {g.code} {g.allow_walkin && '· walk-ins allowed'} {g.status !== 'active' && <StatusBadge status={g.status} />}
+                                </div>
+                            </td>
+                            <td className="tabular-nums">{n(g.capacity)}</td>
+                            <td className="w-40 tabular-nums">
+                                {n(g.allocated_count)}
+                                <Meter value={g.allocated_count} max={g.capacity} className="mt-1" />
+                            </td>
+                            <td className="tabular-nums">{n(g.issued)}</td>
+                            <td className="tabular-nums">{n(g.checked_in)}</td>
+                            <td className="tabular-nums">{n(g.remaining)}</td>
+                            <td className="tabular-nums">{n(g.voided)}</td>
+                            <td>
+                                <div className="flex flex-wrap gap-1">
+                                    {g.access
+                                        .filter((a) => a.active)
+                                        .map((a) => (
+                                            <span
+                                                key={a.id}
+                                                title={a.temporary ? `Temporary until ${fmtDate(a.effective_until, tz)}: ${a.reason ?? ''}` : undefined}
+                                                className={`rounded border px-1.5 py-0.5 text-xs ${a.is_primary ? 'border-primary font-semibold' : ''} ${a.temporary ? 'border-dashed border-amber-500' : ''}`}
+                                            >
+                                                {a.gate.gate_code}
+                                                {a.is_primary && ' ★'}
+                                                {a.temporary && ' ⏱'}
+                                                {editable && (
+                                                    <button className="text-muted-foreground ml-1 hover:text-red-600" onClick={() => endAccess(a)} aria-label={`End access ${a.gate.gate_code}`}>
+                                                        ×
+                                                    </button>
+                                                )}
+                                            </span>
+                                        ))}
+                                    {g.access.filter((a) => a.active).length === 0 && <span className="text-xs text-red-600">no gate!</span>}
+                                </div>
+                            </td>
+                            <td className="text-right">
+                                {editable && (
+                                    <Button size="sm" variant="ghost" onClick={() => startGroupEdit(g)}>
+                                        Edit
+                                    </Button>
+                                )}
+                            </td>
+                        </tr>
+                    ))}
+                </Table>
+                {editable && (editingGroup !== null || groupForm.data.code !== '' || groupForm.isDirty) && (
+                    <form onSubmit={saveGroup} className="bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-4">
+                        <Field label="Code" id="sg_code" required value={groupForm.data.code} error={groupForm.errors.code} onChange={(v) => groupForm.setData('code', v)} />
+                        <Field label="Name" id="sg_name" required value={groupForm.data.name} error={groupForm.errors.name} onChange={(v) => groupForm.setData('name', v)} />
+                        <Field label="Capacity" id="sg_cap" type="number" required value={groupForm.data.capacity} error={groupForm.errors.capacity} onChange={(v) => groupForm.setData('capacity', Number(v))} />
+                        <Field label="Color" id="sg_color" type="color" value={groupForm.data.color} onChange={(v) => groupForm.setData('color', v)} />
+                        <Field label="Zone" id="sg_zone">
+                            <NativeSelect id="sg_zone" value={groupForm.data.venue_zone_id} onChange={(v) => groupForm.setData('venue_zone_id', v)} options={zoneOptions} placeholder="—" />
+                        </Field>
+                        <Field label="Status" id="sg_status">
+                            <NativeSelect id="sg_status" value={groupForm.data.status} onChange={(v) => groupForm.setData('status', v)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+                        </Field>
+                        <div className="flex items-end">
+                            <CheckboxField id="sg_walkin" label="Allow walk-in tickets" checked={groupForm.data.allow_walkin} onChange={(v) => groupForm.setData('allow_walkin', v)} />
+                        </div>
+                        <div className="flex items-end gap-2">
+                            <Button disabled={groupForm.processing}>{editingGroup ? 'Save seat group' : 'Create seat group'}</Button>
+                            <Button type="button" variant="ghost" onClick={() => { startGroupEdit(null); groupForm.reset(); }}>
+                                Cancel
+                            </Button>
+                        </div>
+                    </form>
+                )}
+            </Section>
+
+            {/* Gate access mapping */}
+            {editable && (
+                <Section
+                    title="Gate access mapping"
+                    description="Which gates admit each seat group. ★ = primary gate printed on tickets. Temporary reassignments need a time window and reason, and are audited."
+                >
+                    <form onSubmit={saveAccess} className="grid gap-3 md:grid-cols-4">
+                        <Field label="Seat group" id="ac_sg" error={accessForm.errors.seat_group_id}>
+                            <NativeSelect id="ac_sg" value={accessForm.data.seat_group_id} onChange={(v) => accessForm.setData('seat_group_id', v)} options={seatGroups.map((g) => ({ value: g.id, label: g.name }))} placeholder="Choose…" />
+                        </Field>
+                        <Field label="Gate" id="ac_gate" error={accessForm.errors.gate_id}>
+                            <NativeSelect id="ac_gate" value={accessForm.data.gate_id} onChange={(v) => accessForm.setData('gate_id', v)} options={gates.map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))} placeholder="Choose…" />
+                        </Field>
+                        <div className="flex flex-col justify-end gap-2">
+                            <CheckboxField id="ac_primary" label="Primary gate" checked={accessForm.data.is_primary} onChange={(v) => accessForm.setData('is_primary', v)} />
+                            <CheckboxField id="ac_temp" label="Temporary (emergency / operational)" checked={accessForm.data.temporary} onChange={(v) => accessForm.setData('temporary', v)} />
+                        </div>
+                        <div className="flex items-end">
+                            <Button disabled={accessForm.processing}>Add gate access</Button>
+                        </div>
+                        {accessForm.data.temporary && (
+                            <>
+                                <Field label="From" id="ac_from" type="datetime-local" value={accessForm.data.effective_from} onChange={(v) => accessForm.setData('effective_from', v)} />
+                                <Field label="Until" id="ac_until" type="datetime-local" required value={accessForm.data.effective_until} error={accessForm.errors.effective_until} onChange={(v) => accessForm.setData('effective_until', v)} />
+                                <Field label="Reason" id="ac_reason" className="md:col-span-2" required value={accessForm.data.reason} error={accessForm.errors.reason} onChange={(v) => accessForm.setData('reason', v)} />
+                            </>
+                        )}
+                    </form>
+                </Section>
+            )}
+
+            {/* Gates */}
+            <Section title="Gates" actions={editable && <Button size="sm" variant="outline" onClick={() => startGateEdit(null)}>New gate</Button>}>
+                <Table head={['', 'Gate', 'Type', 'Location', 'Status', 'Devices / staff', '']} empty={gates.length === 0}>
+                    {gates.map((g, i) => (
+                        <tr key={g.id}>
+                            <td className="w-16">
+                                {editable && (
+                                    <div className="flex">
+                                        <button aria-label="Move up" onClick={() => move(i, -1)} className="p-1">
+                                            <ArrowUp className="size-3" />
+                                        </button>
+                                        <button aria-label="Move down" onClick={() => move(i, 1)} className="p-1">
+                                            <ArrowDown className="size-3" />
+                                        </button>
+                                    </div>
+                                )}
+                            </td>
+                            <td>
+                                <span className="font-mono font-semibold">{g.gate_code}</span> {g.name}
+                            </td>
+                            <td>{gateTypeLabel[g.gate_type] ?? g.gate_type}</td>
+                            <td className="text-muted-foreground">{g.location_description}</td>
+                            <td>
+                                <StatusBadge status={g.status} />
+                            </td>
+                            <td className="text-xs">
+                                {g.assignments.length === 0
+                                    ? '—'
+                                    : g.assignments.map((a) => (
+                                          <div key={a.id}>
+                                              {a.device?.name} {a.staff && `· ${a.staff.name}`}
+                                          </div>
+                                      ))}
+                            </td>
+                            <td className="text-right">
+                                {editable && (
+                                    <Button size="sm" variant="ghost" onClick={() => startGateEdit(g)}>
+                                        Edit
+                                    </Button>
+                                )}
+                            </td>
+                        </tr>
+                    ))}
+                </Table>
+                {editable && (editingGate !== null || gateForm.isDirty) && (
+                    <form onSubmit={saveGate} className="bg-muted/40 mt-4 grid gap-3 rounded-lg p-3 md:grid-cols-3">
+                        <Field label="Gate number / code" id="g_code" required value={gateForm.data.gate_code} error={gateForm.errors.gate_code} onChange={(v) => gateForm.setData('gate_code', v)} />
+                        <Field label="Display name" id="g_name" required value={gateForm.data.name} error={gateForm.errors.name} onChange={(v) => gateForm.setData('name', v)} />
+                        <Field label="Type" id="g_type">
+                            <NativeSelect id="g_type" value={gateForm.data.gate_type} onChange={(v) => gateForm.setData('gate_type', v)} options={gateTypes.map((t) => ({ value: t, label: gateTypeLabel[t] ?? t }))} />
+                        </Field>
+                        <Field label="Location / description" id="g_loc" value={gateForm.data.location_description} onChange={(v) => gateForm.setData('location_description', v)} />
+                        <Field label="Zone" id="g_zone">
+                            <NativeSelect id="g_zone" value={gateForm.data.venue_zone_id} onChange={(v) => gateForm.setData('venue_zone_id', v)} options={zoneOptions} placeholder="—" />
+                        </Field>
+                        <Field label="Status" id="g_status" hint="Inactive gates reject all scans.">
+                            <NativeSelect id="g_status" value={gateForm.data.status} onChange={(v) => gateForm.setData('status', v)} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+                        </Field>
+                        <div className="flex gap-2 md:col-span-3">
+                            <Button disabled={gateForm.processing}>{editingGate ? 'Save gate' : 'Create gate'}</Button>
+                            <Button type="button" variant="ghost" onClick={() => { startGateEdit(null); gateForm.reset(); }}>
+                                Cancel
+                            </Button>
+                        </div>
+                    </form>
+                )}
+            </Section>
+
+            {/* Ticket types */}
+            <Section title="Ticket types" description="Each type issues tickets into a default seat group. The walk-in type is used by the kiosk.">
+                <Table head={['Code', 'Name', 'Default seat group', 'Walk-in', 'Re-entry', 'Max per registration', '']} empty={ticketTypes.length === 0}>
+                    {ticketTypes.map((t) => (
+                        <tr key={t.id}>
+                            <td className="font-mono">{t.code}</td>
+                            <td>{t.name}</td>
+                            <td>{t.default_seat_group?.name}</td>
+                            <td>{t.is_walkin ? 'yes' : ''}</td>
+                            <td>{t.reentry_allowed === null ? 'event default' : t.reentry_allowed ? 'allowed' : 'not allowed'}</td>
+                            <td>{t.max_per_registration}</td>
+                            <td className="text-right">
+                                {editable && (
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => {
+                                            setEditingType(t);
+                                            typeForm.setData({
+                                                code: t.code,
+                                                name: t.name,
+                                                default_seat_group_id: t.default_seat_group_id ?? '',
+                                                is_walkin: t.is_walkin,
+                                                reentry_allowed: t.reentry_allowed === null ? '' : t.reentry_allowed ? '1' : '0',
+                                                max_per_registration: t.max_per_registration,
+                                            });
+                                        }}
+                                    >
+                                        Edit
+                                    </Button>
+                                )}
+                            </td>
+                        </tr>
+                    ))}
+                </Table>
+                {editable && (
+                    <form onSubmit={saveType} className="mt-4 grid gap-3 md:grid-cols-6">
+                        <Field label="Code" id="tt_code" required value={typeForm.data.code} error={typeForm.errors.code} onChange={(v) => typeForm.setData('code', v)} />
+                        <Field label="Name" id="tt_name" required value={typeForm.data.name} error={typeForm.errors.name} onChange={(v) => typeForm.setData('name', v)} />
+                        <Field label="Default seat group" id="tt_sg" error={typeForm.errors.default_seat_group_id}>
+                            <NativeSelect id="tt_sg" value={typeForm.data.default_seat_group_id} onChange={(v) => typeForm.setData('default_seat_group_id', v)} options={seatGroups.map((g) => ({ value: g.id, label: g.name }))} placeholder="Choose…" />
+                        </Field>
+                        <Field label="Re-entry" id="tt_re">
+                            <NativeSelect
+                                id="tt_re"
+                                value={typeForm.data.reentry_allowed}
+                                onChange={(v) => typeForm.setData('reentry_allowed', v as '' | '1' | '0')}
+                                options={[{ value: '', label: 'Event default' }, { value: '1', label: 'Allowed' }, { value: '0', label: 'Not allowed' }]}
+                            />
+                        </Field>
+                        <Field label="Max / registration" id="tt_max" type="number" value={typeForm.data.max_per_registration} onChange={(v) => typeForm.setData('max_per_registration', Number(v))} />
+                        <div className="flex flex-col justify-end gap-2">
+                            <CheckboxField id="tt_walkin" label="Walk-in type" checked={typeForm.data.is_walkin} onChange={(v) => typeForm.setData('is_walkin', v)} />
+                            <Button disabled={typeForm.processing}>{editingType ? 'Save type' : 'Add type'}</Button>
+                        </div>
+                    </form>
+                )}
+            </Section>
+        </EventLayout>
+    );
+}

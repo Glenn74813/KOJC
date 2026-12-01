@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Ticket – {{ $ticket->event->name }}</title>
+<style>
+body { font-family: system-ui, sans-serif; margin: 0; background: #0f172a; color: #f8fafc; }
+.card { max-width: 380px; margin: 16px auto; background: #fff; color: #111; border-radius: 16px; padding: 20px; text-align: center; }
+.qr svg { width: 100%; height: auto; }
+.label { color: #64748b; font-size: 12px; text-transform: uppercase; margin-top: 10px; }
+.value { font-size: 20px; font-weight: 700; }
+.status { padding: 8px; border-radius: 8px; background: #fee2e2; color: #991b1b; font-weight: 700; }
+.tip { font-size: 13px; color: #475569; margin-top: 14px; }
+</style></head><body>
+<div class="card">
+  <div style="font-weight:700; font-size:18px">{{ $ticket->event->name }}</div>
+  <div style="color:#64748b">{{ $ticket->event->starts_at->timezone($tz)->format('D, M j, Y g:i A') }}</div>
+  @if ($ticket->status !== 'active')
+    <p class="status">This ticket is {{ strtoupper($ticket->status) }} and will not be admitted.</p>
+  @else
+    <div class="qr">{!! $qrSvg !!}</div>
+  @endif
+  <div class="value" style="margin-top:6px">{{ $ticket->attendee->first_name }} {{ $ticket->attendee->last_name }}</div>
+  <div class="label">Seat group</div><div class="value">{{ $ticket->seatGroup->name }}</div>
+  @if ($ticket->assignedGate)<div class="label">Enter at</div><div class="value">{{ $ticket->assignedGate->gate_code }} – {{ $ticket->assignedGate->name }}</div>@endif
+  <div class="label">Ticket code</div><div style="font-family: monospace; font-size: 18px">{{ $ticket->short_code }}</div>
+  <p class="tip">Take a screenshot now — mobile data may not work inside the arena.</p>
+</div>
+</body></html>

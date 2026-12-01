@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\Syncable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Venue extends Model
+{
+    use HasFactory, Syncable;
+
+    protected $guarded = [];
+
+    public function zones()
+    {
+        return $this->hasMany(VenueZone::class);
+    }
+
+    public function events()
+    {
+        return $this->hasMany(Event::class);
+    }
+}

@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Http\Controllers\Public;
+
+use App\Actions\Registration\RegisterAttendees;
+use App\Exceptions\CapacityExceeded;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Public\PublicRegistrationRequest;
+use App\Jobs\DeliverTicketCredential;
+use App\Models\Attendee;
+use App\Models\Event;
+use App\Models\Registration;
+use App\Models\Ticket;
+use App\Services\Credentials\QrImage;
+use App\Support\BlindIndex;
+use App\Support\PhoneNumber;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
+use Inertia\Inertia;
+
+class PublicRegistrationController extends Controller
+{
+    public function home()
+    {
+        return Inertia::render('public/home', [
+            'events' => Event::whereIn('status', ['registration_open', 'registration_closed', 'live'])->orderBy('starts_at')
+                ->get(['id', 'name', 'slug', 'starts_at', 'status', 'registration_closes_at'])
+                ->map(fn ($e) => $e->toArray() + ['open' => $e->isRegistrationOpen()]),
+        ]);
+    }
+
+    public function show(Event $event)
+    {
+        $form = $event->forms()->where('status', 'active')->with('fields')->first();
+
+        return Inertia::render('public/register', [
+            'event' => $event->only(['name', 'slug', 'description', 'starts_at', 'ends_at', 'registration_closes_at']) + ['venue' => $event->venue?->name],
+            'open' => $form !== null && $event->isRegistrationOpen(),
+            'form' => $form?->only(['max_group_size', 'email_required', 'consent_text', 'consent_version', 'requires_approval']),
+            'fields' => $form?->fields->map->only(['key', 'label', 'type', 'options', 'is_required', 'applies_to']) ?? [],
+        ]);
+    }
+
+    public function store(PublicRegistrationRequest $request, Event $event, RegisterAttendees $register)
+    {
+        abort_unless($event->isRegistrationOpen(), 403, 'Registration is closed.');
+        try {
+            $registration = $register->handle($event, $request->form(), $request->validated(), 'online', $request->ip());
+        } catch (CapacityExceeded $e) {
+            return back()->withErrors(['leader.first_name' => $e->getMessage()]);
+        }
+
+        return redirect(URL::signedRoute('public.done', ['event' => $event->slug, 'registration' => $registration->reference_code]));
+    }
+
+    public function done(Request $request, Event $event, string $registration)
+    {
+        $reg = Registration::where('event_id', $event->id)->where('reference_code', $registration)->firstOrFail();
+
+        return Inertia::render('public/done', [
+            'event' => $event->only(['name', 'slug', 'starts_at']),
+            'reference' => $reg->reference_code,
+            'status' => $reg->status,
+            'tickets' => $reg->status === 'approved'
+                ? $reg->tickets()->with('attendee:id,first_name,last_name')->get()->map(fn ($t) => [
+                    'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
+                    'url' => URL::signedRoute('tickets.public', ['ticket' => $t->id]),
+                ])
+                : [],
+        ]);
+    }
+
+    public function resendForm(Event $event)
+    {
+        return Inertia::render('public/resend', ['event' => $event->only(['name', 'slug'])]);
+    }
+
+    /** Always answers the same way so it cannot be used to discover who registered. */
+    public function resend(Request $request, Event $event)
+    {
+        $data = $request->validate(['contact' => ['required', 'string', 'max:190']]);
+        $contact = trim($data['contact']);
+        $query = Attendee::where('event_id', $event->id);
+        if (str_contains($contact, '@')) {
+            $query->where('email_bidx', BlindIndex::email($contact));
+        } elseif (PhoneNumber::isValid($contact)) {
+            $query->where('phone_bidx', BlindIndex::phone($contact));
+        } else {
+            $query->whereRaw('1 = 0');
+        }
+        $channel = str_contains($contact, '@') ? 'email' : 'sms';
+        foreach ($query->with('tickets')->limit(5)->get() as $attendee) {
+            foreach ($attendee->tickets->where('status', 'active') as $ticket) {
+                DeliverTicketCredential::queueFor($ticket->setRelation('attendee', $attendee), [$channel]);
+            }
+        }
+
+        return back()->with('success', 'If that contact is registered, we have re-sent the ticket(s).');
+    }
+
+    /** Signed link sent by SMS/email: shows the QR. */
+    public function ticket(Ticket $ticket)
+    {
+        $ticket->load('attendee', 'event', 'seatGroup', 'assignedGate');
+
+        return response()->view('public.ticket', [
+            'ticket' => $ticket,
+            'qrSvg' => QrImage::svg($ticket->qr_payload),
+            'tz' => config('ems.display_timezone'),
+        ])->header('X-Robots-Tag', 'noindex')->header('Cache-Control', 'private, max-age=86400');
+    }
+}
