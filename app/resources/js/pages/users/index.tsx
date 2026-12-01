@@ -27,7 +27,11 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
         setEditing(u);
         setOpen(true);
         form.clearErrors();
-        form.setData(u ? { name: u.name, email: u.email, phone: u.phone ?? '', status: u.status, roles: u.roles, password: '', scanner_pin: '' } : { name: '', email: '', phone: '', status: 'active', roles: [], password: '', scanner_pin: '' });
+        form.setData(
+            u
+                ? { name: u.name, email: u.email, phone: u.phone ?? '', status: u.status, roles: u.roles, password: '', scanner_pin: '' }
+                : { name: '', email: '', phone: '', status: 'active', roles: [], password: '', scanner_pin: '' },
+        );
     };
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -37,16 +41,55 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
     };
 
     return (
-        <ConfigLayout title="Users" description="Staff accounts, their roles and scanner override PINs." actions={<Button onClick={() => start(null)}>New user</Button>}>
+        <ConfigLayout
+            title="Users"
+            description="Staff accounts, their roles and scanner override PINs."
+            actions={<Button onClick={() => start(null)}>New user</Button>}
+        >
             {open && (
                 <Section title={editing ? `Edit ${editing.name}` : 'New staff account'}>
                     <form onSubmit={submit} className="grid gap-4 md:grid-cols-3">
-                        <Field label="Name" id="u_name" required value={form.data.name} error={form.errors.name} onChange={(v) => form.setData('name', v)} />
-                        <Field label="Email (login)" id="u_email" required value={form.data.email} error={form.errors.email} onChange={(v) => form.setData('email', v)} />
-                        <Field label="Phone" id="u_phone" value={form.data.phone} error={form.errors.phone} onChange={(v) => form.setData('phone', v)} />
-                        <Field label={editing ? 'New password (leave blank to keep)' : 'Password'} id="u_pw" type="password" value={form.data.password} error={form.errors.password} onChange={(v) => form.setData('password', v)} />
+                        <Field
+                            label="Name"
+                            id="u_name"
+                            required
+                            value={form.data.name}
+                            error={form.errors.name}
+                            onChange={(v) => form.setData('name', v)}
+                        />
+                        <Field
+                            label="Email (login)"
+                            id="u_email"
+                            required
+                            value={form.data.email}
+                            error={form.errors.email}
+                            onChange={(v) => form.setData('email', v)}
+                        />
+                        <Field
+                            label="Phone"
+                            id="u_phone"
+                            value={form.data.phone}
+                            error={form.errors.phone}
+                            onChange={(v) => form.setData('phone', v)}
+                        />
+                        <Field
+                            label={editing ? 'New password (leave blank to keep)' : 'Password'}
+                            id="u_pw"
+                            type="password"
+                            value={form.data.password}
+                            error={form.errors.password}
+                            onChange={(v) => form.setData('password', v)}
+                        />
                         <Field label="Status" id="u_status">
-                            <NativeSelect id="u_status" value={form.data.status} onChange={(v) => form.setData('status', v)} options={[{ value: 'active', label: 'Active' }, { value: 'disabled', label: 'Disabled (cannot log in)' }]} />
+                            <NativeSelect
+                                id="u_status"
+                                value={form.data.status}
+                                onChange={(v) => form.setData('status', v)}
+                                options={[
+                                    { value: 'active', label: 'Active' },
+                                    { value: 'disabled', label: 'Disabled (cannot log in)' },
+                                ]}
+                            />
                         </Field>
                         <Field
                             label="Scanner override PIN (6–8 digits)"
@@ -55,7 +98,11 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
                             value={form.data.scanner_pin}
                             error={form.errors.scanner_pin}
                             onChange={(v) => form.setData('scanner_pin', v)}
-                            hint={editing?.has_pin ? 'A PIN is set. Enter a new one to change it.' : 'Gate Supervisors need a PIN to authorize overrides offline.'}
+                            hint={
+                                editing?.has_pin
+                                    ? 'A PIN is set. Enter a new one to change it.'
+                                    : 'Gate Supervisors need a PIN to authorize overrides offline.'
+                            }
                         />
                         <fieldset className="md:col-span-3">
                             <legend className="mb-1 text-sm font-medium">Roles</legend>
@@ -65,13 +112,24 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
                                         <input
                                             type="checkbox"
                                             checked={form.data.roles.includes(r)}
-                                            onChange={(e) => form.setData('roles', e.target.checked ? [...form.data.roles, r] : form.data.roles.filter((x) => x !== r))}
+                                            onChange={(e) =>
+                                                form.setData(
+                                                    'roles',
+                                                    e.target.checked ? [...form.data.roles, r] : form.data.roles.filter((x) => x !== r),
+                                                )
+                                            }
                                         />
                                         {r}
                                     </label>
                                 ))}
                             </div>
-                            {form.errors.roles && <p className="text-sm text-red-600">{form.errors.roles}</p>}
+                            {Object.entries(form.errors)
+                                .filter(([k]) => k === 'roles' || k.startsWith('roles.'))
+                                .map(([k, m]) => (
+                                    <p key={k} className="text-sm text-red-600">
+                                        {m}
+                                    </p>
+                                ))}
                         </fieldset>
                         <div className="flex gap-2 md:col-span-3">
                             <Button disabled={form.processing}>Save</Button>

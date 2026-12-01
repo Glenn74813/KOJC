@@ -3,7 +3,7 @@ import { PageShell } from '@/components/ems/event-layout';
 import { Field, NativeSelect } from '@/components/ems/field';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
-import { fmtDate, n, useTz } from '@/lib/ems';
+import { askReason, fmtDate, n, useTz } from '@/lib/ems';
 import { router, useForm } from '@inertiajs/react';
 
 interface Props {
@@ -28,15 +28,39 @@ interface Props {
         force_sync_requested_at: string | null;
         gate: { id: string; label: string } | null;
         staff: string | null;
+        staff_id: string | null;
         flags: string[];
         event: { id: string; name: string } | null;
     };
-    assignments: { id: string; status: string; effective_from: string; effective_until: string | null; event: { name: string } | null; gate: { gate_code: string; name: string } | null; staff: { name: string } | null }[];
-    history: { id: string; from_status: string | null; to_status: string; reason: string | null; created_at: string; actor: { name: string } | null }[];
-    credentials: { id: string; scopes: string[]; issued_at: string; expires_at: string; last_used_at: string | null; revoked_at: string | null; revoke_reason: string | null }[];
+    assignments: {
+        id: string;
+        status: string;
+        effective_from: string;
+        effective_until: string | null;
+        event: { name: string } | null;
+        gate: { gate_code: string; name: string } | null;
+        staff: { name: string } | null;
+    }[];
+    history: {
+        id: string;
+        from_status: string | null;
+        to_status: string;
+        reason: string | null;
+        created_at: string;
+        actor: { name: string } | null;
+    }[];
+    credentials: {
+        id: string;
+        scopes: string[];
+        issued_at: string;
+        expires_at: string;
+        last_used_at: string | null;
+        revoked_at: string | null;
+        revoke_reason: string | null;
+    }[];
     audit: { id: string; action: string; reason: string | null; created_at: string }[];
     scanStats: Record<string, number>;
-    gates: { id: string; gate_code: string; name: string }[];
+    gates: { id: string; event_id: string; gate_code: string; name: string; status: string }[];
     events: { id: string; name: string }[];
     staff: { id: string; name: string }[];
     canManage: boolean;
@@ -44,9 +68,10 @@ interface Props {
 
 export default function DeviceShow({ device: d, assignments, history, credentials, audit, scanStats, gates, events, staff, canManage }: Props) {
     const tz = useTz();
-    const assign = useForm({ event_id: d.event?.id ?? '', gate_id: d.gate?.id ?? '', staff_user_id: '', reason: '' });
+    const assign = useForm({ event_id: d.event?.id ?? '', gate_id: d.gate?.id ?? '', staff_user_id: d.staff_id ?? '', reason: '' });
+    const eventGates = gates.filter((g) => g.event_id === assign.data.event_id);
     const setStatus = (status: string) => {
-        const reason = status === 'active' ? '' : window.prompt(`Mark device ${status}. Reason (required):`);
+        const reason = status === 'active' ? '' : askReason(`Mark this device ${status}.`);
         if (status !== 'active' && !reason) return;
         router.put(`/devices/${d.id}/status`, { status, reason }, { preserveScroll: true });
     };
@@ -55,7 +80,12 @@ export default function DeviceShow({ device: d, assignments, history, credential
         <PageShell
             title={d.name}
             breadcrumbs={[
-                ...(d.event ? [{ title: d.event.name, href: `/events/${d.event.id}` }, { title: 'Devices', href: `/events/${d.event.id}/devices` }] : []),
+                ...(d.event
+                    ? [
+                          { title: d.event.name, href: `/events/${d.event.id}` },
+                          { title: 'Devices', href: `/events/${d.event.id}/devices` },
+                      ]
+                    : []),
                 { title: d.name, href: '#' },
             ]}
             actions={
@@ -110,7 +140,8 @@ export default function DeviceShow({ device: d, assignments, history, credential
                     <Info label="Browser" value={<span className="text-xs">{d.user_agent ?? 'unavailable'}</span>} />
                 </dl>
                 <p className="text-muted-foreground mt-3 text-xs">
-                    Remote actions take effect when the phone next connects. A disconnected phone keeps scanning until its lease expires — see docs/offline-risk.md.
+                    Remote actions take effect when the phone next connects. A disconnected phone keeps scanning until its lease expires — see
+                    docs/offline-risk.md.
                 </p>
             </Section>
 
@@ -124,15 +155,47 @@ export default function DeviceShow({ device: d, assignments, history, credential
                         }}
                     >
                         <Field label="Event" id="as_event" error={assign.errors.event_id}>
-                            <NativeSelect id="as_event" value={assign.data.event_id} onChange={(v) => assign.setData('event_id', v)} options={events.map((e) => ({ value: e.id, label: e.name }))} placeholder="Choose…" />
+                            <NativeSelect
+                                id="as_event"
+                                value={assign.data.event_id}
+                                onChange={(v) => assign.setData((f) => ({ ...f, event_id: v, gate_id: '' }))}
+                                options={events.map((e) => ({ value: e.id, label: e.name }))}
+                                placeholder="Choose…"
+                            />
                         </Field>
-                        <Field label="Gate" id="as_gate" error={assign.errors.gate_id}>
-                            <NativeSelect id="as_gate" value={assign.data.gate_id} onChange={(v) => assign.setData('gate_id', v)} options={gates.map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))} placeholder="No gate" />
+                        <Field
+                            label="Gate"
+                            id="as_gate"
+                            error={assign.errors.gate_id}
+                            hint={assign.data.event_id && eventGates.length === 0 ? 'This event has no gates yet (Gates & seat groups).' : undefined}
+                        >
+                            <NativeSelect
+                                id="as_gate"
+                                value={assign.data.gate_id}
+                                onChange={(v) => assign.setData('gate_id', v)}
+                                options={eventGates.map((g) => ({
+                                    value: g.id,
+                                    label: `${g.gate_code} – ${g.name}${g.status !== 'active' ? ' (inactive)' : ''}`,
+                                }))}
+                                placeholder="No gate"
+                            />
                         </Field>
-                        <Field label="Operator" id="as_staff">
-                            <NativeSelect id="as_staff" value={assign.data.staff_user_id} onChange={(v) => assign.setData('staff_user_id', v)} options={staff.map((s) => ({ value: s.id, label: s.name }))} placeholder="—" />
+                        <Field label="Operator" id="as_staff" error={assign.errors.staff_user_id}>
+                            <NativeSelect
+                                id="as_staff"
+                                value={assign.data.staff_user_id}
+                                onChange={(v) => assign.setData('staff_user_id', v)}
+                                options={staff.map((s) => ({ value: s.id, label: s.name }))}
+                                placeholder="—"
+                            />
                         </Field>
-                        <Field label="Reason" id="as_reason" value={assign.data.reason} onChange={(v) => assign.setData('reason', v)} />
+                        <Field
+                            label="Reason"
+                            id="as_reason"
+                            value={assign.data.reason}
+                            error={assign.errors.reason}
+                            onChange={(v) => assign.setData('reason', v)}
+                        />
                         <Button disabled={assign.processing}>Save assignment</Button>
                     </form>
                 </Section>

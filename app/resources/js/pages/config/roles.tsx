@@ -30,7 +30,15 @@ export default function Roles({ permissions, roles }: Props) {
                                     <td className="px-2 py-1.5 font-mono text-xs">{p}</td>
                                     {roles.map((r) => (
                                         <td key={r.name} className="px-2 py-1.5 text-center">
-                                            {r.permissions.includes(p) ? <span className="text-primary font-bold" aria-label="yes">✓</span> : <span className="text-muted-foreground" aria-label="no">·</span>}
+                                            {r.permissions.includes(p) ? (
+                                                <span className="text-primary font-bold" aria-label="yes">
+                                                    ✓
+                                                </span>
+                                            ) : (
+                                                <span className="text-muted-foreground" aria-label="no">
+                                                    ·
+                                                </span>
+                                            )}
                                         </td>
                                     ))}
                                 </tr>

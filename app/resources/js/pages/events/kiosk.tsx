@@ -22,17 +22,24 @@ interface Props {
     seatGroups: { id: string; name: string; capacity: number; allocated_count: number }[];
     printer: { host?: string; port?: number } | null;
     canSign: boolean;
+    hasWalkinType: boolean;
     last: { ticket_id: string; short_code: string; name: string; printed: true | string | null } | null;
     ticket: ShownTicket | null;
     recent: { id: string; short_code: string; name: string; seat_group: string; issued_at: string; status: string }[];
 }
 
 /** Fast walk-in registration for staff at on-site kiosks. Minimal fields, big buttons. */
-export default function Kiosk({ event, seatGroups, printer, canSign, last, ticket, recent }: Props) {
+export default function Kiosk({ event, seatGroups, printer, canSign, hasWalkinType, last, ticket, recent }: Props) {
     const can = useCan();
     const tz = useTz();
     const first = useRef<HTMLInputElement>(null);
-    const form = useForm({ first_name: '', last_name: '', phone: '', seat_group_id: seatGroups[0]?.id ?? '', print: printer?.host ? 'escpos' : 'none' });
+    const form = useForm({
+        first_name: '',
+        last_name: '',
+        phone: '',
+        seat_group_id: seatGroups[0]?.id ?? '',
+        print: printer?.host ? 'escpos' : 'none',
+    });
     const base = `/events/${event.id}/kiosk`;
     const printHtml = (id: string) => window.open(`${base}/tickets/${id}/print?mode=html`, '_blank', 'width=420,height=760');
 
@@ -67,10 +74,24 @@ export default function Kiosk({ event, seatGroups, printer, canSign, last, ticke
                             />
                         </Field>
                         <Field label="Last name" id="k_ln" required error={form.errors.last_name}>
-                            <input id="k_ln" className="border-input h-14 rounded-md border bg-transparent px-3 text-xl" value={form.data.last_name} onChange={(e) => form.setData('last_name', e.target.value)} autoComplete="off" required />
+                            <input
+                                id="k_ln"
+                                className="border-input h-14 rounded-md border bg-transparent px-3 text-xl"
+                                value={form.data.last_name}
+                                onChange={(e) => form.setData('last_name', e.target.value)}
+                                autoComplete="off"
+                                required
+                            />
                         </Field>
                         <Field label="Mobile (optional)" id="k_ph" error={form.errors.phone}>
-                            <input id="k_ph" inputMode="tel" className="border-input h-14 rounded-md border bg-transparent px-3 text-xl" value={form.data.phone} onChange={(e) => form.setData('phone', e.target.value)} placeholder="09XXXXXXXXX" />
+                            <input
+                                id="k_ph"
+                                inputMode="tel"
+                                className="border-input h-14 rounded-md border bg-transparent px-3 text-xl"
+                                value={form.data.phone}
+                                onChange={(e) => form.setData('phone', e.target.value)}
+                                placeholder="09XXXXXXXXX"
+                            />
                         </Field>
                         <Field label="Seat group" id="k_sg" error={form.errors.seat_group_id}>
                             <NativeSelect
@@ -81,19 +102,39 @@ export default function Kiosk({ event, seatGroups, printer, canSign, last, ticke
                                 options={seatGroups.map((s) => ({ value: s.id, label: `${s.name} — ${n(s.capacity - s.allocated_count)} left` }))}
                             />
                         </Field>
-                        <Button className="h-14 text-lg md:col-span-2" disabled={form.processing || !canSign || seatGroups.length === 0}>
+                        <Button
+                            className="h-14 text-lg md:col-span-2"
+                            disabled={form.processing || !canSign || !hasWalkinType || seatGroups.length === 0}
+                        >
                             Issue walk-in ticket {form.data.print === 'escpos' ? '& print' : ''}
                         </Button>
-                        {seatGroups.length === 0 && <p className="text-sm text-amber-700 md:col-span-2">No seat group has free walk-in places. Enable walk-ins under Gates & seat groups.</p>}
+                        {!hasWalkinType && (
+                            <p className="text-sm text-amber-700 md:col-span-2">
+                                No walk-in ticket type yet. Add one under{' '}
+                                <a href={`/events/${event.id}/setup`} className="underline">
+                                    Gates &amp; seat groups → Ticket types
+                                </a>{' '}
+                                and tick "Walk-in type".
+                            </p>
+                        )}
+                        {seatGroups.length === 0 && (
+                            <p className="text-sm text-amber-700 md:col-span-2">
+                                No seat group has free walk-in places. Enable walk-ins under Gates & seat groups.
+                            </p>
+                        )}
                     </form>
                 </Section>
 
                 {/* The ticket, large enough to scan straight from the screen */}
                 {ticket && (
-                    <section className="flex w-full flex-col items-center rounded-xl border-2 border-t-8 border-[#0800b5] border-t-[#fdfb02] bg-white p-4 text-center text-black xl:w-96" aria-label="Walk-in ticket">
+                    <section
+                        className="flex w-full flex-col items-center rounded-xl border-2 border-t-8 border-[#0800b5] border-t-[#fdfb02] bg-white p-4 text-center text-black xl:w-96"
+                        aria-label="Walk-in ticket"
+                    >
                         {last?.ticket_id === ticket.id && (
                             <p className="mb-2 w-full rounded bg-emerald-100 px-2 py-1 text-sm text-emerald-900">
-                                Ticket issued{last.printed === true ? ' and printed' : ''}.{typeof last.printed === 'string' && <span className="block text-xs">{last.printed}</span>}
+                                Ticket issued{last.printed === true ? ' and printed' : ''}.
+                                {typeof last.printed === 'string' && <span className="block text-xs">{last.printed}</span>}
                             </p>
                         )}
                         <img src="/kjc-logo.png" alt="KJC" className="size-12" />

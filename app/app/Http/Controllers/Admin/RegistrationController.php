@@ -9,11 +9,13 @@ use App\Exceptions\CapacityExceeded;
 use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Registration;
+use App\Models\TicketType;
 use App\Services\AuditLogger;
 use App\Support\BlindIndex;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class RegistrationController extends Controller
@@ -54,6 +56,7 @@ class RegistrationController extends Controller
             'event' => $event->only(['id', 'name', 'slug']),
             'registrations' => $query->paginate(25)->withQueryString(),
             'filters' => ['q' => $search, 'status' => $status],
+            'canRegister' => $this->defaultTicketType($event) !== null,
             'counts' => Registration::where('event_id', $event->id)->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
         ]);
     }
@@ -105,9 +108,15 @@ class RegistrationController extends Controller
             }],
             'email' => ['nullable', 'email', 'max:190'],
         ]);
+        if (! $this->defaultTicketType($event)) {
+            return back()->with('error', 'Add a ticket type (with a seat group) under Gates & seat groups first.');
+        }
         try {
             $registration = $register->handle($event, $event->forms()->first(), ['leader' => $data, 'consent' => true], 'admin', $request->ip(), autoApprove: true);
-        } catch (CapacityExceeded $e) {
+        } catch (ValidationException $e) {
+            // RegisterAttendees reports under "leader.*"; this form's fields have no prefix.
+            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn ($m, $k) => [str_replace('leader.', '', $k) => $m])->all());
+        } catch (CapacityExceeded|\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -119,7 +128,7 @@ class RegistrationController extends Controller
         $this->guard($request, $event, $registration);
         try {
             $status = $approve->handle($registration);
-        } catch (CapacityExceeded $e) {
+        } catch (CapacityExceeded|\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
 
@@ -148,6 +157,12 @@ class RegistrationController extends Controller
         $n = $manage->promoteWaitlist($event);
 
         return back()->with('success', $n ? "{$n} waitlisted registration(s) approved." : 'No waitlisted registration fits the remaining capacity.');
+    }
+
+    private function defaultTicketType(Event $event): ?TicketType
+    {
+        return $event->forms()->first()?->ticketType
+            ?? TicketType::where('event_id', $event->id)->where('is_walkin', false)->whereNotNull('default_seat_group_id')->first();
     }
 
     private function guard(Request $request, Event $event, Registration $registration): void

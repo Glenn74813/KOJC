@@ -56,6 +56,7 @@ class DeviceHealth
             'force_sync_requested_at' => $d->force_sync_requested_at,
             'gate' => $a?->gate ? ['id' => $a->gate->id, 'label' => $a->gate->gate_code.' – '.$a->gate->name] : null,
             'staff' => $a?->staff?->name,
+            'staff_id' => $a?->staff_user_id,
             'flags' => self::flags($d, $eventConfigVersion),
         ];
     }

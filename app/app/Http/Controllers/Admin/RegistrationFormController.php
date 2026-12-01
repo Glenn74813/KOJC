@@ -22,10 +22,10 @@ class RegistrationFormController extends Controller
             'consent_text' => config('ems.registration.default_consent_text'),
             'max_group_size' => 1,
             'ticket_type_id' => $event->ticketTypes()->where('is_walkin', false)->value('id'),
-        ])->load('fields');
+        ])->fresh('fields'); // fresh(): include database defaults (status, consent_version, ...)
 
         return Inertia::render('events/form', [
-            'event' => $event->only(['id', 'name', 'slug']),
+            'event' => $event->only(['id', 'name', 'slug', 'status']),
             'form' => $form,
             'ticketTypes' => $event->ticketTypes()->where('is_walkin', false)->get(['id', 'name']),
             'fieldTypes' => RegistrationFormField::TYPES,

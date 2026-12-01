@@ -53,11 +53,23 @@ export default function Devices({ event, devices, invitations, gates, staff, can
     const attention = devices.filter((d) => d.flags.length > 0);
 
     return (
-        <EventLayout event={event} title="Devices" actions={<Button variant="outline" onClick={() => router.reload()}>Refresh</Button>}>
+        <EventLayout
+            event={event}
+            title="Devices"
+            actions={
+                <Button variant="outline" onClick={() => router.reload()}>
+                    Refresh
+                </Button>
+            }
+        >
             <div className="grid gap-3 sm:grid-cols-4">
                 <StatCard label="Registered phones" value={devices.length} />
                 <StatCard label="Need attention" value={attention.length} tone={attention.length ? 'warn' : 'good'} />
-                <StatCard label="Unsynced scans on phones" value={n(devices.reduce((s, d) => s + d.pending_queue_count, 0))} tone={devices.some((d) => d.pending_queue_count) ? 'warn' : undefined} />
+                <StatCard
+                    label="Unsynced scans on phones"
+                    value={n(devices.reduce((s, d) => s + d.pending_queue_count, 0))}
+                    tone={devices.some((d) => d.pending_queue_count) ? 'warn' : undefined}
+                />
                 <StatCard label="Current config version" value={event.config_version} sub="Phones below this are stale" />
             </div>
 
@@ -75,7 +87,10 @@ export default function Devices({ event, devices, invitations, gates, staff, can
             )}
 
             {canEnroll && (
-                <Section title="Enroll a phone" description="Creates a single-use, time-limited pairing code. Staff login alone never authorizes an unknown phone.">
+                <Section
+                    title="Enroll a phone"
+                    description="Creates a single-use, time-limited pairing code. Staff login alone never authorizes an unknown phone."
+                >
                     <form
                         className="ems-form grid gap-3 md:grid-cols-6"
                         onSubmit={(e) => {
@@ -83,16 +98,51 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                             invite.post(`${base}/invitations`, { preserveScroll: true });
                         }}
                     >
-                        <Field label="Device name" id="i_label" value={invite.data.label} onChange={(v) => invite.setData('label', v)} placeholder="Gate 1 – Lane 3" />
+                        <Field
+                            label="Device name"
+                            id="i_label"
+                            error={invite.errors.label}
+                            value={invite.data.label}
+                            onChange={(v) => invite.setData('label', v)}
+                            placeholder="Gate 1 – Lane 3"
+                        />
                         <Field label="Gate" id="i_gate" error={invite.errors.gate_id}>
-                            <NativeSelect id="i_gate" value={invite.data.gate_id} onChange={(v) => invite.setData('gate_id', v)} options={gates.map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))} placeholder="Assign later" />
+                            <NativeSelect
+                                id="i_gate"
+                                value={invite.data.gate_id}
+                                onChange={(v) => invite.setData('gate_id', v)}
+                                options={gates.map((g) => ({ value: g.id, label: `${g.gate_code} – ${g.name}` }))}
+                                placeholder="Assign later"
+                            />
                         </Field>
-                        <Field label="Operator" id="i_staff">
-                            <NativeSelect id="i_staff" value={invite.data.staff_user_id} onChange={(v) => invite.setData('staff_user_id', v)} options={staff.map((s) => ({ value: s.id, label: s.name }))} placeholder="—" />
+                        <Field label="Operator" id="i_staff" error={invite.errors.staff_user_id}>
+                            <NativeSelect
+                                id="i_staff"
+                                value={invite.data.staff_user_id}
+                                onChange={(v) => invite.setData('staff_user_id', v)}
+                                options={staff.map((s) => ({ value: s.id, label: s.name }))}
+                                placeholder="—"
+                            />
                         </Field>
-                        <Field label="Valid for (minutes)" id="i_ttl" type="number" value={invite.data.ttl_minutes} onChange={(v) => invite.setData('ttl_minutes', Number(v))} />
+                        <Field
+                            label="Valid for (minutes)"
+                            id="i_ttl"
+                            type="number"
+                            error={invite.errors.ttl_minutes}
+                            hint="5 to 1,440"
+                            value={invite.data.ttl_minutes}
+                            onChange={(v) => invite.setData('ttl_minutes', Number(v))}
+                        />
                         <Field label="Type" id="i_type">
-                            <NativeSelect id="i_type" value={invite.data.device_type} onChange={(v) => invite.setData('device_type', v)} options={[{ value: 'scanner', label: 'Scanner' }, { value: 'kiosk', label: 'Kiosk' }]} />
+                            <NativeSelect
+                                id="i_type"
+                                value={invite.data.device_type}
+                                onChange={(v) => invite.setData('device_type', v)}
+                                options={[
+                                    { value: 'scanner', label: 'Scanner' },
+                                    { value: 'kiosk', label: 'Kiosk' },
+                                ]}
+                            />
                         </Field>
                         <Button disabled={invite.processing}>Create pairing code</Button>
                     </form>
@@ -100,7 +150,10 @@ export default function Devices({ event, devices, invitations, gates, staff, can
             )}
 
             <Section title="Registered phones">
-                <Table head={['Device', 'Gate / operator', 'Status', 'Health', 'Battery', 'Queue', 'Tickets', 'Config', 'Last seen', 'Last sync']} empty={devices.length === 0}>
+                <Table
+                    head={['Device', 'Gate / operator', 'Status', 'Health', 'Battery', 'Queue', 'Tickets', 'Config', 'Last seen', 'Last sync']}
+                    empty={devices.length === 0}
+                >
                     {devices.map((d) => (
                         <tr key={d.id}>
                             <td>
@@ -150,7 +203,11 @@ export default function Devices({ event, devices, invitations, gates, staff, can
                             <td>{fmtDate(i.expires_at, tz)}</td>
                             <td className="text-right">
                                 {i.state === 'open' && canEnroll && (
-                                    <Button size="sm" variant="ghost" onClick={() => router.delete(`${base}/invitations/${i.id}`, { preserveScroll: true })}>
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={() => router.delete(`${base}/invitations/${i.id}`, { preserveScroll: true })}
+                                    >
                                         Revoke
                                     </Button>
                                 )}

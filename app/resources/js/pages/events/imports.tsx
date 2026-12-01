@@ -3,6 +3,7 @@ import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, useTz } from '@/lib/ems';
 import { router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Batch {
     id: string;
@@ -17,19 +18,41 @@ interface Batch {
     report_path: string | null;
 }
 
-export default function Imports({ event, batches, columns, seatGroups, ticketTypes }: { event: { id: string; name: string }; batches: Batch[]; columns: string[]; seatGroups: string[]; ticketTypes: string[] }) {
+export default function Imports({
+    event,
+    batches,
+    columns,
+    seatGroups,
+    ticketTypes,
+}: {
+    event: { id: string; name: string };
+    batches: Batch[];
+    columns: string[];
+    seatGroups: string[];
+    ticketTypes: string[];
+}) {
     const tz = useTz();
     const upload = useForm<{ file: File | null }>({ file: null });
+    // Changing the key re-creates the file input, so its shown file name clears with the form.
+    const [pickerKey, setPickerKey] = useState(0);
     const base = `/events/${event.id}/imports`;
 
     return (
-        <EventLayout event={event} title="CSV import" actions={<Button variant="outline" onClick={() => router.reload()}>Refresh</Button>}>
+        <EventLayout
+            event={event}
+            title="CSV import"
+            actions={
+                <Button variant="outline" onClick={() => router.reload()}>
+                    Refresh
+                </Button>
+            }
+        >
             <Section
                 title="Upload attendees"
                 description={
                     <>
-                        Columns: <code className="text-xs">{columns.join(', ')}</code>. Rows with the same <code>group_ref</code> become one group (first row = leader).
-                        Seat group codes: {seatGroups.join(', ') || '—'}. Ticket type codes: {ticketTypes.join(', ') || '—'}.{' '}
+                        Columns: <code className="text-xs">{columns.join(', ')}</code>. Rows with the same <code>group_ref</code> become one group
+                        (first row = leader). Seat group codes: {seatGroups.join(', ') || '—'}. Ticket type codes: {ticketTypes.join(', ') || '—'}.{' '}
                         <a href="/imports/template.csv" className="underline">
                             Download template
                         </a>
@@ -40,14 +63,28 @@ export default function Imports({ event, batches, columns, seatGroups, ticketTyp
                     className="flex flex-wrap items-center gap-3"
                     onSubmit={(e) => {
                         e.preventDefault();
-                        upload.post(base, { forceFormData: true, onSuccess: () => upload.reset() });
+                        upload.post(base, {
+                            forceFormData: true,
+                            onSuccess: () => {
+                                upload.reset();
+                                setPickerKey((k) => k + 1);
+                            },
+                        });
                     }}
                 >
-                    <input type="file" accept=".csv,text/csv" onChange={(e) => upload.setData('file', e.target.files?.[0] ?? null)} className="text-sm" />
+                    <input
+                        key={pickerKey}
+                        type="file"
+                        accept=".csv,text/csv"
+                        onChange={(e) => upload.setData('file', e.target.files?.[0] ?? null)}
+                        className="text-sm"
+                    />
                     <Button disabled={!upload.data.file || upload.processing}>Upload & validate</Button>
                     {upload.errors.file && <span className="text-sm text-red-600">{upload.errors.file}</span>}
                 </form>
-                <p className="text-muted-foreground mt-2 text-xs">Step 1 validates every row and produces a report. Step 2 (Import) registers and tickets only the valid rows.</p>
+                <p className="text-muted-foreground mt-2 text-xs">
+                    Step 1 validates every row and produces a report. Step 2 (Import) registers and tickets only the valid rows.
+                </p>
             </Section>
             <Table head={['File', 'Uploaded', 'Status', 'Rows', 'Valid', 'Invalid', 'Imported', '']} empty={batches.length === 0}>
                 {batches.map((b) => (
@@ -60,7 +97,7 @@ export default function Imports({ event, batches, columns, seatGroups, ticketTyp
                         </td>
                         <td className="tabular-nums">{n(b.total_rows)}</td>
                         <td className="tabular-nums">{n(b.valid_rows)}</td>
-                        <td className="tabular-nums text-red-600">{n(b.invalid_rows)}</td>
+                        <td className="text-red-600 tabular-nums">{n(b.invalid_rows)}</td>
                         <td className="tabular-nums">{n(b.committed_rows)}</td>
                         <td className="text-right whitespace-nowrap">
                             {b.report_path && (
@@ -74,7 +111,10 @@ export default function Imports({ event, batches, columns, seatGroups, ticketTyp
                                 </a>
                             )}
                             {b.status === 'validated' && b.valid_rows > 0 && (
-                                <Button size="sm" onClick={() => confirm(`Import ${b.valid_rows} valid rows?`) && router.post(`${base}/${b.id}/commit`)}>
+                                <Button
+                                    size="sm"
+                                    onClick={() => confirm(`Import ${b.valid_rows} valid rows?`) && router.post(`${base}/${b.id}/commit`)}
+                                >
                                     Import {n(b.valid_rows)} rows
                                 </Button>
                             )}

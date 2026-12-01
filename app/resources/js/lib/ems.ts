@@ -59,3 +59,16 @@ export function useCan() {
 export function useTz() {
     return usePage<SharedData>().props.tz ?? 'Asia/Manila';
 }
+
+/**
+ * Ask for a mandatory reason. Re-asks when left blank (instead of silently doing nothing);
+ * returns null only when the user presses Cancel.
+ */
+export function askReason(question: string): string | null {
+    for (;;) {
+        const answer = window.prompt(`${question}\n\nReason (required, recorded in the audit log):`);
+        if (answer === null) return null;
+        if (answer.trim() !== '') return answer.trim();
+        window.alert('A reason is required.');
+    }
+}

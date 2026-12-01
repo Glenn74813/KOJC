@@ -1,7 +1,7 @@
 import EventLayout from '@/components/ems/event-layout';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
-import { fmtDate, useTz } from '@/lib/ems';
+import { askReason, fmtDate, useTz } from '@/lib/ems';
 import { router } from '@inertiajs/react';
 
 interface Ticket {
@@ -25,7 +25,19 @@ interface Attendee {
 }
 interface Props {
     event: { id: string; name: string };
-    registration: { id: string; reference_code: string; type: string; channel: string; status: string; waitlist_position: number | null; consent_at: string | null; consent_version: string | null; created_at: string; approved_at: string | null; rejected_reason: string | null };
+    registration: {
+        id: string;
+        reference_code: string;
+        type: string;
+        channel: string;
+        status: string;
+        waitlist_position: number | null;
+        consent_at: string | null;
+        consent_version: string | null;
+        created_at: string;
+        approved_at: string | null;
+        rejected_reason: string | null;
+    };
     fields: { key: string; label: string }[];
     attendees: Attendee[];
     seatGroups: { id: string; name: string }[];
@@ -38,7 +50,7 @@ export default function RegistrationShow({ event, registration: r, fields, atten
     const base = `/events/${event.id}`;
     const post = (url: string, data: Record<string, string | string[]> = {}) => router.post(url, data, { preserveScroll: true });
     const withReason = (label: string, cb: (reason: string) => void) => {
-        const reason = window.prompt(`${label} — reason (required, audited):`);
+        const reason = askReason(label);
         if (reason) cb(reason);
     };
 
@@ -49,14 +61,26 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                 actions={
                     canManage && (
                         <>
-                            {['pending', 'waitlisted'].includes(r.status) && <Button onClick={() => post(`${base}/registrations/${r.id}/approve`)}>Approve & issue tickets</Button>}
+                            {['pending', 'waitlisted'].includes(r.status) && (
+                                <Button onClick={() => post(`${base}/registrations/${r.id}/approve`)}>Approve & issue tickets</Button>
+                            )}
                             {r.status === 'pending' && (
-                                <Button variant="outline" onClick={() => withReason('Reject', (reason) => post(`${base}/registrations/${r.id}/reject`, { reason }))}>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => withReason('Reject', (reason) => post(`${base}/registrations/${r.id}/reject`, { reason }))}
+                                >
                                     Reject
                                 </Button>
                             )}
                             {!['cancelled', 'rejected'].includes(r.status) && (
-                                <Button variant="destructive" onClick={() => withReason('Cancel registration and all its tickets', (reason) => post(`${base}/registrations/${r.id}/cancel`, { reason }))}>
+                                <Button
+                                    variant="destructive"
+                                    onClick={() =>
+                                        withReason('Cancel registration and all its tickets', (reason) =>
+                                            post(`${base}/registrations/${r.id}/cancel`, { reason }),
+                                        )
+                                    }
+                                >
                                     Cancel
                                 </Button>
                             )}
@@ -130,21 +154,36 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                                     ))}
                                 </td>
                                 <td className="text-right whitespace-nowrap">
-                                    <a className="mr-2 text-xs underline" href={`${base}/tickets/${t.id}/pdf`}>
-                                        PDF
-                                    </a>
-                                    <a className="mr-2 text-xs underline" href={`${base}/tickets/${t.id}/pdf?format=badge`}>
-                                        Badge
-                                    </a>
-                                    <a className="mr-2 text-xs underline" href={`${base}/tickets/${t.id}/pdf?format=wristband`}>
-                                        Wristband
-                                    </a>
+                                    {canTickets && (
+                                        <>
+                                            <a className="mr-2 text-xs underline" href={`${base}/tickets/${t.id}/pdf`}>
+                                                PDF
+                                            </a>
+                                            <a className="mr-2 text-xs underline" href={`${base}/tickets/${t.id}/pdf?format=badge`}>
+                                                Badge
+                                            </a>
+                                            <a className="mr-2 text-xs underline" href={`${base}/tickets/${t.id}/pdf?format=wristband`}>
+                                                Wristband
+                                            </a>
+                                        </>
+                                    )}
                                     {canTickets && t.status === 'active' && (
                                         <>
-                                            <Button size="sm" variant="ghost" onClick={() => post(`${base}/tickets/${t.id}/resend`, { channels: ['sms', 'email'] })}>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() => post(`${base}/tickets/${t.id}/resend`, { channels: ['sms', 'email'] })}
+                                            >
                                                 Resend
                                             </Button>
-                                            <Button size="sm" variant="ghost" onClick={() => confirm('Issue a new QR? The old QR will stop working.') && post(`${base}/tickets/${t.id}/reissue`)}>
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    confirm('Issue a new QR? The old QR will stop working.') &&
+                                                    post(`${base}/tickets/${t.id}/reissue`)
+                                                }
+                                            >
                                                 Reissue
                                             </Button>
                                             <select
@@ -153,7 +192,10 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                                                 value=""
                                                 onChange={(e) => {
                                                     const sg = e.target.value;
-                                                    if (sg) withReason('Move to another seat group', (reason) => post(`${base}/tickets/${t.id}/move`, { seat_group_id: sg, reason }));
+                                                    if (sg)
+                                                        withReason('Move to another seat group', (reason) =>
+                                                            post(`${base}/tickets/${t.id}/move`, { seat_group_id: sg, reason }),
+                                                        );
                                                 }}
                                             >
                                                 <option value="">Move…</option>
@@ -171,7 +213,10 @@ export default function RegistrationShow({ event, registration: r, fields, atten
                                                 value=""
                                                 onChange={(e) => {
                                                     const status = e.target.value;
-                                                    if (status) withReason(`Mark ticket ${status}`, (reason) => post(`${base}/tickets/${t.id}/status`, { status, reason }));
+                                                    if (status)
+                                                        withReason(`Mark ticket ${status}`, (reason) =>
+                                                            post(`${base}/tickets/${t.id}/status`, { status, reason }),
+                                                        );
                                                 }}
                                             >
                                                 <option value="">Void…</option>

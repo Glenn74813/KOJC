@@ -91,7 +91,8 @@ class DeviceController extends Controller
             'audit' => AuditLog::where('device_id', $device->id)->orWhere(fn ($q) => $q->where('subject_type', 'ScannerDevice')->where('subject_id', $device->id))
                 ->latest('created_at')->limit(50)->get(['id', 'action', 'reason', 'user_id', 'created_at', 'new_values']),
             'scanStats' => \DB::table('checkin_events')->where('device_id', $device->id)->selectRaw('result_code, COUNT(*) as n')->groupBy('result_code')->pluck('n', 'result_code'),
-            'gates' => $event ? $event->gates()->get(['id', 'gate_code', 'name']) : [],
+            'gates' => EventGate::whereIn('event_id', Event::whereNotIn('status', ['archived', 'closed'])->select('id'))
+                ->orderBy('sort_order')->get(['id', 'event_id', 'gate_code', 'name', 'status']),
             'events' => Event::whereNotIn('status', ['archived', 'closed'])->get(['id', 'name']),
             'staff' => User::where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'canManage' => $request->user()->can('devices.manage'),

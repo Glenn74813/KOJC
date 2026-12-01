@@ -29,11 +29,13 @@ export default function Registrations({
     registrations,
     filters,
     counts,
+    canRegister,
 }: {
     event: { id: string; name: string };
     registrations: Paginated<Reg>;
     filters: { q: string; status: string | null };
     counts: Record<string, number>;
+    canRegister: boolean;
 }) {
     const tz = useTz();
     const can = useCan();
@@ -58,8 +60,20 @@ export default function Registrations({
                 )
             }
         >
-            {adding && (
-                <Section title="Manual registration" description="For help-desk / phone registrations. Tickets are issued immediately if capacity allows.">
+            {adding && !canRegister && (
+                <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                    Tickets can't be issued yet: add a ticket type with a default seat group under{' '}
+                    <a href={`/events/${event.id}/setup`} className="underline">
+                        Gates &amp; seat groups
+                    </a>{' '}
+                    first.
+                </p>
+            )}
+            {adding && canRegister && (
+                <Section
+                    title="Manual registration"
+                    description="For help-desk / phone registrations. Tickets are issued immediately if capacity allows."
+                >
                     <form
                         className="ems-form grid gap-3 md:grid-cols-5"
                         onSubmit={(e) => {
@@ -67,9 +81,31 @@ export default function Registrations({
                             add.post(base);
                         }}
                     >
-                        <Field label="First name" id="a_fn" required value={add.data.first_name} error={add.errors.first_name} onChange={(v) => add.setData('first_name', v)} />
-                        <Field label="Last name" id="a_ln" required value={add.data.last_name} error={add.errors.last_name} onChange={(v) => add.setData('last_name', v)} />
-                        <Field label="Mobile" id="a_ph" required value={add.data.phone} error={add.errors.phone} onChange={(v) => add.setData('phone', v)} placeholder="09XXXXXXXXX" />
+                        <Field
+                            label="First name"
+                            id="a_fn"
+                            required
+                            value={add.data.first_name}
+                            error={add.errors.first_name}
+                            onChange={(v) => add.setData('first_name', v)}
+                        />
+                        <Field
+                            label="Last name"
+                            id="a_ln"
+                            required
+                            value={add.data.last_name}
+                            error={add.errors.last_name}
+                            onChange={(v) => add.setData('last_name', v)}
+                        />
+                        <Field
+                            label="Mobile"
+                            id="a_ph"
+                            required
+                            value={add.data.phone}
+                            error={add.errors.phone}
+                            onChange={(v) => add.setData('phone', v)}
+                            placeholder="09XXXXXXXXX"
+                        />
                         <Field label="Email" id="a_em" value={add.data.email} error={add.errors.email} onChange={(v) => add.setData('email', v)} />
                         <Button disabled={add.processing}>Register</Button>
                     </form>
@@ -77,7 +113,12 @@ export default function Registrations({
             )}
             <div className="flex flex-wrap items-center gap-2">
                 {['', 'pending', 'waitlisted', 'approved', 'rejected', 'cancelled'].map((s) => (
-                    <Button key={s || 'all'} size="sm" variant={(filters.status ?? '') === s ? 'default' : 'outline'} onClick={() => go({ status: s || null })}>
+                    <Button
+                        key={s || 'all'}
+                        size="sm"
+                        variant={(filters.status ?? '') === s ? 'default' : 'outline'}
+                        onClick={() => go({ status: s || null })}
+                    >
                         {s || 'all'} {s && counts[s] ? `(${counts[s]})` : ''}
                     </Button>
                 ))}
@@ -88,7 +129,12 @@ export default function Registrations({
                         go({ q });
                     }}
                 >
-                    <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, mobile, email, reference or ticket code" className="w-80" />
+                    <Input
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                        placeholder="Name, mobile, email, reference or ticket code"
+                        className="w-80"
+                    />
                     <Button variant="outline">Search</Button>
                 </form>
             </div>
@@ -114,7 +160,13 @@ export default function Registrations({
             </Table>
             <div className="flex flex-wrap gap-1">
                 {registrations.links.map((l, i) => (
-                    <Button key={i} size="sm" variant={l.active ? 'default' : 'ghost'} disabled={!l.url} onClick={() => l.url && router.get(l.url, {}, { preserveState: true })}>
+                    <Button
+                        key={i}
+                        size="sm"
+                        variant={l.active ? 'default' : 'ghost'}
+                        disabled={!l.url}
+                        onClick={() => l.url && router.get(l.url, {}, { preserveState: true })}
+                    >
                         <span dangerouslySetInnerHTML={{ __html: l.label }} />
                     </Button>
                 ))}

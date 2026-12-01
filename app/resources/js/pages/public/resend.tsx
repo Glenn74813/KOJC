@@ -1,5 +1,5 @@
-import InputError from '@/components/input-error';
 import PublicLayout from '@/components/ems/public-layout';
+import InputError from '@/components/input-error';
 import { type SharedData } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
 
@@ -20,10 +20,15 @@ export default function Resend({ event }: { event: { name: string; slug: string 
             >
                 <label className="grid gap-1 text-sm">
                     Mobile number or email you registered with
-                    <input className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base" value={f.data.contact} onChange={(e) => f.setData('contact', e.target.value)} required />
+                    <input
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base"
+                        value={f.data.contact}
+                        onChange={(e) => f.setData('contact', e.target.value)}
+                        required
+                    />
                 </label>
                 <InputError message={f.errors.contact} />
-                <button className="rounded-xl bg-brand hover:bg-brand-dark px-4 py-2.5 font-semibold text-white" disabled={f.processing}>
+                <button className="bg-brand hover:bg-brand-dark rounded-xl px-4 py-2.5 font-semibold text-white" disabled={f.processing}>
                     Resend
                 </button>
             </form>

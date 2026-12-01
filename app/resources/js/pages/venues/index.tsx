@@ -28,7 +28,10 @@ interface Venue {
 export default function Venues({ venues }: { venues: Venue[] }) {
     const form = useForm({ name: '', address: '', approved_capacity: 75000 });
     return (
-        <ConfigLayout title="Venues & zones" description="Venues, their zones and the seats in each zone. Seat groups and gates of every event are capped by these zones.">
+        <ConfigLayout
+            title="Venues & zones"
+            description="Venues, their zones and the seats in each zone. Seat groups and gates of every event are capped by these zones."
+        >
             <Section title="New venue">
                 <form
                     className="ems-form grid gap-3 md:grid-cols-4"
@@ -37,9 +40,23 @@ export default function Venues({ venues }: { venues: Venue[] }) {
                         form.post('/config/venues', { onSuccess: () => form.reset() });
                     }}
                 >
-                    <Field label="Name" id="v_name" required value={form.data.name} error={form.errors.name} onChange={(v) => form.setData('name', v)} />
+                    <Field
+                        label="Name"
+                        id="v_name"
+                        required
+                        value={form.data.name}
+                        error={form.errors.name}
+                        onChange={(v) => form.setData('name', v)}
+                    />
                     <Field label="Address" id="v_addr" value={form.data.address} onChange={(v) => form.setData('address', v)} />
-                    <Field label="Approved capacity" id="v_cap" type="number" value={form.data.approved_capacity} error={form.errors.approved_capacity} onChange={(v) => form.setData('approved_capacity', Number(v))} />
+                    <Field
+                        label="Approved capacity"
+                        id="v_cap"
+                        type="number"
+                        value={form.data.approved_capacity}
+                        error={form.errors.approved_capacity}
+                        onChange={(v) => form.setData('approved_capacity', Number(v))}
+                    />
                     <Button disabled={form.processing}>Create venue</Button>
                 </form>
             </Section>
@@ -90,8 +107,20 @@ function VenueCard({ venue }: { venue: Venue }) {
                         venueForm.put(`/config/venues/${venue.id}`, { preserveScroll: true, onSuccess: () => setEditingVenue(false) });
                     }}
                 >
-                    <Field label="Name" id={`ve_name_${venue.id}`} value={venueForm.data.name} error={venueForm.errors.name} onChange={(v) => venueForm.setData('name', v)} />
-                    <Field label="Address" id={`ve_addr_${venue.id}`} value={venueForm.data.address} error={venueForm.errors.address} onChange={(v) => venueForm.setData('address', v)} />
+                    <Field
+                        label="Name"
+                        id={`ve_name_${venue.id}`}
+                        value={venueForm.data.name}
+                        error={venueForm.errors.name}
+                        onChange={(v) => venueForm.setData('name', v)}
+                    />
+                    <Field
+                        label="Address"
+                        id={`ve_addr_${venue.id}`}
+                        value={venueForm.data.address}
+                        error={venueForm.errors.address}
+                        onChange={(v) => venueForm.setData('address', v)}
+                    />
                     <Field
                         label="Approved capacity"
                         id={`ve_cap_${venue.id}`}
@@ -126,10 +155,22 @@ function VenueCard({ venue }: { venue: Venue }) {
                     editingId === z.id ? (
                         <tr key={z.id}>
                             <td>
-                                <Field label="Zone code" id={`ze_code_${z.id}`} value={edit.data.code} error={edit.errors.code} onChange={(v) => edit.setData('code', v)} />
+                                <Field
+                                    label="Zone code"
+                                    id={`ze_code_${z.id}`}
+                                    value={edit.data.code}
+                                    error={edit.errors.code}
+                                    onChange={(v) => edit.setData('code', v)}
+                                />
                             </td>
                             <td>
-                                <Field label="Name" id={`ze_name_${z.id}`} value={edit.data.name} error={edit.errors.name} onChange={(v) => edit.setData('name', v)} />
+                                <Field
+                                    label="Name"
+                                    id={`ze_name_${z.id}`}
+                                    value={edit.data.name}
+                                    error={edit.errors.name}
+                                    onChange={(v) => edit.setData('name', v)}
+                                />
                             </td>
                             <td colSpan={3}>
                                 <Field
@@ -144,7 +185,13 @@ function VenueCard({ venue }: { venue: Venue }) {
                                 />
                             </td>
                             <td>
-                                <Field label="Description" id={`ze_desc_${z.id}`} value={edit.data.description} error={edit.errors.description} onChange={(v) => edit.setData('description', v)} />
+                                <Field
+                                    label="Description"
+                                    id={`ze_desc_${z.id}`}
+                                    value={edit.data.description}
+                                    error={edit.errors.description}
+                                    onChange={(v) => edit.setData('description', v)}
+                                />
                             </td>
                             <td className="text-right whitespace-nowrap md:!pt-7">
                                 <Button size="sm" onClick={() => saveEdit(z)} disabled={edit.processing}>
@@ -185,8 +232,20 @@ function VenueCard({ venue }: { venue: Venue }) {
                     zone.post(`/config/venues/${venue.id}/zones`, { preserveScroll: true, onSuccess: () => zone.reset() });
                 }}
             >
-                <Field label="Zone code" id={`z_code_${venue.id}`} value={zone.data.code} error={zone.errors.code} onChange={(v) => zone.setData('code', v)} />
-                <Field label="Zone name" id={`z_name_${venue.id}`} value={zone.data.name} error={zone.errors.name} onChange={(v) => zone.setData('name', v)} />
+                <Field
+                    label="Zone code"
+                    id={`z_code_${venue.id}`}
+                    value={zone.data.code}
+                    error={zone.errors.code}
+                    onChange={(v) => zone.setData('code', v)}
+                />
+                <Field
+                    label="Zone name"
+                    id={`z_name_${venue.id}`}
+                    value={zone.data.name}
+                    error={zone.errors.name}
+                    onChange={(v) => zone.setData('name', v)}
+                />
                 <Field
                     label="Seats"
                     id={`z_cap_${venue.id}`}

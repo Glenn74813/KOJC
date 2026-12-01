@@ -1,5 +1,5 @@
-import EventLayout from '@/components/ems/event-layout';
 import { EventFormFields, eventPayload, eventToForm } from '@/components/ems/event-form';
+import EventLayout from '@/components/ems/event-layout';
 import { Field } from '@/components/ems/field';
 import { Section, StatCard, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,13 @@ import { fmtDate, fromLocalInput, n, useCan, useTz } from '@/lib/ems';
 import { router, useForm } from '@inertiajs/react';
 
 interface Props {
-    event: Record<string, unknown> & { id: string; name: string; slug: string; approved_capacity: number; sessions: { id: string; name: string; starts_at: string; ends_at: string }[] };
+    event: Record<string, unknown> & {
+        id: string;
+        name: string;
+        slug: string;
+        approved_capacity: number;
+        sessions: { id: string; name: string; starts_at: string; ends_at: string }[];
+    };
     venues: { id: string; name: string }[];
     statuses: string[];
     policies: string[];
@@ -44,13 +50,17 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                     sub={`approved: ${n(event.approved_capacity)}`}
                     tone={summary.capacity_mismatch && !event.capacity_override ? 'warn' : undefined}
                 />
-                <StatCard label="Registrations" value={n(summary.registrations)} sub={`${n(summary.pending)} pending · ${n(summary.waitlisted)} waitlisted`} />
+                <StatCard
+                    label="Registrations"
+                    value={n(summary.registrations)}
+                    sub={`${n(summary.pending)} pending · ${n(summary.waitlisted)} waitlisted`}
+                />
                 <StatCard label="Checked in" value={n(summary.checked_in)} sub={`${summary.gates} gates · ${summary.devices} devices`} />
             </div>
             {summary.capacity_mismatch && !event.capacity_override && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                    Seat groups add up to {n(summary.configured_capacity)} but the approved venue capacity is {n(event.approved_capacity)}. Adjust seat groups, or tick
-                    the authorized override below with a reason.
+                    Seat groups add up to {n(summary.configured_capacity)} but the approved venue capacity is {n(event.approved_capacity)}. Adjust
+                    seat groups, or tick the authorized override below with a reason.
                 </p>
             )}
             {summary.registration_problems.length > 0 ? (
@@ -63,7 +73,9 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                     </ul>
                 </div>
             ) : (
-                <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">Online registration is open.</p>
+                <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">
+                    Online registration is open.
+                </p>
             )}
             <p className="text-sm">
                 Public registration link:{' '}
@@ -72,7 +84,12 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                 </a>
             </p>
 
-            {can('events.manage') && (
+            {event.status === 'archived' && (
+                <p className="rounded-lg border p-3 text-sm">
+                    This event is archived and read-only. Change its status from an un-archived copy, or ask a Super Admin.
+                </p>
+            )}
+            {can('events.manage') && event.status !== 'archived' && (
                 <Section title="Event settings">
                     <form
                         className="grid gap-4 md:grid-cols-2"
@@ -99,7 +116,11 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                             <td>{fmtDate(s.ends_at, tz)}</td>
                             <td className="text-right">
                                 {can('events.manage') && (
-                                    <Button variant="ghost" size="sm" onClick={() => router.delete(`/events/${event.id}/sessions/${s.id}`, { preserveScroll: true })}>
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => router.delete(`/events/${event.id}/sessions/${s.id}`, { preserveScroll: true })}
+                                    >
                                         Remove
                                     </Button>
                                 )}
@@ -116,9 +137,29 @@ export default function EventShow({ event, venues, statuses, policies, summary }
                             session.post(`/events/${event.id}/sessions`, { preserveScroll: true, onSuccess: () => session.reset() });
                         }}
                     >
-                        <Field label="Name" id="s_name" value={session.data.name} error={session.errors.name} onChange={(v) => session.setData('name', v)} />
-                        <Field label="Starts" id="s_start" type="datetime-local" value={session.data.starts_at} error={session.errors.starts_at} onChange={(v) => session.setData('starts_at', v)} />
-                        <Field label="Ends" id="s_end" type="datetime-local" value={session.data.ends_at} error={session.errors.ends_at} onChange={(v) => session.setData('ends_at', v)} />
+                        <Field
+                            label="Name"
+                            id="s_name"
+                            value={session.data.name}
+                            error={session.errors.name}
+                            onChange={(v) => session.setData('name', v)}
+                        />
+                        <Field
+                            label="Starts"
+                            id="s_start"
+                            type="datetime-local"
+                            value={session.data.starts_at}
+                            error={session.errors.starts_at}
+                            onChange={(v) => session.setData('starts_at', v)}
+                        />
+                        <Field
+                            label="Ends"
+                            id="s_end"
+                            type="datetime-local"
+                            value={session.data.ends_at}
+                            error={session.errors.ends_at}
+                            onChange={(v) => session.setData('ends_at', v)}
+                        />
                         <Button variant="outline" disabled={session.processing}>
                             Add session
                         </Button>

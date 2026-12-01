@@ -47,6 +47,7 @@ class KioskController extends Controller
                 ->get(['id', 'name', 'capacity', 'allocated_count']),
             'printer' => ['host' => config('ems.kiosk.printer_host'), 'port' => config('ems.kiosk.printer_port')],
             'canSign' => $keys->canSign('walkin'),
+            'hasWalkinType' => $event->ticketTypes()->where('is_walkin', true)->exists(),
             'last' => session('walkin'),
         ]);
     }

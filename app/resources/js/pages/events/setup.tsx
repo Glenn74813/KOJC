@@ -57,7 +57,7 @@ interface TicketType {
     default_seat_group: { name: string } | null;
 }
 interface Props {
-    event: { id: string; name: string; approved_capacity: number; config_version: number; capacity_override: boolean };
+    event: { id: string; name: string; approved_capacity: number; config_version: number; capacity_override: boolean; status: string };
     gates: Gate[];
     seatGroups: SeatGroup[];
     ticketTypes: TicketType[];
@@ -77,7 +77,7 @@ const gateTypeLabel: Record<string, string> = {
 export default function Setup({ event, gates, seatGroups, ticketTypes, zones, venue, gateTypes, configuredCapacity }: Props) {
     const can = useCan();
     const tz = useTz();
-    const editable = can('gates.manage');
+    const editable = can('gates.manage') && event.status !== 'archived';
     const base = `/events/${event.id}`;
     const zoneOptions = zones.map((z) => ({ value: z.id, label: `${z.code} – ${z.name}` }));
     const zoneById = (id: string | null) => zones.find((z) => z.id === id);
@@ -424,6 +424,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             label="Color"
                             id="sg_color"
                             type="color"
+                            error={groupForm.errors.color}
                             value={groupForm.data.color}
                             onChange={(v) => groupForm.setData('color', v)}
                         />
@@ -436,7 +437,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 placeholder="Choose zone…"
                             />
                         </Field>
-                        <Field label="Status" id="sg_status">
+                        <Field label="Status" id="sg_status" error={groupForm.errors.status}>
                             <NativeSelect
                                 id="sg_status"
                                 value={groupForm.data.status}
@@ -549,7 +550,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             error={gateForm.errors.name}
                             onChange={(v) => gateForm.setData('name', v)}
                         />
-                        <Field label="Type" id="g_type">
+                        <Field label="Type" id="g_type" error={gateForm.errors.gate_type}>
                             <NativeSelect
                                 id="g_type"
                                 value={gateForm.data.gate_type}
@@ -578,7 +579,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 placeholder="Choose zone…"
                             />
                         </Field>
-                        <Field label="Status" id="g_status" hint="Inactive gates reject all scans.">
+                        <Field label="Status" id="g_status" error={gateForm.errors.status} hint="Inactive gates reject all scans.">
                             <NativeSelect
                                 id="g_status"
                                 value={gateForm.data.status}
@@ -688,6 +689,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                         label="From"
                                         id="ac_from"
                                         type="datetime-local"
+                                        error={accessForm.errors.effective_from}
                                         value={accessForm.data.effective_from}
                                         onChange={(v) => accessForm.setData('effective_from', v)}
                                     />
@@ -772,7 +774,12 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             error={typeForm.errors.name}
                             onChange={(v) => typeForm.setData('name', v)}
                         />
-                        <Field label="Default seat group" id="tt_sg" error={typeForm.errors.default_seat_group_id}>
+                        <Field
+                            label="Default seat group"
+                            id="tt_sg"
+                            error={typeForm.errors.default_seat_group_id}
+                            hint={seatGroups.length === 0 ? 'Create a seat group first (above).' : undefined}
+                        >
                             <NativeSelect
                                 id="tt_sg"
                                 value={typeForm.data.default_seat_group_id}
@@ -797,6 +804,7 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                             label="Max / registration"
                             id="tt_max"
                             type="number"
+                            error={typeForm.errors.max_per_registration}
                             value={typeForm.data.max_per_registration}
                             onChange={(v) => typeForm.setData('max_per_registration', Number(v))}
                         />
@@ -808,6 +816,19 @@ export default function Setup({ event, gates, seatGroups, ticketTypes, zones, ve
                                 onChange={(v) => typeForm.setData('is_walkin', v)}
                             />
                             <Button disabled={typeForm.processing}>{editingType ? 'Save type' : 'Add type'}</Button>
+                            {editingType && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => {
+                                        setEditingType(null);
+                                        typeForm.reset();
+                                        typeForm.clearErrors();
+                                    }}
+                                >
+                                    Cancel
+                                </Button>
+                            )}
                         </div>
                     </form>
                 )}
@@ -852,7 +873,7 @@ function GatePicker({
 
     return (
         <select id="ac_gate" className={cls} value={value} onChange={(e) => onChange(e.target.value)}>
-            <option value="">Choose…</option>
+            <option value="">{sameZone.length + free.length === 0 ? 'No free gate — add one with "New gate"' : 'Choose…'}</option>
             {sameZone.length > 0 && (
                 <optgroup label={`Zone ${zoneLabel(seatGroup.venue_zone_id) ?? ''}`}>
                     {sameZone.map((g) => (

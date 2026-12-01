@@ -18,7 +18,10 @@ export default function Done({ event, reference, status, tickets }: Props) {
             </p>
             {status === 'approved' && (
                 <>
-                    <p className="mt-4">Your ticket(s) are also being sent by SMS{tickets.length > 1 ? '' : ''}. Open each ticket and take a screenshot — mobile data may not work inside the arena.</p>
+                    <p className="mt-4">
+                        Your ticket(s) are also being sent by SMS{tickets.length > 1 ? '' : ''}. Open each ticket and take a screenshot — mobile data
+                        may not work inside the arena.
+                    </p>
                     <ul className="mt-4 space-y-2">
                         {tickets.map((t) => (
                             <li key={t.url}>
@@ -31,7 +34,9 @@ export default function Done({ event, reference, status, tickets }: Props) {
                 </>
             )}
             {status === 'waitlisted' && <p className="mt-4">The section is full right now. We will send your ticket by SMS if a place opens up.</p>}
-            {status === 'pending' && <p className="mt-4">The organizers will review your registration. You will receive your ticket by SMS once it is approved.</p>}
+            {status === 'pending' && (
+                <p className="mt-4">The organizers will review your registration. You will receive your ticket by SMS once it is approved.</p>
+            )}
         </PublicLayout>
     );
 }

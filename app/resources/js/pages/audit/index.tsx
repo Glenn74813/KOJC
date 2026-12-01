@@ -19,14 +19,29 @@ interface Log {
     device_id: string | null;
 }
 
-export default function Audit({ logs, filters, actions }: { logs: { data: Log[]; links: { url: string | null; label: string; active: boolean }[] }; filters: { action: string | null }; actions: string[] }) {
+export default function Audit({
+    logs,
+    filters,
+    actions,
+}: {
+    logs: { data: Log[]; links: { url: string | null; label: string; active: boolean }[] };
+    filters: { action: string | null };
+    actions: string[];
+}) {
     const tz = useTz();
     return (
         <PageShell title="Audit log" breadcrumbs={[{ title: 'Audit log', href: '/audit' }]}>
-            <p className="text-muted-foreground text-sm">Append-only record of sensitive actions: enrollments, gate changes, overrides, exports and personal-data access.</p>
+            <p className="text-muted-foreground text-sm">
+                Append-only record of sensitive actions: enrollments, gate changes, overrides, exports and personal-data access.
+            </p>
             <div className="flex flex-wrap gap-1">
                 {['', ...actions].map((a) => (
-                    <Button key={a || 'all'} size="sm" variant={(filters.action ?? '') === a ? 'default' : 'outline'} onClick={() => router.get('/audit', a ? { action: a } : {}, { preserveState: true })}>
+                    <Button
+                        key={a || 'all'}
+                        size="sm"
+                        variant={(filters.action ?? '') === a ? 'default' : 'outline'}
+                        onClick={() => router.get('/audit', a ? { action: a } : {}, { preserveState: true })}
+                    >
                         {a || 'all'}
                     </Button>
                 ))}
@@ -51,7 +66,13 @@ export default function Audit({ logs, filters, actions }: { logs: { data: Log[];
             </Table>
             <div className="flex flex-wrap gap-1">
                 {logs.links.map((l, i) => (
-                    <Button key={i} size="sm" variant={l.active ? 'default' : 'ghost'} disabled={!l.url} onClick={() => l.url && router.get(l.url, {}, { preserveState: true })}>
+                    <Button
+                        key={i}
+                        size="sm"
+                        variant={l.active ? 'default' : 'ghost'}
+                        disabled={!l.url}
+                        onClick={() => l.url && router.get(l.url, {}, { preserveState: true })}
+                    >
                         <span dangerouslySetInnerHTML={{ __html: l.label }} />
                     </Button>
                 ))}

@@ -20,7 +20,8 @@ class UserController extends Controller
             'users' => User::with('roles:id,name')->orderBy('name')->get()->map(fn (User $u) => $u->only(['id', 'name', 'email', 'phone', 'status', 'last_login_at']) + [
                 'roles' => $u->roles->pluck('name'), 'has_pin' => $u->hasScannerPin(),
             ]),
-            'roles' => array_keys(Permissions::ROLES),
+            'roles' => array_values(array_filter(array_keys(Permissions::ROLES),
+                fn ($r) => $r !== Permissions::SUPER_ADMIN || auth()->user()->hasRole(Permissions::SUPER_ADMIN))),
         ]);
     }
 

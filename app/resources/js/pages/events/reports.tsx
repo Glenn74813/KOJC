@@ -2,20 +2,58 @@ import { Battery, DeviceFlags } from '@/components/ems/device-flags';
 import EventLayout from '@/components/ems/event-layout';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
-import { fmtDate, n, timeAgo, useCan, useTz } from '@/lib/ems';
+import { askReason, fmtDate, n, timeAgo, useCan, useTz } from '@/lib/ems';
 import { router } from '@inertiajs/react';
 
 type Count = { label: string; n: number };
 interface Props {
     event: { id: string; name: string };
-    seatGroups: { id: string; name: string; capacity: number; allocated: number; issued: number; voided: number; checked_in: number; remaining: number }[];
+    seatGroups: {
+        id: string;
+        name: string;
+        capacity: number;
+        allocated: number;
+        issued: number;
+        voided: number;
+        checked_in: number;
+        remaining: number;
+    }[];
     wrongGate: { by_gate: Count[]; by_seat_group: Count[]; by_hour: Count[] };
-    exceptions: { id: string; result_code: string; device_scanned_at: string; received_at: string; override_reason: string | null; short_code: string | null; gate_code: string | null; device: string | null; override_by: string | null }[];
+    exceptions: {
+        id: string;
+        result_code: string;
+        device_scanned_at: string;
+        received_at: string;
+        override_reason: string | null;
+        short_code: string | null;
+        gate_code: string | null;
+        device: string | null;
+        override_by: string | null;
+    }[];
     reconciliation: {
         by_device: { device: string | null; scans: number; uploaded_late: number; max_delay_seconds: number | null; last_received: string | null }[];
-        conflicts: { id: string; type: string; status: string; checkin_ids: string; device_ids: string; notes: string | null; created_at: string; short_code: string | null }[];
+        conflicts: {
+            id: string;
+            type: string;
+            status: string;
+            checkin_ids: string;
+            device_ids: string;
+            notes: string | null;
+            created_at: string;
+            short_code: string | null;
+        }[];
     };
-    devices: { id: string; name: string; status: string; gate: { label: string } | null; flags: string[]; battery_level: number | null; battery_charging: boolean | null; pending_queue_count: number; last_sync_at: string | null }[];
+    devices: {
+        id: string;
+        name: string;
+        status: string;
+        gate: { label: string } | null;
+        flags: string[];
+        battery_level: number | null;
+        battery_charging: boolean | null;
+        pending_queue_count: number;
+        last_sync_at: string | null;
+    }[];
 }
 
 export default function Reports({ event, seatGroups, wrongGate, exceptions, reconciliation, devices }: Props) {
@@ -23,7 +61,7 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
     const can = useCan();
     const exp = (type: string) => `/events/${event.id}/reports/export/${type}`;
     const review = (id: string, status: string) => {
-        const notes = window.prompt(`Mark conflict ${status}. Notes (required):`);
+        const notes = askReason(`Mark this conflict ${status}.`);
         if (notes) router.post(`/events/${event.id}/conflicts/${id}`, { status, notes }, { preserveScroll: true });
     };
     const parse = (v: string) => {
@@ -81,7 +119,10 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
                 </Table>
             </Section>
 
-            <Section title="Wrong-gate attempts" description="Genuine tickets scanned at a gate their seat group may not use. Not counted as admissions.">
+            <Section
+                title="Wrong-gate attempts"
+                description="Genuine tickets scanned at a gate their seat group may not use. Not counted as admissions."
+            >
                 <div className="grid gap-4 lg:grid-cols-3">
                     {(
                         [
@@ -105,7 +146,10 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
                 </div>
             </Section>
 
-            <Section title="Admission conflicts (offline reconciliation)" description="The same ticket admitted more than once (e.g. by two disconnected phones), or admitted after it was revoked.">
+            <Section
+                title="Admission conflicts (offline reconciliation)"
+                description="The same ticket admitted more than once (e.g. by two disconnected phones), or admitted after it was revoked."
+            >
                 <Table head={['Detected', 'Ticket', 'Type', 'Scans', 'Devices', 'Status', 'Notes', '']} empty={reconciliation.conflicts.length === 0}>
                     {reconciliation.conflicts.map((c) => (
                         <tr key={c.id}>
@@ -134,7 +178,10 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
                     ))}
                 </Table>
                 <h3 className="mt-4 mb-1 text-sm font-medium">Upload delay per device</h3>
-                <Table head={['Device', 'Scans', 'Uploaded > 1 min late', 'Max delay', 'Last received']} empty={reconciliation.by_device.length === 0}>
+                <Table
+                    head={['Device', 'Scans', 'Uploaded > 1 min late', 'Max delay', 'Last received']}
+                    empty={reconciliation.by_device.length === 0}
+                >
                     {reconciliation.by_device.map((d, i) => (
                         <tr key={i}>
                             <td>{d.device}</td>

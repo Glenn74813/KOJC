@@ -26,11 +26,23 @@ export default function Settings({ groups, values, environment }: Props) {
         const value = form.data[d.key] ?? '';
         if (d.type === 'select') {
             return (
-                <NativeSelect id={d.key} value={String(value)} onChange={(v) => form.setData(d.key, v)} options={(d.options ?? []).map((o) => ({ value: o, label: o.replaceAll('_', ' ') }))} />
+                <NativeSelect
+                    id={d.key}
+                    value={String(value)}
+                    onChange={(v) => form.setData(d.key, v)}
+                    options={(d.options ?? []).map((o) => ({ value: o, label: o.replaceAll('_', ' ') }))}
+                />
             );
         }
         if (d.type === 'textarea') {
-            return <textarea id={d.key} className="border-input min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm" value={String(value)} onChange={(e) => form.setData(d.key, e.target.value)} />;
+            return (
+                <textarea
+                    id={d.key}
+                    className="border-input min-h-24 rounded-md border bg-transparent px-3 py-2 text-sm"
+                    value={String(value)}
+                    onChange={(e) => form.setData(d.key, e.target.value)}
+                />
+            );
         }
         return undefined;
     };
@@ -44,7 +56,7 @@ export default function Settings({ groups, values, environment }: Props) {
                 className="flex flex-col gap-4"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    form.put('/config/settings', { preserveScroll: true });
+                    form.put('/config/settings', { preserveScroll: true, onSuccess: () => form.setDefaults() });
                 }}
             >
                 {Object.entries(groups).map(([group, defs]) => (

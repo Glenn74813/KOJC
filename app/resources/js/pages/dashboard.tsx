@@ -23,7 +23,12 @@ export default function Dashboard({ events }: { events: Row[] }) {
         <PageShell title="Dashboard" breadcrumbs={[{ title: 'Dashboard', href: '/dashboard' }]}>
             {events.length === 0 && (
                 <p className="text-muted-foreground">
-                    No events yet. {can('events.manage') && <Link href="/events" className="underline">Create the first event</Link>}
+                    No events yet.{' '}
+                    {can('events.manage') && (
+                        <Link href="/events" className="underline">
+                            Create the first event
+                        </Link>
+                    )}
                 </p>
             )}
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
