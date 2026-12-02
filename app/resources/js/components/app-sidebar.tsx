@@ -28,7 +28,6 @@ export function AppSidebar() {
     ];
     // Configuration module: everything system-wide.
     const config: (NavItem & { show: boolean })[] = [
-        { title: 'System settings', url: '/config/settings', icon: Settings2, show: can('settings.manage') },
         {
             title: 'Venues & seating',
             url: '/config/venues',
@@ -41,6 +40,7 @@ export function AppSidebar() {
         { title: 'Devices', url: '/config/devices', icon: Smartphone, show: can('devices.view') },
         { title: 'Users', url: '/config/users', icon: Users, show: can('users.manage') },
         { title: 'Roles & permissions', url: '/config/roles', icon: ShieldCheck, show: can('users.manage') },
+        { title: 'System settings', url: '/config/settings', icon: Settings2, show: can('settings.manage') },
         { title: 'Sync', url: '/config/sync', icon: RefreshCw, show: can('sync.manage') },
     ];
 

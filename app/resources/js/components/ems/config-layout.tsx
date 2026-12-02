@@ -20,10 +20,11 @@ export default function ConfigLayout({
     const path = usePage().url.split('?')[0];
     // The sidebar lists the Configuration pages; the breadcrumb points at the first one this user may open.
     const first = [
-        ['/config/settings', 'settings.manage'],
         ['/config/venues', 'events.manage'],
+        ['/config/gates', 'gates.manage'],
         ['/config/devices', 'devices.view'],
         ['/config/users', 'users.manage'],
+        ['/config/settings', 'settings.manage'],
         ['/config/sync', 'sync.manage'],
     ].find(([, perm]) => can(perm))?.[0];
 
