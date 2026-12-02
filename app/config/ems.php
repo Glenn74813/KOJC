@@ -55,6 +55,9 @@ return [
     // Online demo through Cloudflare (cloudflare/README.md): file holding the gateway Worker's key.
     'cloudflare_gateway_key_file' => env('EMS_CLOUDFLARE_GATEWAY_KEY_FILE', base_path('../.local/cloudflare-demo/gateway-key')),
 
+    // Use the built assets even while the Vite dev server runs (second copies of the app on the same files).
+    'ignore_vite_hot' => (bool) env('EMS_IGNORE_VITE_HOT', false),
+
     'trusted_proxies' => array_values(array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXIES', ''))))),
 
     'tickets' => [

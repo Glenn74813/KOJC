@@ -15,6 +15,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -47,6 +48,11 @@ class AppServiceProvider extends ServiceProvider
 
         if ($proxies = config('ems.trusted_proxies')) {
             TrustProxies::at($proxies);
+        }
+
+        // A second copy of the app on the same files (demo / recording) can ignore the Vite dev server.
+        if (config('ems.ignore_vite_hot')) {
+            Vite::useHotFile(storage_path('framework/no-vite-hot'));
         }
 
         // Configuration -> System settings override config values at runtime.

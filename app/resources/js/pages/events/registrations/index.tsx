@@ -132,7 +132,7 @@ export default function Registrations({
                     <Input
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
-                        placeholder="Name, mobile, email, reference or ticket code"
+                        placeholder="Name, mobile, email, reference, ticket code or seat"
                         className="w-80"
                     />
                     <Button variant="outline">Search</Button>
