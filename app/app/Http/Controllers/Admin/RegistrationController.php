@@ -24,11 +24,14 @@ class RegistrationController extends Controller
         abort_unless($request->user()->can('registrations.view'), 403);
         $search = trim((string) $request->query('q'));
         $status = $request->query('status');
+        $zone = $request->query('zone');
 
         $query = Registration::where('event_id', $event->id)
             ->with(['leader:id,first_name,last_name', 'attendees:id,registration_id'])
             ->withCount('attendees')
             ->when($status, fn ($q) => $q->where('status', $status))
+            // registrations with a ticket in the zone, or that chose it (pending / waitlisted)
+            ->when($zone, fn ($q) => $q->where(fn ($q) => $q->where('seat_group_id', $zone)->orWhereHas('attendees.tickets', fn ($t) => $t->where('seat_group_id', $zone))))
             ->when($search !== '', function ($q) use ($search, $event) {
                 $phoneIdx = PhoneNumber::isValid($search) ? BlindIndex::phone($search) : null;
                 $emailIdx = str_contains($search, '@') ? BlindIndex::email($search) : null;
@@ -56,7 +59,8 @@ class RegistrationController extends Controller
         return Inertia::render('events/registrations/index', [
             'event' => $event->only(['id', 'name', 'slug']),
             'registrations' => $query->paginate(25)->withQueryString(),
-            'filters' => ['q' => $search, 'status' => $status],
+            'filters' => ['q' => $search, 'status' => $status, 'zone' => $zone],
+            'zones' => $event->seatGroups()->get(['id', 'code', 'name']),
             'canRegister' => $event->registrationSeatGroup() !== null,
             'counts' => Registration::where('event_id', $event->id)->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
         ]);

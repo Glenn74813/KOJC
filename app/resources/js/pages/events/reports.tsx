@@ -119,10 +119,7 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
                 </Table>
             </Section>
 
-            <Section
-                title="Wrong-gate attempts"
-                description="Genuine tickets scanned at a gate their zone may not use. Not counted as admissions."
-            >
+            <Section title="Wrong-gate attempts" description="Genuine tickets scanned at a gate their zone may not use. Not counted as admissions.">
                 <div className="grid gap-4 lg:grid-cols-3">
                     {(
                         [

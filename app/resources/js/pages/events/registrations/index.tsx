@@ -1,5 +1,6 @@
 import EventLayout from '@/components/ems/event-layout';
-import { Field } from '@/components/ems/field';
+import { Field, NativeSelect } from '@/components/ems/field';
+import { RegistrationsSwitch } from '@/components/ems/registrations-switch';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,12 +31,14 @@ export default function Registrations({
     filters,
     counts,
     canRegister,
+    zones,
 }: {
     event: { id: string; name: string };
     registrations: Paginated<Reg>;
-    filters: { q: string; status: string | null };
+    filters: { q: string; status: string | null; zone: string | null };
     counts: Record<string, number>;
     canRegister: boolean;
+    zones: { id: string; code: string; name: string }[];
 }) {
     const tz = useTz();
     const can = useCan();
@@ -60,6 +63,7 @@ export default function Registrations({
                 )
             }
         >
+            <RegistrationsSwitch base={`/events/${event.id}`} current="registrations" />
             {adding && !canRegister && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
                     Tickets can't be issued yet: no zone is on for this event. Switch one on in the{' '}
@@ -112,6 +116,14 @@ export default function Registrations({
                 </Section>
             )}
             <div className="flex flex-wrap items-center gap-2">
+                <NativeSelect
+                    id="r_zone"
+                    className="w-56"
+                    value={filters.zone ?? ''}
+                    onChange={(v) => go({ zone: v || null, page: null })}
+                    options={zones.map((z) => ({ value: z.id, label: `${z.code} – ${z.name}` }))}
+                    placeholder="All zones"
+                />
                 {['', 'pending', 'waitlisted', 'approved', 'rejected', 'cancelled'].map((s) => (
                     <Button
                         key={s || 'all'}

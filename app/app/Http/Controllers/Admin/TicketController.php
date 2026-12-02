@@ -3,16 +3,22 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Tickets\TicketService;
+use App\Actions\Tickets\TicketTransfers;
 use App\Exceptions\CapacityExceeded;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeliverTicketCredential;
+use App\Jobs\TransferTickets;
 use App\Models\Event;
+use App\Models\EventGate;
 use App\Models\SeatGroup;
 use App\Models\Ticket;
 use App\Services\AuditLogger;
 use App\Services\Credentials\TicketPdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 class TicketController extends Controller
 {
@@ -89,6 +95,125 @@ class TicketController extends Controller
         $audit->log('tickets.batch_printed', $event, [], ['count' => $tickets->count(), 'filters' => $data], null, $event->id);
 
         return $pdf->render($tickets, $data['format'] ?? 'ticket')->download("tickets-{$event->slug}.pdf");
+    }
+
+    /** Event -> Registrations -> Tickets: every ticket with its zone, seat and gate; filter by zone and search. */
+    public function index(Request $request, Event $event)
+    {
+        abort_unless($request->user()->can('registrations.view'), 403);
+        $zoneId = $request->query('zone');
+        $status = $request->query('status', 'active');
+        $q = trim((string) $request->query('q'));
+        $tickets = $this->filtered($event, $zoneId, $status, $q)
+            ->with(['attendee:id,first_name,last_name,registration_id', 'attendee.registration:id,reference_code', 'seatGroup:id,name,code', 'assignedGate:id,gate_code,name'])
+            ->orderBy('seat_group_id')->orderByRaw('seat_label IS NULL')->orderBy('seat_label')->orderBy('issued_at')
+            ->paginate(50)->withQueryString()
+            ->through(fn (Ticket $t) => [
+                'id' => $t->id, 'short_code' => $t->short_code, 'status' => $t->status, 'seat' => $t->seat_label,
+                'name' => trim(($t->attendee?->first_name ?? '').' '.($t->attendee?->last_name ?? '')),
+                'registration_id' => $t->attendee?->registration_id, 'reference' => $t->attendee?->registration?->reference_code,
+                'zone' => $t->seatGroup?->name, 'zone_id' => $t->seat_group_id,
+                'gate' => $t->assignedGate ? $t->assignedGate->gate_code.' – '.$t->assignedGate->name : null,
+            ]);
+        $counts = Ticket::where('event_id', $event->id)->where('status', 'active')->selectRaw('seat_group_id, COUNT(*) n')->groupBy('seat_group_id')->pluck('n', 'seat_group_id');
+
+        return Inertia::render('events/tickets', [
+            'event' => $event->only(['id', 'name', 'slug']),
+            'tickets' => $tickets,
+            'filters' => ['zone' => $zoneId, 'status' => $status, 'q' => $q],
+            'zones' => $event->seatGroups()->get(['id', 'code', 'name', 'capacity', 'allocated_count', 'numbered', 'status', 'venue_zone_id'])
+                ->map(fn (SeatGroup $g) => $g->only(['id', 'code', 'name', 'capacity', 'allocated_count', 'numbered', 'status']) + [
+                    'tickets' => (int) ($counts[$g->id] ?? 0),
+                    'gates' => EventGate::where('event_id', $event->id)->where('venue_zone_id', $g->venue_zone_id)->where('status', 'active')
+                        ->whereIn('gate_type', ['entry', 'entry_exit'])->orderBy('sort_order')->get(['id', 'gate_code', 'name']),
+                ]),
+            'canManage' => $request->user()->can('tickets.manage'),
+        ]);
+    }
+
+    /** Move the selected tickets, or every active ticket of a zone, to another zone. */
+    public function bulkMove(Request $request, Event $event, TicketTransfers $transfers)
+    {
+        abort_unless($request->user()->can('tickets.manage'), 403);
+        $data = $this->bulkData($request, $event, ['to_zone_id' => ['required', Rule::exists('seat_groups', 'id')->where('event_id', $event->id)->where('status', 'active')]]);
+        $ids = $this->selection($event, $data);
+        $to = SeatGroup::findOrFail($data['to_zone_id']);
+        if ($ids->isEmpty()) {
+            return back()->with('error', 'No active tickets selected.');
+        }
+        if ($ids->count() > self::BACKGROUND) {
+            $left = $to->capacity - $to->allocated_count;
+            if ($ids->count() > $left) {
+                return back()->with('error', "{$to->name} has only ".number_format(max(0, $left)).' seats left; '.number_format($ids->count()).' tickets were selected.');
+            }
+            TransferTickets::dispatch('move', $ids->all(), $to->id, $data['reason'], (bool) ($data['notify'] ?? false), $request->user()->id);
+
+            return back()->with('success', 'Moving '.number_format($ids->count())." tickets to {$to->name} in the background. Refresh in a minute; the audit log records when it is done.");
+        }
+        try {
+            $n = $transfers->move($ids, $to, $data['reason'], (bool) ($data['notify'] ?? false));
+        } catch (CapacityExceeded $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', number_format($n)." ticket(s) moved to {$to->name}: new QR codes".($to->numbered ? ' and seats' : '').' issued'.(! empty($data['notify']) ? ' and sent' : '').'.');
+    }
+
+    /** Print another gate (of the same zone) on the selected tickets, or on every active ticket of a zone. */
+    public function bulkGate(Request $request, Event $event, TicketTransfers $transfers)
+    {
+        abort_unless($request->user()->can('tickets.manage'), 403);
+        $data = $this->bulkData($request, $event, ['gate_id' => ['required', Rule::exists('event_gates', 'id')->where('event_id', $event->id)]]);
+        $ids = $this->selection($event, $data);
+        $gate = EventGate::findOrFail($data['gate_id']);
+        if ($ids->isEmpty()) {
+            return back()->with('error', 'No active tickets selected.');
+        }
+        if ($ids->count() > self::BACKGROUND) {
+            TransferTickets::dispatch('gate', $ids->all(), $gate->id, $data['reason'], (bool) ($data['notify'] ?? false), $request->user()->id);
+
+            return back()->with('success', 'Changing the gate of '.number_format($ids->count()).' tickets in the background. Refresh in a minute.');
+        }
+        try {
+            $n = $transfers->setGate($ids, $gate, $data['reason'], (bool) ($data['notify'] ?? false));
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', number_format($n)." ticket(s) now show gate {$gate->gate_code}".(! empty($data['notify']) ? '; updated tickets sent.' : '.'));
+    }
+
+    private const BACKGROUND = 300; // more tickets than this are handled by a queued job
+
+    private function bulkData(Request $request, Event $event, array $target): array
+    {
+        return $request->validate($target + [
+            'scope' => ['required', Rule::in(['selected', 'zone'])],
+            'ticket_ids' => ['required_if:scope,selected', 'array', 'max:5000'],
+            'ticket_ids.*' => ['string'],
+            'zone_id' => ['required_if:scope,zone', 'nullable', Rule::exists('seat_groups', 'id')->where('event_id', $event->id)],
+            'reason' => ['required', 'string', 'max:500'],
+            'notify' => ['boolean'],
+        ], ['reason.required' => 'Give a reason; it is recorded in the audit log.']);
+    }
+
+    /** @return Collection<int, string> active ticket ids of this event */
+    private function selection(Event $event, array $data)
+    {
+        return Ticket::where('event_id', $event->id)->where('status', 'active')
+            ->when($data['scope'] === 'zone', fn ($q) => $q->where('seat_group_id', $data['zone_id']))
+            ->when($data['scope'] === 'selected', fn ($q) => $q->whereIn('id', $data['ticket_ids'] ?? []))
+            ->pluck('id');
+    }
+
+    private function filtered(Event $event, ?string $zoneId, ?string $status, string $q)
+    {
+        return Ticket::where('event_id', $event->id)
+            ->when($zoneId, fn ($w) => $w->where('seat_group_id', $zoneId))
+            ->when($status && $status !== 'all', fn ($w) => $w->where('status', $status))
+            ->when($q !== '', fn ($w) => $w->where(fn ($w) => $w->where('short_code', strtoupper($q))->orWhere('seat_label', strtoupper($q))
+                ->orWhereHas('attendee', fn ($a) => $a->where('search_name', 'like', '%'.Str::lower($q).'%'))
+                ->orWhereHas('attendee.registration', fn ($r) => $r->where('reference_code', strtoupper($q)))));
     }
 
     private function guard(Request $request, Event $event, Ticket $ticket): void

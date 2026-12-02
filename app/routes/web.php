@@ -152,6 +152,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('registrations/{registration}/approve', [RegistrationController::class, 'approve'])->name('registrations.approve');
         Route::post('registrations/{registration}/reject', [RegistrationController::class, 'reject'])->name('registrations.reject');
         Route::post('registrations/{registration}/cancel', [RegistrationController::class, 'cancel'])->name('registrations.cancel');
+        Route::get('tickets', [TicketController::class, 'index'])->name('tickets.index');
+        Route::post('tickets/bulk-move', [TicketController::class, 'bulkMove'])->name('tickets.bulk-move');
+        Route::post('tickets/bulk-gate', [TicketController::class, 'bulkGate'])->name('tickets.bulk-gate');
         Route::post('tickets/{ticket}/status', [TicketController::class, 'status'])->name('tickets.status');
         Route::post('tickets/{ticket}/reissue', [TicketController::class, 'reissue'])->name('tickets.reissue');
         Route::post('tickets/{ticket}/resend', [TicketController::class, 'resend'])->name('tickets.resend');
