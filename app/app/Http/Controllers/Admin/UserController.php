@@ -7,6 +7,8 @@ use App\Http\Requests\Admin\UserRequest;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Support\Permissions;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class UserController extends Controller
@@ -49,6 +51,28 @@ class UserController extends Controller
         }
 
         return back()->with('success', "User {$user->name} saved.");
+    }
+
+    /** Deletes an account that never acted. Anyone with a history (audit entries, scans, overrides) is kept: set them Inactive. */
+    public function destroy(Request $request, User $user, AuditLogger $audit)
+    {
+        $this->authorize('update', $user);
+        if ($user->is($request->user())) {
+            return back()->with('error', 'You cannot delete your own account.');
+        }
+        if ($user->hasRole(Permissions::SUPER_ADMIN) && User::role(Permissions::SUPER_ADMIN)->count() === 1) {
+            return back()->with('error', 'This is the only Super Admin, so it cannot be deleted.');
+        }
+        $history = DB::table('audit_logs')->where('user_id', $user->id)->exists()
+            || DB::table('checkin_events')->where('operator_user_id', $user->id)->orWhere('override_by', $user->id)->exists();
+        if ($history) {
+            return back()->with('error', "{$user->name} has done things that are in the records, so the account was not deleted. Set its status to Inactive instead; they can no longer sign in.");
+        }
+        $audit->log('user.deleted', $user, ['name' => $user->name, 'roles' => $user->getRoleNames()->all()]);
+        $user->syncRoles([]);
+        $user->delete();
+
+        return back()->with('success', "User {$user->name} deleted.");
     }
 
     private function applyRolesAndPin(User $user, array $data): void

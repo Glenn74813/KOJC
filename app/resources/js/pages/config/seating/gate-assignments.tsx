@@ -87,7 +87,11 @@ export default function GateAssignments({ venues, venueId, zones, zoneId, gates,
         else form.post('/config/gate-assignments', opts);
     };
     const remove = (g: Assignment) => {
-        if (confirm(`Remove gate ${g.gate_code} from this venue? It stays in the gate list, and tickets that show it get another gate of their zone. Gates with scan records or assigned phones can only be switched off.`))
+        if (
+            confirm(
+                `Remove gate ${g.gate_code} from this venue? It stays in the gate list, and tickets that show it get another gate of their zone. Gates with scan records or assigned phones can only be switched off.`,
+            )
+        )
             router.delete(`/config/gate-assignments/${g.id}`, { preserveScroll: true });
     };
 

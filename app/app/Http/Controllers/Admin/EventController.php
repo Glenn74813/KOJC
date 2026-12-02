@@ -122,4 +122,38 @@ class EventController extends Controller
 
         return back()->with('success', 'Session removed.');
     }
+
+    public function updateSession(Request $request, Event $event, EventSession $session)
+    {
+        $this->authorize('update', $event);
+        abort_unless($session->event_id === $event->id, 404);
+        $session->update($request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'starts_at' => ['required', 'date'],
+            'ends_at' => ['required', 'date', 'after:starts_at'],
+        ]));
+
+        return back()->with('success', 'Session saved.');
+    }
+
+    /** Deletes an event that was never used. Events with registrations, tickets, scans or phones are kept (close them instead). */
+    public function destroy(Request $request, Event $event, AuditLogger $audit)
+    {
+        abort_unless($request->user()->can('events.manage'), 403);
+        $uses = array_filter([
+            'registrations' => DB::table('registrations')->where('event_id', $event->id)->count(),
+            'tickets' => DB::table('tickets')->where('event_id', $event->id)->count(),
+            'scans' => DB::table('checkin_events')->where('event_id', $event->id)->count(),
+            'phones' => DB::table('scanner_device_assignments')->where('event_id', $event->id)->count(),
+        ]);
+        if ($uses) {
+            $list = collect($uses)->map(fn ($n, $what) => "{$n} {$what}")->implode(', ');
+
+            return back()->with('error', "{$event->name} has {$list}, so it was not deleted. Set its status to Closed or Archived instead; its records stay.");
+        }
+        $audit->log('event.deleted', $event, $event->only(['name', 'slug', 'status']), [], null, $event->id);
+        $event->delete();
+
+        return to_route('events.index')->with('success', "Event {$event->name} deleted.");
+    }
 }

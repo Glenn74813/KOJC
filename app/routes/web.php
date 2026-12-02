@@ -53,6 +53,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
 
         // Venues & seating: venues -> zones (numbered seats or free seating) -> seats -> gate assignment
@@ -108,6 +109,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
 
+    Route::delete('devices/{device}', [DeviceController::class, 'destroy'])->name('devices.destroy');
     Route::get('devices/{device}', [DeviceController::class, 'show'])->name('devices.show');
     Route::put('devices/{device}/status', [DeviceController::class, 'status'])->name('devices.status');
     Route::put('devices/{device}/assignment', [DeviceController::class, 'assign'])->name('devices.assign');
@@ -121,8 +123,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::prefix('events/{event}')->name('events.')->group(function () {
         Route::get('/', [EventController::class, 'show'])->name('show');
+        Route::delete('/', [EventController::class, 'destroy'])->name('events.destroy');
         Route::put('/', [EventController::class, 'update'])->name('update');
         Route::post('sessions', [EventController::class, 'storeSession'])->name('sessions.store');
+        Route::put('sessions/{session}', [EventController::class, 'updateSession'])->name('events.sessions.update');
         Route::delete('sessions/{session}', [EventController::class, 'destroySession'])->name('sessions.destroy');
 
         // Seating: the venue's zones and gates for this event (seats, walk-ins, gate on/off, emergency gate changes)

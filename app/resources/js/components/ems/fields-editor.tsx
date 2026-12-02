@@ -1,4 +1,5 @@
 import { CheckboxField, Field, NativeSelect } from '@/components/ems/field';
+import { RowActions } from '@/components/ems/seating-layout';
 import { Section, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { router, useForm } from '@inertiajs/react';
@@ -78,11 +79,9 @@ export function FieldsEditor({ fields, fieldTypes, base }: { fields: FormFieldRo
                         <td>{f.is_required ? 'yes' : ''}</td>
                         <td>{f.is_sensitive ? 'yes' : ''}</td>
                         <td>{f.applies_to === 'leader' ? 'leader only' : 'every attendee'}</td>
-                        <td className="text-right whitespace-nowrap">
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => {
+                        <td>
+                            <RowActions
+                                onEdit={() => {
                                     setEditing(f);
                                     field.setData({
                                         key: f.key,
@@ -94,18 +93,11 @@ export function FieldsEditor({ fields, fieldTypes, base }: { fields: FormFieldRo
                                         applies_to: f.applies_to,
                                     });
                                 }}
-                            >
-                                Edit
-                            </Button>
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
+                                deleteLabel="Remove question"
+                                onDelete={() =>
                                     confirm(`Remove field ${f.label}?`) && router.delete(`${base}/fields/${f.id}`, { preserveScroll: true })
                                 }
-                            >
-                                Remove
-                            </Button>
+                            />
                         </td>
                     </tr>
                 ))}

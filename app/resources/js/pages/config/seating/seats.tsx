@@ -182,7 +182,7 @@ export default function Seats({ venues, venueId, zones, zone, seats, filters }: 
                                     {s.held_by.length ? s.held_by.join(', ') : <span className="text-muted-foreground">—</span>}
                                 </td>
                                 <td>
-                                    <RowActions onEdit={() => openEdit(s)} onDelete={s.held_by.length ? undefined : () => remove(s)} />
+                                    <RowActions onEdit={() => openEdit(s)} onDelete={() => remove(s)} />
                                 </td>
                             </tr>
                         ))}

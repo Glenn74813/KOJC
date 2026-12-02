@@ -2,10 +2,12 @@ import { EventFormFields, eventPayload, eventToForm } from '@/components/ems/eve
 import EventLayout from '@/components/ems/event-layout';
 import { Field } from '@/components/ems/field';
 import { PosterUpload } from '@/components/ems/poster-upload';
+import { RowActions } from '@/components/ems/seating-layout';
 import { Section, StatCard, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
-import { fmtDate, fromLocalInput, n, useCan, useTz } from '@/lib/ems';
+import { fmtDate, fromLocalInput, n, toLocalInput, useCan, useTz } from '@/lib/ems';
 import { router, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 
 interface Props {
     event: Record<string, unknown> & {
@@ -42,6 +44,7 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
     const can = useCan();
     const form = useForm(eventToForm(event, tz));
     const session = useForm({ name: '', starts_at: '', ends_at: '' });
+    const [editingSession, setEditingSession] = useState<string | null>(null);
 
     return (
         <EventLayout event={event} title="Overview">
@@ -130,15 +133,23 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
                             <td>{s.name}</td>
                             <td>{fmtDate(s.starts_at, tz)}</td>
                             <td>{fmtDate(s.ends_at, tz)}</td>
-                            <td className="text-right">
+                            <td>
                                 {can('events.manage') && (
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => router.delete(`/events/${event.id}/sessions/${s.id}`, { preserveScroll: true })}
-                                    >
-                                        Remove
-                                    </Button>
+                                    <RowActions
+                                        onEdit={() => {
+                                            setEditingSession(s.id);
+                                            session.clearErrors();
+                                            session.setData({
+                                                name: s.name,
+                                                starts_at: toLocalInput(s.starts_at, tz),
+                                                ends_at: toLocalInput(s.ends_at, tz),
+                                            });
+                                        }}
+                                        onDelete={() =>
+                                            confirm(`Delete the session ${s.name}?`) &&
+                                            router.delete(`/events/${event.id}/sessions/${s.id}`, { preserveScroll: true })
+                                        }
+                                    />
                                 )}
                             </td>
                         </tr>
@@ -150,7 +161,9 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
                         onSubmit={(e) => {
                             e.preventDefault();
                             session.transform((d) => ({ ...d, starts_at: fromLocalInput(d.starts_at), ends_at: fromLocalInput(d.ends_at) }));
-                            session.post(`/events/${event.id}/sessions`, { preserveScroll: true, onSuccess: () => session.reset() });
+                            const done = { preserveScroll: true, onSuccess: () => (session.reset(), setEditingSession(null)) };
+                            if (editingSession) session.put(`/events/${event.id}/sessions/${editingSession}`, done);
+                            else session.post(`/events/${event.id}/sessions`, done);
                         }}
                     >
                         <Field
@@ -176,9 +189,23 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
                             error={session.errors.ends_at}
                             onChange={(v) => session.setData('ends_at', v)}
                         />
-                        <Button variant="outline" disabled={session.processing}>
-                            Add session
-                        </Button>
+                        <div className="flex items-end gap-2">
+                            <Button variant="outline" disabled={session.processing}>
+                                {editingSession ? 'Save session' : 'Add session'}
+                            </Button>
+                            {editingSession && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={() => {
+                                        setEditingSession(null);
+                                        session.reset();
+                                    }}
+                                >
+                                    Cancel
+                                </Button>
+                            )}
+                        </div>
                     </form>
                 )}
             </Section>

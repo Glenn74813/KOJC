@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { Link } from '@inertiajs/react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode } from 'react';
 
 export type SeatingTab = 'venues' | 'zones' | 'seats' | 'gate-assignments';
@@ -120,15 +121,40 @@ export function SidePanel({
 }
 
 /** Edit / Delete buttons at the end of a row. */
-export function RowActions({ onEdit, onDelete, deleteTitle }: { onEdit: () => void; onDelete?: () => void; deleteTitle?: string }) {
+/**
+ * Edit / Delete as icon buttons (pencil, trash) for list rows. The label shows on hover and is read by screen readers.
+ * Pass only the actions a row supports; editLabel / deleteLabel rename them (e.g. "Revoke", "End").
+ */
+export function RowActions({
+    onEdit,
+    onDelete,
+    editLabel = 'Edit',
+    deleteLabel = 'Delete',
+    deleteTitle,
+}: {
+    onEdit?: () => void;
+    onDelete?: () => void;
+    editLabel?: string;
+    deleteLabel?: string;
+    deleteTitle?: string;
+}) {
     return (
         <div className="flex justify-end gap-1 whitespace-nowrap">
-            <Button size="sm" variant="outline" onClick={onEdit}>
-                Edit
-            </Button>
+            {onEdit && (
+                <Button size="icon" variant="ghost" className="size-8" onClick={onEdit} title={editLabel} aria-label={editLabel}>
+                    <Pencil className="size-4" />
+                </Button>
+            )}
             {onDelete && (
-                <Button size="sm" variant="ghost" className="text-red-600 hover:text-red-700" onClick={onDelete} title={deleteTitle}>
-                    Delete
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 text-red-600 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950"
+                    onClick={onDelete}
+                    title={deleteTitle ?? deleteLabel}
+                    aria-label={deleteLabel}
+                >
+                    <Trash2 className="size-4" />
                 </Button>
             )}
         </div>

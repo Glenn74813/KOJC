@@ -1,6 +1,6 @@
 import EventLayout from '@/components/ems/event-layout';
 import { CheckboxField, Field, NativeSelect } from '@/components/ems/field';
-import { SeatingBadge } from '@/components/ems/seating-layout';
+import { RowActions, SeatingBadge } from '@/components/ems/seating-layout';
 import { Meter, Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, fromLocalInput, n, useCan, useTz } from '@/lib/ems';
@@ -352,16 +352,15 @@ function EmergencySection({
                         <td>{fmtDate(a.until, tz)}</td>
                         <td className="text-muted-foreground">{a.reason}</td>
                         <td className="text-right">
-                            {a.active ? <StatusBadge status="active" /> : <span className="text-muted-foreground text-xs">upcoming</span>}{' '}
-                            {editable && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => router.delete(`${base}/emergency-access/${a.id}`, { preserveScroll: true })}
-                                >
-                                    End now
-                                </Button>
-                            )}
+                            <div className="flex items-center justify-end gap-2">
+                                {a.active ? <StatusBadge status="active" /> : <span className="text-muted-foreground text-xs">upcoming</span>}
+                                {editable && (
+                                    <RowActions
+                                        deleteLabel="End now"
+                                        onDelete={() => router.delete(`${base}/emergency-access/${a.id}`, { preserveScroll: true })}
+                                    />
+                                )}
+                            </div>
                         </td>
                     </tr>
                 ))}

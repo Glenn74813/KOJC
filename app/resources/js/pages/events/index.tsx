@@ -1,10 +1,11 @@
 import { EventFormFields, emptyEvent, eventPayload, type EventFormData } from '@/components/ems/event-form';
 import { PageShell } from '@/components/ems/event-layout';
 import { Field, NativeSelect } from '@/components/ems/field';
+import { RowActions } from '@/components/ems/seating-layout';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, useCan, useTz } from '@/lib/ems';
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface EventRow {
@@ -92,7 +93,7 @@ export default function EventsIndex({ events, venues, statuses, policies, defaul
                     </form>
                 </Section>
             )}
-            <Table head={['Event', 'Venue', 'Starts', 'Status', 'Active tickets']} empty={events.length === 0}>
+            <Table head={['Event', 'Venue', 'Starts', 'Status', 'Active tickets', '']} empty={events.length === 0}>
                 {events.map((e) => (
                     <tr key={e.id}>
                         <td>
@@ -108,6 +109,18 @@ export default function EventsIndex({ events, venues, statuses, policies, defaul
                         </td>
                         <td className="tabular-nums">
                             {n(e.active_tickets)} / {n(e.approved_capacity)}
+                        </td>
+                        <td>
+                            {can('events.manage') && (
+                                <RowActions
+                                    onEdit={() => router.visit(`/events/${e.id}`)}
+                                    onDelete={() =>
+                                        confirm(
+                                            `Delete ${e.name}? Only events without registrations, tickets, scans or phones can be deleted; otherwise close or archive it.`,
+                                        ) && router.delete(`/events/${e.id}`, { preserveScroll: true })
+                                    }
+                                />
+                            )}
                         </td>
                     </tr>
                 ))}

@@ -70,7 +70,7 @@ export default function Venues({ venues }: { venues: Venue[] }) {
                         </td>
                         <td className="tabular-nums">{v.events_count}</td>
                         <td>
-                            <RowActions onEdit={() => start(v)} onDelete={v.events_count === 0 ? () => remove(v) : undefined} />
+                            <RowActions onEdit={() => start(v)} onDelete={() => remove(v)} />
                         </td>
                     </tr>
                 ))}

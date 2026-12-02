@@ -9,10 +9,12 @@ use App\Models\Event;
 use App\Models\EventGate;
 use App\Models\ScannerDevice;
 use App\Models\User;
+use App\Services\AuditLogger;
 use App\Services\Credentials\QrImage;
 use App\Services\Devices\DeviceHealth;
 use App\Services\Devices\DeviceManager;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -113,6 +115,19 @@ class DeviceController extends Controller
         return back()->with($n ? 'success' : 'error', $n
             ? "{$n} phone(s) assigned to {$event->name}. They download its tickets on their next sync (within a minute)."
             : 'Those phones are already assigned.');
+    }
+
+    /** Deletes a phone that never scanned (its credentials stop working). Phones with scans are kept: retire them instead. */
+    public function destroy(Request $request, ScannerDevice $device)
+    {
+        abort_unless($request->user()->can('devices.manage'), 403);
+        if (DB::table('checkin_events')->where('device_id', $device->id)->exists()) {
+            return back()->with('error', "{$device->name} has scan records, so it was not deleted. Retire it on its page instead; it can no longer sync.");
+        }
+        app(AuditLogger::class)->log('device.deleted', $device, ['name' => $device->name, 'status' => $device->status], [], null, null, $device->id);
+        $device->delete();
+
+        return redirect('/config/devices')->with('success', "Device {$device->name} deleted. Its credential no longer works.");
     }
 
     public function show(Request $request, ScannerDevice $device)

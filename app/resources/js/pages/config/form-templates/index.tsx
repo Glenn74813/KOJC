@@ -1,8 +1,9 @@
 import ConfigLayout from '@/components/ems/config-layout';
 import { Field } from '@/components/ems/field';
+import { RowActions } from '@/components/ems/seating-layout';
 import { Section, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
-import { Link, useForm } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
 
 interface Template {
     id: string;
@@ -15,6 +16,12 @@ interface Template {
 
 export default function FormTemplates({ templates }: { templates: Template[] }) {
     const form = useForm({ name: '' });
+    const remove = (t: Template) => {
+        const used = t.events
+            ? ` ${t.events} event(s) used it; they keep their own copy of the form, so their registration pages do not change.`
+            : '';
+        if (confirm(`Delete the form template "${t.name}"?${used}`)) router.delete(`/config/forms/${t.id}`, { preserveScroll: true });
+    };
     return (
         <ConfigLayout
             title="Registration forms"
@@ -52,12 +59,10 @@ export default function FormTemplates({ templates }: { templates: Template[] }) 
                         </td>
                         <td className="tabular-nums">{t.fields_count}</td>
                         <td className="tabular-nums">{t.max_group_size}</td>
-                        <td>{t.requires_approval ? 'required' : ''}</td>
+                        <td>{t.requires_approval ? 'Required' : 'Not required'}</td>
                         <td className="tabular-nums">{t.events}</td>
-                        <td className="text-right">
-                            <Button asChild size="sm" variant="ghost">
-                                <Link href={`/config/forms/${t.id}`}>Edit</Link>
-                            </Button>
+                        <td>
+                            <RowActions onEdit={() => router.visit(`/config/forms/${t.id}`)} onDelete={() => remove(t)} />
                         </td>
                     </tr>
                 ))}

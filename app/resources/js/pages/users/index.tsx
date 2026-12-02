@@ -1,9 +1,10 @@
 import ConfigLayout from '@/components/ems/config-layout';
 import { Field, NativeSelect } from '@/components/ems/field';
+import { RowActions } from '@/components/ems/seating-layout';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, useTz } from '@/lib/ems';
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 interface U {
@@ -151,10 +152,15 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
                             <StatusBadge status={u.status} />
                         </td>
                         <td>{fmtDate(u.last_login_at, tz)}</td>
-                        <td className="text-right">
-                            <Button size="sm" variant="ghost" onClick={() => start(u)}>
-                                Edit
-                            </Button>
+                        <td>
+                            <RowActions
+                                onEdit={() => start(u)}
+                                onDelete={() =>
+                                    confirm(
+                                        `Delete ${u.name}? Only accounts that never did anything can be deleted; otherwise set the status to Inactive.`,
+                                    ) && router.delete(`/config/users/${u.id}`, { preserveScroll: true })
+                                }
+                            />
                         </td>
                     </tr>
                 ))}

@@ -1,6 +1,7 @@
 import ConfigLayout from '@/components/ems/config-layout';
 import { Battery, DeviceFlags } from '@/components/ems/device-flags';
 import { Field, NativeSelect } from '@/components/ems/field';
+import { RowActions } from '@/components/ems/seating-layout';
 import { Section, StatCard, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, timeAgo, useTz } from '@/lib/ems';
@@ -247,7 +248,7 @@ export default function Devices({
 
             <Section title={scope === 'all' ? 'All devices' : event ? `Devices at ${event.name}` : 'Phones waiting for an event'}>
                 <Table
-                    head={['Device', 'Gate / operator', 'Status', 'Health', 'Battery', 'Queue', 'Tickets', 'Config', 'Last seen', 'Last sync']}
+                    head={['Device', 'Gate / operator', 'Status', 'Health', 'Battery', 'Queue', 'Tickets', 'Config', 'Last seen', 'Last sync', '']}
                     empty={devices.length === 0}
                 >
                     {devices.map((d) => (
@@ -280,6 +281,19 @@ export default function Devices({
                             <td>{d.config_version ?? '—'}</td>
                             <td title={fmtDate(d.last_seen_at, tz)}>{timeAgo(d.last_seen_at)}</td>
                             <td title={fmtDate(d.last_sync_at, tz)}>{timeAgo(d.last_sync_at)}</td>
+                            <td>
+                                <RowActions
+                                    onEdit={() => router.visit(`/devices/${d.id}`)}
+                                    onDelete={
+                                        canManage
+                                            ? () =>
+                                                  confirm(
+                                                      `Delete ${d.name}? Its credential stops working. Phones with scan records cannot be deleted; retire them instead.`,
+                                                  ) && router.delete(`/devices/${d.id}`, { preserveScroll: true })
+                                            : undefined
+                                    }
+                                />
+                            </td>
                         </tr>
                     ))}
                 </Table>
@@ -301,13 +315,10 @@ export default function Devices({
                                 <td>{fmtDate(i.expires_at, tz)}</td>
                                 <td className="text-right">
                                     {i.state === 'open' && canEnroll && (
-                                        <Button
-                                            size="sm"
-                                            variant="ghost"
-                                            onClick={() => router.delete(`/config/devices/invitations/${i.id}`, { preserveScroll: true })}
-                                        >
-                                            Revoke
-                                        </Button>
+                                        <RowActions
+                                            deleteLabel="Revoke pairing code"
+                                            onDelete={() => router.delete(`/config/devices/invitations/${i.id}`, { preserveScroll: true })}
+                                        />
                                     )}
                                 </td>
                             </tr>
