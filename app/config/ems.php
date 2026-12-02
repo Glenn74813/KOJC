@@ -38,6 +38,15 @@ return [
         'default_consent_text' => 'I consent to the collection and processing of my personal data by the organizers for event registration, ticketing and venue security, in accordance with the Data Privacy Act of 2012 (RA 10173). Data is kept only as long as necessary.', // (setting)
     ],
 
+    // Anti-abuse limits for the public pages. Mobile networks and church Wi-Fi put thousands of people behind a few
+    // IP addresses, so the per-IP limits are generous; the per-number limits stop one person from repeating.
+    'limits' => [
+        'registration_per_ip' => (int) env('EMS_LIMIT_REGISTRATION_PER_IP', 300),      // per minute
+        'registration_per_phone' => (int) env('EMS_LIMIT_REGISTRATION_PER_PHONE', 5),  // per minute, leader's mobile
+        'resend_per_ip' => (int) env('EMS_LIMIT_RESEND_PER_IP', 60),                   // per minute
+        'resend_per_contact' => (int) env('EMS_LIMIT_RESEND_PER_CONTACT', 3),          // per minute, phone or email
+    ],
+
     'sms' => [
         'ticket_template' => 'KOJC: Your ticket for {event}. Code {code}. Show this QR at the gate: {url}', // (setting)
     ],

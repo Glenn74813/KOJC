@@ -7,6 +7,7 @@ use App\Services\Messaging\LogSmsGateway;
 use App\Services\Messaging\SemaphoreSmsGateway;
 use App\Services\Messaging\SmsGateway;
 use App\Support\Permissions;
+use App\Support\PhoneNumber;
 use App\Support\SystemSettings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -63,8 +64,17 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(fn ($user) => $user->hasRole(Permissions::SUPER_ADMIN) ? true : null);
         Gate::define('viewPulse', fn ($user) => $user->hasRole(Permissions::SUPER_ADMIN));
 
-        RateLimiter::for('public-registration', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));
-        RateLimiter::for('ticket-resend', fn (Request $r) => Limit::perMinute(3)->by($r->ip()));
+        // Public pages: generous per IP (shared mobile networks / Wi-Fi), strict per mobile number or contact.
+        RateLimiter::for('public-registration', fn (Request $r) => array_filter([
+            Limit::perMinute(config('ems.limits.registration_per_ip'))->by('reg-ip:'.$r->ip()),
+            ($phone = PhoneNumber::normalize((string) $r->input('leader.phone')))
+                ? Limit::perMinute(config('ems.limits.registration_per_phone'))->by('reg-phone:'.hash('sha256', $phone)) : null,
+        ]));
+        RateLimiter::for('ticket-resend', fn (Request $r) => array_filter([
+            Limit::perMinute(config('ems.limits.resend_per_ip'))->by('resend-ip:'.$r->ip()),
+            ($contact = strtolower(trim((string) $r->input('contact'))))
+                ? Limit::perMinute(config('ems.limits.resend_per_contact'))->by('resend-contact:'.hash('sha256', $contact)) : null,
+        ]));
         RateLimiter::for('device-enroll', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));
         RateLimiter::for('device-api', fn (Request $r) => Limit::perMinute(600)->by($r->header('X-Device-Id') ?: $r->ip()));
     }

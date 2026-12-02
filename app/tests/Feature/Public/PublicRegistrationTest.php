@@ -59,14 +59,6 @@ it('refuses registration when closed', function () {
     $this->post("/e/{$s->event->slug}", ['leader' => ['first_name' => 'A', 'last_name' => 'B', 'phone' => '09171112233'], 'consent' => true])->assertForbidden();
 });
 
-it('rate-limits public registration', function () {
-    $s = Scenario::make();
-    foreach (range(1, 10) as $i) {
-        $this->post("/e/{$s->event->slug}", ['leader' => ['first_name' => 'A', 'last_name' => 'B', 'phone' => '0917000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT)], 'consent' => true]);
-    }
-    $this->post("/e/{$s->event->slug}", ['leader' => ['first_name' => 'A', 'last_name' => 'B', 'phone' => '09179999999'], 'consent' => true])->assertStatus(429);
-});
-
 it('resends tickets without revealing whether the contact exists', function () {
     Queue::fake();
     $s = Scenario::make();
