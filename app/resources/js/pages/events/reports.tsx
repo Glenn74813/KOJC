@@ -127,7 +127,7 @@ export default function Reports({ event, seatGroups, wrongGate, exceptions, reco
                     {(
                         [
                             ['By gate', wrongGate.by_gate],
-                            ['By seat group', wrongGate.by_seat_group],
+                            ['By zone', wrongGate.by_seat_group],
                             ['By hour (UTC)', wrongGate.by_hour],
                         ] as [string, Count[]][]
                     ).map(([title, rows]) => (
