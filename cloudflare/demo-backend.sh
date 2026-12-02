@@ -37,15 +37,25 @@ if running tunnel && [[ -s "$STATE/tunnel.url" ]]; then
   TUNNEL_URL="$(cat "$STATE/tunnel.url")"
   log "tunnel already running: $TUNNEL_URL"
 else
-  : > "$STATE/tunnel.log"; rm -f "$STATE/tunnel.url"
-  setsid cloudflared tunnel --no-autoupdate --url "http://localhost:$PORT" > "$STATE/tunnel.log" 2>&1 < /dev/null &
-  echo $! > "$STATE/tunnel.pid"
+  # Cloudflare sometimes refuses new quick tunnels for a while (HTTP 429): retry with growing pauses.
   TUNNEL_URL=""
-  for _ in $(seq 1 60); do
-    TUNNEL_URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$STATE/tunnel.log" | head -n1 || true)"
+  for attempt in 1 2 3 4 5 6; do
+    : > "$STATE/tunnel.log"; rm -f "$STATE/tunnel.url"
+    setsid cloudflared tunnel --no-autoupdate --url "http://localhost:$PORT" > "$STATE/tunnel.log" 2>&1 < /dev/null &
+    echo $! > "$STATE/tunnel.pid"
+    for _ in $(seq 1 60); do
+      TUNNEL_URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$STATE/tunnel.log" | head -n1 || true)"
+      [[ -n "$TUNNEL_URL" ]] && break
+      running tunnel || break
+      sleep 1
+    done
     [[ -n "$TUNNEL_URL" ]] && break
-    running tunnel || break
-    sleep 1
+    if grep -q 'status 429' "$STATE/tunnel.log" && [[ $attempt -lt 6 ]]; then
+      log "Cloudflare is busy (429); trying again in $((attempt * 20)) seconds (attempt $attempt of 6)"
+      sleep $((attempt * 20))
+      continue
+    fi
+    break
   done
   [[ -n "$TUNNEL_URL" ]] || { tail -n 20 "$STATE/tunnel.log" >&2; die "the quick tunnel did not start"; }
   echo "$TUNNEL_URL" > "$STATE/tunnel.url"

@@ -21,8 +21,8 @@ Everything is free (`*.pages.dev`, Workers Free plan, quick tunnels). The trade-
 
 * The sites work only while **this PC is on, the dev stack runs (`make up`) and `demo-backend.sh` has connected the
   tunnel**. When they don't, pages say the backend is unreachable and enrolled phones keep scanning offline.
-* A quick tunnel gets a **new address every time it starts** (and Cloudflare sometimes refuses new ones for a minute
-  with `429`: just run the script again). Re-running `demo-backend.sh` updates the Worker; the `pages.dev` addresses
+* A quick tunnel gets a **new address every time it starts** (Cloudflare sometimes refuses new ones for a minute with
+  `429`; the script retries by itself, waiting a little longer each time). Re-running `demo-backend.sh` updates the Worker; the `pages.dev` addresses
   never change. A permanent setup needs a domain on Cloudflare and a named tunnel.
 * The demo accounts share a test password, so the **admin site needs a passcode** first (the browser asks for a user
   name and password: any user name, the passcode as password; then sign in to EMS as usual). Attendee pages stay
