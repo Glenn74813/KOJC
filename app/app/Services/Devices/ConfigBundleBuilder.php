@@ -19,7 +19,10 @@ use App\Support\Permissions;
  */
 class ConfigBundleBuilder
 {
-    public const PIN_ITERATIONS = 100000;
+    /** PBKDF2 rounds for new supervisor PINs (OWASP 2023 for PBKDF2-SHA256). PINs set earlier keep LEGACY_PIN_ITERATIONS. */
+    public const PIN_ITERATIONS = 600000;
+
+    public const LEGACY_PIN_ITERATIONS = 100000;
 
     public function __construct(private KeyStore $keys) {}
 
@@ -98,12 +101,12 @@ class ConfigBundleBuilder
                 'name' => $u->name,
                 'pin_salt' => $u->scanner_pin_salt,
                 'pin_hash' => $u->scanner_pin_hash,
-                'iterations' => self::PIN_ITERATIONS,
+                'iterations' => $u->scanner_pin_iterations ?? self::LEGACY_PIN_ITERATIONS,
             ])->values()->all();
     }
 
-    public static function hashPin(string $pin, string $salt): string
+    public static function hashPin(string $pin, string $salt, int $iterations = self::PIN_ITERATIONS): string
     {
-        return hash_pbkdf2('sha256', $pin, $salt, self::PIN_ITERATIONS, 64);
+        return hash_pbkdf2('sha256', $pin, $salt, $iterations, 64);
     }
 }

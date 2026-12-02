@@ -12,3 +12,6 @@ cloudflare/node_modules/
 cloudflare/scanner/dist/
 cloudflare/**/.wrangler/
 .local/
+
+# Video user guide: recordings, voice-over and renders (large files)
+video-guide/

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserRequest;
 use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\Devices\ConfigBundleBuilder;
 use App\Support\Permissions;
 use Inertia\Inertia;
 
@@ -56,11 +55,7 @@ class UserController extends Controller
     {
         $user->syncRoles($data['roles'] ?? []);
         if (! empty($data['scanner_pin'])) {
-            $salt = bin2hex(random_bytes(16));
-            $user->forceFill([
-                'scanner_pin_salt' => $salt,
-                'scanner_pin_hash' => ConfigBundleBuilder::hashPin($data['scanner_pin'], $salt),
-            ])->save();
+            $user->setScannerPin($data['scanner_pin']);
             app(AuditLogger::class)->log('user.scanner_pin_set', $user);
         }
     }

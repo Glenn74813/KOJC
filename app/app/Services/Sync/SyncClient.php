@@ -34,7 +34,7 @@ class SyncClient
             'X-Sync-Timestamp' => $ts,
             'X-Sync-Signature' => SyncBundle::signHash('POST', $prefix.$path, $ts, hash_file('sha256', $file)),
             'Accept' => 'application/json',
-        ])->timeout(1800)->withBody(Utils::streamFor(fopen($file, 'rb')), 'application/gzip')->post($base.$path);
+        ])->timeout(1800)->withBody(Utils::streamFor(fopen($file, 'rb')), 'application/octet-stream')->post($base.$path);
 
         if ($response->failed()) {
             throw new RuntimeException("Cloud sync POST {$path} failed: HTTP {$response->status()} ".$response->body());

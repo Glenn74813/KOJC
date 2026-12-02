@@ -29,7 +29,7 @@ Forge/Ploi install and manage nginx, PHP, MySQL, Redis, SSL, queues and the sche
    ```
 4. **SSL → Let's Encrypt** for `ems.kojc.ph`.
 5. **Environment**: start from `app/.env.example` and set:
-   - `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://ems.kojc.ph`, `EMS_ORIGIN=cloud`
+   - `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://ems.kojc.ph`, `EMS_ORIGIN=cloud`, `SESSION_SECURE_COOKIE=true`
    - `APP_KEY` (`php artisan key:generate --show`), `EMS_BLIND_INDEX_KEY` and `EMS_SYNC_SECRET`
      (`openssl rand -hex 32`). **Write these down safely** — the on-site servers need the same three values.
    - DB/Redis credentials from Forge, `QUEUE_CONNECTION=redis`, `CACHE_STORE=redis`, `SESSION_DRIVER=redis`
@@ -63,7 +63,8 @@ Forge/Ploi install and manage nginx, PHP, MySQL, Redis, SSL, queues and the sche
 
 - SSH keys only, no password login; enable the firewall (allow 22, 80, 443).
 - `APP_DEBUG=false`. Rotate the seeded admin password; enable 2FA for Forge/Ploi.
-- Public endpoints are rate-limited (registration 10/min/IP, resend 3/min/IP, enrollment 10/min/IP).
+- Public endpoints are rate-limited: registration 300/min per IP (shared church or mobile networks) and 5/min per
+  mobile number, resend 60/min per IP and 3/min per contact, enrollment 10/min per IP (`EMS_LIMIT_*` to change).
 - Only `Super Admin`/`Event Admin` get `attendees.export`; every export is audited.
 
 ## 5. Monitoring

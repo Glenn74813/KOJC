@@ -29,6 +29,9 @@ export function OverrideModal({ previous, onDone }: Props) {
         setError('Wrong PIN.')
         setPin('')
       } else onDone(ev)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Override failed.')
+      setPin('')
     } finally {
       setBusy(false)
     }

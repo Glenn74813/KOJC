@@ -92,7 +92,7 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
                             />
                         </Field>
                         <Field
-                            label="Scanner override PIN (6–8 digits)"
+                            label="Scanner override PIN (6–12 digits; 8+ recommended)"
                             id="u_pin"
                             type="password"
                             value={form.data.scanner_pin}

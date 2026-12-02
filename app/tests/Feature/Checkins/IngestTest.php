@@ -125,3 +125,25 @@ it('refuses to update or delete check-in events', function () {
     $phone->call('POST', '/api/device/v1/checkins', ['events' => [$e]]);
     CheckinEvent::find($e['id'])->update(['result_code' => 'DENIED_STATUS']);
 })->throws(LogicException::class);
+
+it('rejects scans for events the device is not assigned to, foreign tickets and unauthorized approvers', function () {
+    $s = Scenario::make();
+    $other = Scenario::make(['slug' => 'other-event', 'name' => 'Other event']);
+    $theirs = $other->ticket();
+    $mine = $s->ticket($s->vip, $s->vipType);
+    $phone = FakePhone::enrolled($this, $s, $s->g2);
+
+    $crossEvent = admit($phone, $other, $theirs, $other->g3);
+    $foreignTicket = ['event_id' => $s->event->id] + admit($phone, $other, $theirs, $s->g3);
+    $scanner = Scenario::userWithRole('Gate Scanner');
+    $badApprover = admit($phone, $s, $mine, $s->g2, 'OVERRIDE_ADMITTED') + ['override_by' => $scanner->id, 'override_reason' => 'trust me'];
+
+    $r = $phone->call('POST', '/api/device/v1/checkins', ['events' => [$crossEvent, $foreignTicket, $badApprover]])->assertOk();
+
+    expect($r->json('acked'))->toBe([])
+        ->and($r->json('rejected.'.$crossEvent['id']))->toBe('device is not assigned to this event')
+        ->and($r->json('rejected.'.$foreignTicket['id']))->toBe('ticket is not in this event')
+        ->and($r->json('rejected.'.$badApprover['id']))->toBe('override_by may not approve overrides')
+        ->and(CheckinEvent::count())->toBe(0)
+        ->and(TicketAdmission::find($theirs->id))->toBeNull();
+});

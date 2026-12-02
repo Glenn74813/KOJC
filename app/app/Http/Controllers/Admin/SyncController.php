@@ -39,8 +39,8 @@ class SyncController extends Controller
 
         return response()->download(
             $result['path'],
-            "{$event->slug}-".config('ems.origin').'-'.now()->format('Ymd-His').'.jsonl.gz',
-            ['Content-Type' => 'application/gzip'],
+            "{$event->slug}-".config('ems.origin').'-'.now()->format('Ymd-His').'.kems',
+            ['Content-Type' => 'application/octet-stream'],
         )->deleteFileAfterSend();
     }
 

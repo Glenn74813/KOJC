@@ -5,6 +5,7 @@ use App\Models\Event;
 use App\Models\Ticket;
 use App\Models\TicketAdmission;
 use App\Services\Credentials\KeyStore;
+use App\Services\Sync\BundleCipher;
 use App\Services\Sync\SyncBundle;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Tests\Support\Scenario;
 
 // Remove bundle files written by these tests.
 afterEach(function () {
-    foreach (glob(storage_path('app/private/sync/{test,upload,export,api-export,api-import}-*.jsonl.gz'), GLOB_BRACE) as $f) {
+    foreach (glob(storage_path('app/private/sync/{test,upload,export,api-export,api-import}-*.{jsonl.gz,kems}'), GLOB_BRACE) as $f) {
         @unlink($f);
     }
 });
@@ -26,7 +27,12 @@ function bundleFile(Event $event, ?string $since = null): string
 
 function bundleText(string $path): string
 {
-    return gzdecode(file_get_contents($path));
+    $plain = SyncBundle::tempPath('test');
+    BundleCipher::decryptFile($path, $plain, config('ems.sync.secret'));
+    $text = gzdecode(file_get_contents($plain));
+    @unlink($plain);
+
+    return $text;
 }
 
 it('round-trips an event without duplicates and keeps personal data encrypted', function () {
@@ -102,7 +108,9 @@ it('serves the sync API only to callers holding the shared secret', function () 
     $ts = (string) time();
     $path = "/api/sync/v1/events/{$s->event->id}/export";
     $res = $this->withHeaders(['X-Sync-Timestamp' => $ts, 'X-Sync-Signature' => SyncBundle::sign('GET', $path, $ts, '')])->get($path)->assertOk();
-    $body = gzdecode($res->streamedContent() ?: file_get_contents($res->baseResponse->getFile()->getPathname()));
+    $copy = SyncBundle::tempPath('test');
+    file_put_contents($copy, $res->streamedContent() ?: file_get_contents($res->baseResponse->getFile()->getPathname()));
+    $body = bundleText($copy);
     expect(json_decode(strtok($body, "\n"), true)['manifest']['event_id'])->toBe($s->event->id);
 });
 
@@ -144,4 +152,34 @@ it('gives on-site servers key ids that cannot collide with the cloud', function 
     config(['ems.origin' => 'onsite-main', 'ems.keys_path' => storage_path('framework/testing/keys-onsite-'.getmypid())]);
     $key = app(KeyStore::class)->generate('walkin');
     expect($key->kid)->toBeGreaterThanOrEqual(128);
+});
+
+it('encrypts bundle files so they cannot be read or altered without the sync secret', function () {
+    $s = Scenario::make();
+    $s->ticket();
+    $file = bundleFile($s->event);
+    $raw = file_get_contents($file);
+
+    expect(BundleCipher::isEncrypted($file))->toBeTrue()
+        ->and(@gzdecode($raw))->toBeFalse()
+        ->and(bundleText($file))->toContain('"t":"tickets"');
+
+    // A server with another secret cannot open it.
+    config(['ems.sync.secret' => 'another-secret']);
+    expect(fn () => app(SyncBundle::class)->importFile($file))->toThrow(RuntimeException::class, 'decrypt');
+});
+
+it('refuses a tampered or truncated encrypted bundle', function () {
+    $s = Scenario::make();
+    $s->ticket();
+    $file = bundleFile($s->event);
+    $raw = file_get_contents($file);
+
+    $flipped = $raw;
+    $flipped[strlen($raw) - 5] = chr(ord($flipped[strlen($raw) - 5]) ^ 1);
+    file_put_contents($file, $flipped);
+    expect(fn () => app(SyncBundle::class)->importFile($file))->toThrow(RuntimeException::class, 'decrypt');
+
+    file_put_contents($file, substr($raw, 0, intdiv(strlen($raw), 2)));
+    expect(fn () => app(SyncBundle::class)->importFile($file))->toThrow(RuntimeException::class, 'decrypt');
 });

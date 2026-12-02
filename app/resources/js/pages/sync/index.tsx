@@ -62,7 +62,7 @@ export default function Sync({
             <div className="grid gap-4 lg:grid-cols-2">
                 <Section
                     title="Export bundle (download)"
-                    description="Signed, checksummed .jsonl.gz of everything for one event. Personal data stays encrypted. No private keys."
+                    description="Encrypted, signed bundle (.kems) of everything for one event; only a server with the same EMS_SYNC_SECRET can open it. No private keys."
                 >
                     <ul className="space-y-2">
                         {events.map((e) => (

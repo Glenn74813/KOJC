@@ -61,7 +61,8 @@ it('creates staff with a scanner PIN that verifies the same way the scanner does
     $u = User::where('email', 'sup@example.com')->first();
 
     expect($u->hasRole('Gate Supervisor'))->toBeTrue()
-        ->and(hash_pbkdf2('sha256', '482915', $u->scanner_pin_salt, 100000, 64))->toBe($u->scanner_pin_hash);
+        ->and(hash_pbkdf2('sha256', '482915', $u->scanner_pin_salt, 600000, 64))->toBe($u->scanner_pin_hash)
+        ->and($u->scanner_pin_iterations)->toBe(600000);
 });
 
 it('lets a supervisor manage devices from the admin', function () {

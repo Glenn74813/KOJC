@@ -19,7 +19,7 @@ class SyncApiController extends Controller
         $result = $sync->exportToFile($event, $request->query('since'), SyncBundle::tempPath('api-export'));
         $audit->log('sync.exported_api', $event, [], ['counts' => $result['counts']], null, $event->id);
 
-        return response()->download($result['path'], "{$event->slug}.jsonl.gz", ['Content-Type' => 'application/gzip'])->deleteFileAfterSend();
+        return response()->download($result['path'], "{$event->slug}.kems", ['Content-Type' => 'application/octet-stream'])->deleteFileAfterSend();
     }
 
     public function import(Request $request, Event $event, SyncBundle $sync, AuditLogger $audit): JsonResponse

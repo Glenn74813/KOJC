@@ -17,7 +17,7 @@ class SyncCommands extends Command
         {action : export | import | pull | push}
         {target? : event id/slug (export, pull, push) or bundle file path (import)}
         {--since= : only rows changed since this ISO time (export)}
-        {--path= : output file for export (default storage/app/private/sync/<slug>-<time>.jsonl.gz)}';
+        {--path= : output file for export (default storage/app/private/sync/<slug>-<time>.kems, encrypted)}';
 
     protected $description = 'Cloud <-> on-site sync: export/import bundle files, or pull/push over the sync API.';
 

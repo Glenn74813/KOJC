@@ -10,6 +10,7 @@ use App\Models\ScannerDevice;
 use App\Models\SigningKey;
 use App\Services\Devices\ConfigBundleBuilder;
 use App\Services\Devices\DeviceManager;
+use App\Services\Devices\RequestSignature;
 use App\Services\Devices\TicketFeed;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,7 +27,12 @@ class DeviceApiController extends Controller
             'platform' => ['nullable', 'string', 'max:120'],
             'user_agent' => ['nullable', 'string', 'max:500'],
             'app_version' => ['nullable', 'string', 'max:30'],
-            'public_key' => ['nullable', 'string', 'max:500'],
+            // Required: every device API call is then signed, so a copied token alone is useless.
+            'public_key' => ['required', 'string', 'max:500', function ($attr, $value, $fail) {
+                if (! RequestSignature::isValidPublicKey($value)) {
+                    $fail('The device public key must be an ECDSA P-256 key (SPKI, base64).');
+                }
+            }],
         ]);
 
         try {

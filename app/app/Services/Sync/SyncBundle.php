@@ -82,6 +82,20 @@ class SyncBundle
     {
         $secret = $this->secret();
         @mkdir(dirname($path), 0700, true);
+        $plainPath = $path.'.plain';
+        try {
+            $result = $this->writePlain($event, $since, $plainPath, $secret);
+            BundleCipher::encryptFile($plainPath, $path, $secret); // at rest the file is unreadable without the secret
+        } finally {
+            @unlink($plainPath);
+        }
+
+        return ['path' => $path] + $result;
+    }
+
+    /** @return array{counts: array<string,int>, sha256: string} */
+    private function writePlain(Event $event, ?string $since, string $path, string $secret): array
+    {
         $gz = gzopen($path, 'wb6');
         if ($gz === false) {
             throw new RuntimeException("Cannot write {$path}");
@@ -144,7 +158,7 @@ class SyncBundle
             gzclose($gz);
         }
 
-        return ['path' => $path, 'counts' => $counts, 'sha256' => $digest];
+        return ['counts' => $counts, 'sha256' => $digest];
     }
 
     /**
@@ -153,6 +167,22 @@ class SyncBundle
      * @return array{event_id: string, counts: array<string,int>}
      */
     public function importFile(string $path): array
+    {
+        if (! BundleCipher::isEncrypted($path)) {
+            return $this->importPlain($path); // bundles exported before encryption (still HMAC-verified)
+        }
+        $plain = self::tempPath('decrypted');
+        try {
+            BundleCipher::decryptFile($path, $plain, $this->secret());
+
+            return $this->importPlain($plain);
+        } finally {
+            @unlink($plain);
+        }
+    }
+
+    /** @return array{event_id: string, counts: array<string,int>} */
+    private function importPlain(string $path): array
     {
         $manifest = $this->verify($path);
         if (! DB::table('roles')->exists()) {
@@ -385,7 +415,7 @@ class SyncBundle
         $dir = storage_path('app/private/sync');
         @mkdir($dir, 0700, true);
 
-        return $dir.'/'.$prefix.'-'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(4)).'.jsonl.gz';
+        return $dir.'/'.$prefix.'-'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(4)).'.kems';
     }
 
     private function secret(): string

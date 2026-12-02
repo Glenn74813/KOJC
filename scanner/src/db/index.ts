@@ -83,6 +83,7 @@ export const META = {
   suspended: 'suspended',
   settings: 'settings',
   wipedReason: 'wipedReason',
+  pinLockout: 'pinLockout',
 } as const
 
 /** Kept across a wipe: the phone's identity and the operator's preferences. */

@@ -5,6 +5,9 @@ namespace App\Actions\Checkins;
 use App\Events\CheckinsRecorded;
 use App\Models\Event;
 use App\Models\ScannerDevice;
+use App\Models\ScannerDeviceAssignment;
+use App\Models\User;
+use App\Support\Permissions;
 use App\Support\ResultCode;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -81,11 +84,25 @@ class IngestCheckins
             $eventIds[$d['event_id']] = true;
         }
 
-        // Only events for real events are stored; others are rejected.
+        // Only scans for events this device has been assigned to (now or earlier, so an offline queue from a
+        // previous assignment still uploads) are stored; a device cannot write into another event.
         $known = Event::whereIn('id', array_keys($eventIds))->pluck('id')->flip();
+        $assigned = ScannerDeviceAssignment::where('device_id', $device->id)
+            ->whereIn('event_id', array_keys($eventIds))->pluck('event_id')->flip();
+        // A scanned ticket must belong to the scan's event.
+        $ticketEvents = DB::table('tickets')->whereIn('id', array_filter(array_column($rows, 'ticket_id')))->pluck('event_id', 'id');
+        // An override must name a user who may approve overrides.
+        $approvers = $this->approvers(array_filter(array_column($rows, 'override_by')));
         foreach ($rows as $id => $row) {
-            if (! isset($known[$row['event_id']])) {
-                $rejected[$id] = 'unknown event';
+            $reason = match (true) {
+                ! isset($known[$row['event_id']]) => 'unknown event',
+                ! isset($assigned[$row['event_id']]) => 'device is not assigned to this event',
+                $row['ticket_id'] !== null && ($ticketEvents[$row['ticket_id']] ?? null) !== $row['event_id'] => 'ticket is not in this event',
+                $row['override_by'] !== null && ! isset($approvers[$row['override_by']]) => 'override_by may not approve overrides',
+                default => null,
+            };
+            if ($reason) {
+                $rejected[$id] = $reason;
                 unset($rows[$id]);
             }
         }
@@ -114,5 +131,17 @@ class IngestCheckins
         }
 
         return ['acked' => $acked, 'rejected' => $rejected];
+    }
+
+    /** @return array<string, true> ids (of the given ones) of users holding checkins.override or Super Admin */
+    private function approvers(array $ids): array
+    {
+        if (! $ids) {
+            return [];
+        }
+
+        return User::whereIn('id', array_unique($ids))->get()
+            ->filter(fn (User $u) => $u->hasRole(Permissions::SUPER_ADMIN) || $u->hasPermissionTo('checkins.override'))
+            ->mapWithKeys(fn (User $u) => [$u->id => true])->all();
     }
 }

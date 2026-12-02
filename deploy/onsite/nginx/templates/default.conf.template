@@ -1,6 +1,9 @@
 # Generated from a template: ${EMS_HOST} and ${SCAN_HOST} come from .env.
 # Both hostnames must resolve to this PC on the staff LAN (router DNS or hosts file).
 
+# Do not reveal the nginx version.
+server_tokens off;
+
 map $http_upgrade $connection_upgrade { default upgrade; '' close; }
 
 upstream php { server app:9000; }
@@ -62,11 +65,13 @@ server {
         include fastcgi_params;
         fastcgi_read_timeout 300;
     }
+    # Hardening headers for the static scanner app; Laravel (SecurityHeaders) adds them on /api.
     location / {
         root /var/www/scanner;
         try_files $uri /index.html;
+        add_header X-Content-Type-Options "nosniff" always; add_header X-Frame-Options "DENY" always; add_header Referrer-Policy "strict-origin-when-cross-origin" always; add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always; add_header Strict-Transport-Security "max-age=31536000" always;
     }
     # The service worker must never be cached, or phones keep an old app.
-    location = /sw.js { root /var/www/scanner; add_header Cache-Control "no-cache"; }
-    location /assets/ { root /var/www/scanner; add_header Cache-Control "public, max-age=31536000, immutable"; }
+    location = /sw.js { root /var/www/scanner; add_header Cache-Control "no-cache"; add_header X-Content-Type-Options "nosniff" always; add_header X-Frame-Options "DENY" always; add_header Referrer-Policy "strict-origin-when-cross-origin" always; add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always; add_header Strict-Transport-Security "max-age=31536000" always; }
+    location /assets/ { root /var/www/scanner; add_header Cache-Control "public, max-age=31536000, immutable"; add_header X-Content-Type-Options "nosniff" always; add_header X-Frame-Options "DENY" always; add_header Referrer-Policy "strict-origin-when-cross-origin" always; add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always; add_header Strict-Transport-Security "max-age=31536000" always; }
 }

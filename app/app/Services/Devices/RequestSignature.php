@@ -15,6 +15,21 @@ class RequestSignature
         return strtoupper($method)."\n".$pathWithQuery."\n".$timestamp."\n".hash('sha256', $body);
     }
 
+    /** True when $spkiBase64 is a base64 SPKI DER ECDSA P-256 public key (what the scanner PWA creates). */
+    public static function isValidPublicKey(?string $spkiBase64): bool
+    {
+        $der = is_string($spkiBase64) ? base64_decode($spkiBase64, true) : false;
+        if ($der === false || $der === '') {
+            return false;
+        }
+        $pem = "-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode($der), 64, "\n")."-----END PUBLIC KEY-----\n";
+        $key = openssl_pkey_get_public($pem);
+        $details = $key === false ? false : openssl_pkey_get_details($key);
+
+        return is_array($details) && ($details['type'] ?? null) === OPENSSL_KEYTYPE_EC
+            && ($details['ec']['curve_name'] ?? null) === 'prime256v1';
+    }
+
     /** @param string $spkiBase64 public key (SPKI DER, base64) @param string $signatureBase64 raw r||s (64 bytes) */
     public static function verify(string $spkiBase64, string $data, string $signatureBase64): bool
     {

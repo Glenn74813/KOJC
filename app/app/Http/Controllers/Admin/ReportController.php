@@ -10,6 +10,7 @@ use App\Models\ScannerDevice;
 use App\Services\AuditLogger;
 use App\Services\Devices\DeviceHealth;
 use App\Services\Reports\EventStats;
+use App\Support\Csv;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -72,11 +73,11 @@ class ReportController extends Controller
 
     private function auditCsv($out, Event $event): void
     {
-        fputcsv($out, ['time', 'action', 'user', 'device', 'subject', 'subject_id', 'reason', 'old', 'new', 'origin', 'ip']);
+        Csv::put($out, ['time', 'action', 'user', 'device', 'subject', 'subject_id', 'reason', 'old', 'new', 'origin', 'ip']);
         AuditLog::where('event_id', $event->id)->orWhereNull('event_id')->with('user:id,name')->orderBy('created_at')
             ->chunk(2000, function ($rows) use ($out) {
                 foreach ($rows as $r) {
-                    fputcsv($out, [$r->created_at, $r->action, $r->user?->name, $r->device_id, $r->subject_type, $r->subject_id, $r->reason,
+                    Csv::put($out, [$r->created_at, $r->action, $r->user?->name, $r->device_id, $r->subject_type, $r->subject_id, $r->reason,
                         json_encode($r->old_values), json_encode($r->new_values), $r->origin, $r->ip]);
                 }
             });
@@ -84,12 +85,12 @@ class ReportController extends Controller
 
     private function attendeesCsv($out, Event $event): void
     {
-        fputcsv($out, ['reference', 'registration_status', 'first_name', 'last_name', 'phone', 'email', 'ticket_code', 'ticket_status', 'seat_group', 'checked_in']);
+        Csv::put($out, ['reference', 'registration_status', 'first_name', 'last_name', 'phone', 'email', 'ticket_code', 'ticket_status', 'seat_group', 'checked_in']);
         $event->attendees()->with(['registration:id,reference_code,status', 'tickets.seatGroup:id,name', 'tickets.admission'])
             ->chunk(1000, function ($rows) use ($out) {
                 foreach ($rows as $a) {
                     foreach ($a->tickets->whenEmpty(fn ($c) => $c->push(null)) as $t) {
-                        fputcsv($out, [$a->registration->reference_code, $a->registration->status, $a->first_name, $a->last_name, $a->phone, $a->email,
+                        Csv::put($out, [$a->registration->reference_code, $a->registration->status, $a->first_name, $a->last_name, $a->phone, $a->email,
                             $t?->short_code, $t?->status, $t?->seatGroup?->name, $t?->admission?->admit_count > 0 ? 'yes' : 'no']);
                     }
                 }
@@ -98,7 +99,7 @@ class ReportController extends Controller
 
     private function checkinsCsv($out, Event $event): void
     {
-        fputcsv($out, ['id', 'device_scanned_at', 'received_at', 'result', 'admitted', 'input', 'direction', 'ticket', 'seat_group', 'assigned_gate', 'scanned_gate', 'device', 'override_by', 'override_reason']);
+        Csv::put($out, ['id', 'device_scanned_at', 'received_at', 'result', 'admitted', 'input', 'direction', 'ticket', 'seat_group', 'assigned_gate', 'scanned_gate', 'device', 'override_by', 'override_reason']);
         \DB::table('checkin_events as c')->where('c.event_id', $event->id)
             ->leftJoin('tickets as t', 't.id', '=', 'c.ticket_id')->leftJoin('seat_groups as s', 's.id', '=', 'c.seat_group_id')
             ->leftJoin('event_gates as ag', 'ag.id', '=', 'c.assigned_gate_id')->leftJoin('event_gates as sg', 'sg.id', '=', 'c.scanned_gate_id')
@@ -107,16 +108,16 @@ class ReportController extends Controller
                 's.name as seat_group', 'ag.gate_code as assigned_gate', 'sg.gate_code as scanned_gate', 'd.name as device', 'u.name as override_by', 'c.override_reason')
             ->orderBy('c.device_scanned_at')->chunk(5000, function ($rows) use ($out) {
                 foreach ($rows as $r) {
-                    fputcsv($out, (array) $r);
+                    Csv::put($out, (array) $r);
                 }
             }, 'c.device_scanned_at');
     }
 
     private function exceptionsCsv($out, Event $event): void
     {
-        fputcsv($out, ['id', 'result', 'device_scanned_at', 'received_at', 'override_reason', 'ticket', 'gate', 'device', 'override_by']);
+        Csv::put($out, ['id', 'result', 'device_scanned_at', 'received_at', 'override_reason', 'ticket', 'gate', 'device', 'override_by']);
         foreach (app(EventStats::class)->exceptions($event, 100000) as $r) {
-            fputcsv($out, (array) $r);
+            Csv::put($out, (array) $r);
         }
     }
 }

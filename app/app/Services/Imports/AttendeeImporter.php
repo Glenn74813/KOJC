@@ -8,6 +8,7 @@ use App\Models\Attendee;
 use App\Models\ImportBatch;
 use App\Models\SeatGroup;
 use App\Support\BlindIndex;
+use App\Support\Csv;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -181,7 +182,7 @@ class AttendeeImporter
     {
         $h = fopen('php://temp', 'r+');
         foreach ($rows as $r) {
-            fputcsv($h, $r);
+            Csv::put($h, $r);
         }
         rewind($h);
 

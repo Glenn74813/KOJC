@@ -14,7 +14,6 @@ use App\Models\User;
 use App\Models\Venue;
 use App\Services\Credentials\KeyStore;
 use App\Services\Credentials\QrCodec;
-use App\Services\Devices\ConfigBundleBuilder;
 use App\Support\BlindIndex;
 use App\Support\Codes;
 use Illuminate\Database\Seeder;
@@ -131,8 +130,7 @@ class DemoSeeder extends Seeder
         // Demo staff
         $sup = User::firstOrCreate(['email' => 'supervisor@kojc-ems.test'], ['name' => 'Gate Supervisor', 'password' => 'password123', 'status' => 'active', 'email_verified_at' => now()]);
         $sup->syncRoles(['Gate Supervisor']);
-        $salt = bin2hex(random_bytes(16));
-        $sup->forceFill(['scanner_pin_salt' => $salt, 'scanner_pin_hash' => ConfigBundleBuilder::hashPin('123456', $salt)])->save();
+        $sup->setScannerPin('123456');
         foreach (['Registration Staff' => 'registration@kojc-ems.test', 'Event Admin' => 'eventadmin@kojc-ems.test'] as $role => $email) {
             User::firstOrCreate(['email' => $email], ['name' => $role, 'password' => 'password123', 'status' => 'active', 'email_verified_at' => now()])->syncRoles([$role]);
         }

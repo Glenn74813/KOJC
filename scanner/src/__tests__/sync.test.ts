@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { base64ToBytes, sha256Hex } from '../core/encoding'
 import { ResultCode } from '../core/resultCodes'
-import type { TicketWireRow } from '../core/types'
+import type { CheckinEvent, TicketWireRow } from '../core/types'
 import { META, ScannerDB, getMeta } from '../db'
-import { ScannerRuntime } from '../state/runtime'
+import { PIN_MAX_FAILURES, PinLockedError, ScannerRuntime } from '../state/runtime'
 import { canonicalString } from '../sync/api'
 import { enroll } from '../sync/enroll'
 import { G1, G2, SG_A, TT, makeConfig, signQr, tid } from './helpers/fixtures'
@@ -236,5 +236,22 @@ describe('enrolled before the event exists', () => {
     await rt.engine.syncNow()
     expect(rt.getState().config?.event?.id).toBe(server.state.config.event!.id)
     expect(await database.tickets.count()).toBe(2)
+  })
+})
+
+describe('supervisor PIN lockout', () => {
+  it('locks overrides after repeated wrong PINs and keeps the lock across restarts', async () => {
+    const { rt, database, server } = await enrolledRuntime('pin-lockout')
+    const previous = {} as CheckinEvent
+    for (let i = 1; i < PIN_MAX_FAILURES; i++) {
+      expect(await rt.override(previous, 'nobody', '000000', 'test')).toBeNull()
+    }
+    await expect(rt.override(previous, 'nobody', '000000', 'test')).rejects.toBeInstanceOf(PinLockedError)
+    await expect(rt.override(previous, 'nobody', '000000', 'test')).rejects.toThrow(/locked for 1 min/)
+
+    const restarted = new ScannerRuntime({ database, fetch: server.fetch, autoStartSync: false })
+    await restarted.load()
+    await expect(restarted.override(previous, 'nobody', '000000', 'test')).rejects.toBeInstanceOf(PinLockedError)
+    expect((await getMeta<{ lockouts: number }>(META.pinLockout, { lockouts: 0 }, database)).lockouts).toBe(1)
   })
 })

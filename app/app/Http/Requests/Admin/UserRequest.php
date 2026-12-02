@@ -32,7 +32,7 @@ class UserRequest extends FormRequest
             'roles' => ['array'],
             'roles.*' => [Rule::in($roles)],
             'password' => [$target ? 'nullable' : 'required', Password::min(10)],
-            'scanner_pin' => ['nullable', 'digits_between:6,8'],
+            'scanner_pin' => ['nullable', 'digits_between:6,12'],
         ];
     }
 }

@@ -80,3 +80,20 @@ it('lets a revoked phone re-enroll only with a new invitation, invalidating old 
     expect($phone->token)->not->toBe($oldToken);
     $phone->call('GET', '/api/device/v1/config')->assertOk();
 });
+
+it('refuses to enroll a phone without a valid P-256 signing key, and rejects keyless devices', function () {
+    $s = Scenario::make();
+    [, $code] = app(DeviceManager::class)->createInvitation($s->event, $s->g2, null);
+    $base = ['code' => $code, 'device_uuid' => 'uuid-without-key-0001'];
+
+    $this->postJson('/api/device/v1/enroll', $base)->assertStatus(422)->assertJsonValidationErrors('public_key');
+    $rsa = openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]))['key'];
+    $rsaSpki = preg_replace('/-----[^-]+-----|\s/', '', $rsa);
+    $this->postJson('/api/device/v1/enroll', $base + ['public_key' => $rsaSpki])->assertStatus(422)->assertJsonValidationErrors('public_key');
+    $this->postJson('/api/device/v1/enroll', $base + ['public_key' => 'not-a-key'])->assertStatus(422);
+
+    // A device enrolled before keys were required must re-enroll.
+    $phone = FakePhone::enrolled($this, $s, $s->g2);
+    ScannerDevice::find($phone->deviceId)->forceFill(['public_key' => null])->save();
+    $phone->call('GET', '/api/device/v1/config')->assertStatus(401)->assertJson(['code' => 'CREDENTIAL_INVALID']);
+});

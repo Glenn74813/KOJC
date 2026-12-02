@@ -109,7 +109,7 @@ With internet (e.g. the day before):
 docker compose exec app php artisan ems:sync pull <event-slug>
 ```
 
-Without internet: on the cloud admin open **Sync → Download** for the event, bring the `.jsonl.gz` file on a USB stick,
+Without internet: on the cloud admin open **Sync → Download** for the event, bring the encrypted `.kems` file on a USB stick,
 then on the main PC: **Sync → Import bundle** in the admin (or `php artisan ems:sync import <file>`).
 
 ## 8. Enroll the phones

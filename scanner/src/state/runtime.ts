@@ -19,6 +19,22 @@ import { DEFAULT_SETTINGS, type Settings } from './settings'
 
 export { APP_VERSION } from './version'
 
+/** Wrong supervisor PINs in a row before the override locks. */
+export const PIN_MAX_FAILURES = 5
+
+interface PinLockout {
+  failures: number
+  lockedUntil: number
+  lockouts: number
+}
+
+export class PinLockedError extends Error {
+  constructor(public readonly waitMs: number) {
+    super(`Too many wrong PINs. Overrides are locked for ${Math.ceil(waitMs / 60_000)} min.`)
+    this.name = 'PinLockedError'
+  }
+}
+
 export interface SyncStatus {
   /** null = not tried yet */
   reachable: boolean | null
@@ -314,12 +330,29 @@ export class ScannerRuntime {
     return result
   }
 
-  /** Supervisor override after WRONG_GATE / DUPLICATE. Returns null when the PIN is wrong. */
+  /**
+   * Supervisor override after WRONG_GATE / DUPLICATE. Returns null when the PIN is wrong.
+   * After PIN_MAX_FAILURES wrong PINs in a row the override is locked (1 min, doubling, max 15 min; kept across
+   * restarts) and this throws PinLockedError, so the PIN cannot be guessed at the gate.
+   */
   async override(previous: CheckinEvent, supervisorUserId: string, pin: string, reason: string): Promise<CheckinEvent | null> {
     const config = this.state.config
     if (!config) throw new Error('Device is not enrolled')
+    const lock = await getMeta<PinLockout>(META.pinLockout, { failures: 0, lockedUntil: 0, lockouts: 0 }, this.db)
+    const wait = lock.lockedUntil - Date.now()
+    if (wait > 0) throw new PinLockedError(wait)
     const sup = config.supervisors.find((s) => s.user_id === supervisorUserId)
-    if (!sup || !(await verifySupervisorPin(sup, pin))) return null
+    if (!sup || !(await verifySupervisorPin(sup, pin))) {
+      const failures = lock.failures + 1
+      if (failures >= PIN_MAX_FAILURES) {
+        const ms = Math.min(60_000 * 2 ** lock.lockouts, 15 * 60_000)
+        await setMeta(META.pinLockout, { failures: 0, lockedUntil: Date.now() + ms, lockouts: lock.lockouts + 1 }, this.db)
+        throw new PinLockedError(ms)
+      }
+      await setMeta(META.pinLockout, { ...lock, failures }, this.db)
+      return null
+    }
+    await setMeta(META.pinLockout, { failures: 0, lockedUntil: 0, lockouts: 0 }, this.db)
     const now = this.now()
     const ev = buildOverrideEvent(previous, sup.user_id, reason, { now, newId: () => newUlid(now), config })
     await this.record(ev)

@@ -32,18 +32,20 @@ class AuthenticateDevice
             return $this->deny('SCOPE_DENIED', 'This device is not allowed to do that.', 403);
         }
 
-        if ($device->public_key) {
-            $ts = (string) $request->header('X-Device-Timestamp');
-            $sig = (string) $request->header('X-Device-Signature');
-            $skew = config('ems.devices.signature_skew_seconds') * 1000;
-            if (! ctype_digit($ts) || abs((int) $ts - (int) floor(microtime(true) * 1000)) > $skew) {
-                return $this->deny('SIGNATURE_STALE', 'Device clock is off or request is stale. Check the phone date/time.', 401);
-            }
-            $body = in_array($request->method(), ['GET', 'HEAD'], true) ? '' : $request->getContent();
-            $data = RequestSignature::canonical($request->method(), $request->getRequestUri(), $ts, $body);
-            if (! RequestSignature::verify($device->public_key, $data, $sig)) {
-                return $this->deny('SIGNATURE_INVALID', 'Request signature is invalid.', 401);
-            }
+        // Every device has a signing key (required at enrollment); one without (enrolled by an old app) re-enrolls.
+        if (! $device->public_key) {
+            return $this->deny('CREDENTIAL_INVALID', 'This device has no signing key. Re-enroll this device.', 401);
+        }
+        $ts = (string) $request->header('X-Device-Timestamp');
+        $sig = (string) $request->header('X-Device-Signature');
+        $skew = config('ems.devices.signature_skew_seconds') * 1000;
+        if (! ctype_digit($ts) || abs((int) $ts - (int) floor(microtime(true) * 1000)) > $skew) {
+            return $this->deny('SIGNATURE_STALE', 'Device clock is off or request is stale. Check the phone date/time.', 401);
+        }
+        $body = in_array($request->method(), ['GET', 'HEAD'], true) ? '' : $request->getContent();
+        $data = RequestSignature::canonical($request->method(), $request->getRequestUri(), $ts, $body);
+        if (! RequestSignature::verify($device->public_key, $data, $sig)) {
+            return $this->deny('SIGNATURE_INVALID', 'Request signature is invalid.', 401);
         }
 
         $now = now();
