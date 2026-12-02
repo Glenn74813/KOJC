@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Setup\EventSeating;
+use App\Actions\Setup\RemoveVenueGate;
 use App\Http\Controllers\Controller;
 use App\Models\EventGate;
 use App\Models\Gate;
@@ -81,25 +82,16 @@ class GateAssignmentController extends Controller
     }
 
     /** Only gates never used by an event (no scans, devices or tickets); otherwise switch them off. */
-    public function destroy(Request $request, VenueGate $gate)
+    public function destroy(Request $request, VenueGate $gate, RemoveVenueGate $remover)
     {
         $this->guard($request);
-        $copies = DB::table('event_gates')->where('venue_gate_id', $gate->id)->pluck('id');
-        $used = DB::table('checkin_events')->whereIn('scanned_gate_id', $copies)->exists()
-            || DB::table('scanner_device_assignments')->whereIn('gate_id', $copies)->where('status', 'active')->exists()
-            || DB::table('tickets')->whereIn('assigned_gate_id', $copies)->exists();
-        if ($used) {
-            return back()->with('error', "Gate {$gate->gate_code} has scans, devices or tickets at this venue. Switch it off (status Inactive) instead.");
+        if ($why = $remover->blocker($gate)) {
+            return back()->with('error', $why);
         }
-        DB::transaction(function () use ($gate, $copies) {
-            DB::table('seat_group_gate_access')->whereIn('gate_id', $copies)->delete();
-            DB::table('event_gates')->whereIn('id', $copies)->delete();
-            $this->audit->log('venue_gate.unassigned', $gate, $gate->only(['gate_code', 'name']));
-            $gate->delete();
-        });
-        $this->seating->syncVenue($gate->venue_id);
+        $moved = $remover->remove($gate);
 
-        return back()->with('success', "Gate {$gate->gate_code} removed from {$gate->venue->name}. It stays in the gate list.");
+        return back()->with('success', "Gate {$gate->gate_code} removed from {$gate->venue->name}. It stays in the gate list."
+            .($moved ? " {$moved} ticket(s) now show another gate of their zone; resend them in Registrations → Tickets if they were already sent." : ''));
     }
 
     private function validated(Request $request, Venue $venue, ?VenueGate $gate = null): array

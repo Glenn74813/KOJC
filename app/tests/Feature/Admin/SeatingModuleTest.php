@@ -18,6 +18,7 @@ use App\Models\VenueZone;
 use App\Services\Devices\TicketFeed;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\FakePhone;
 use Tests\Support\Scenario;
 
 /** Configuration -> Venues & seating (venues, zones, seats, gates) and an event's Seating tab. */
@@ -218,11 +219,40 @@ it('keeps a gate list that venues assign from, once per venue, renamed everywher
     $this->actingAs($admin)->post('/config/gate-assignments', ['venue_id' => $other->id, 'gate_id' => $g9->id, 'status' => 'active', 'venue_zone_id' => $otherZone->id])
         ->assertSessionHasNoErrors();
 
-    // renaming in the list renames the assignments and the event's copy; an assigned gate can't be deleted from the list
+    // renaming in the list renames the assignments and the event's copy; deleting an unused gate removes it everywhere
     $this->actingAs($admin)->put("/config/gates/{$g9->id}", ['code' => 'N1', 'name' => 'North Gate', 'gate_type' => 'entry'])->assertSessionHasNoErrors();
     expect(VenueGate::where('gate_id', $g9->id)->pluck('gate_code')->unique()->all())->toBe(['N1'])
         ->and(EventGate::where('event_id', $s->event->id)->where('gate_code', 'N1')->value('name'))->toBe('North Gate');
-    $this->actingAs($admin)->delete("/config/gates/{$g9->id}")->assertSessionHas('error');
+    $this->actingAs($admin)->delete("/config/gates/{$g9->id}")->assertSessionHas('success');
+    expect(Gate::find($g9->id))->toBeNull()->and(VenueGate::where('gate_id', $g9->id)->exists())->toBeFalse()
+        ->and(EventGate::where('gate_code', 'N1')->exists())->toBeFalse();
+});
+
+it('deletes an assigned gate by moving its tickets to another gate of the zone, but keeps gates with scans or no alternative', function () {
+    $s = Scenario::make();
+    $admin = Scenario::admin();
+    $tickets = collect(range(1, 4))->map(fn () => $s->ticket()); // GA: G3 / G4
+    $g3Master = VenueGate::findOrFail($s->g3->venue_gate_id)->gate_id;
+    $g4Master = VenueGate::findOrFail($s->g4->venue_gate_id)->gate_id;
+    $g2Master = VenueGate::findOrFail($s->g2->venue_gate_id)->gate_id;
+
+    // G4 has a scan record: refused, so the record keeps its gate
+    $phone = FakePhone::enrolled($this, $s, $s->g4);
+    $phone->call('POST', '/api/device/v1/checkins', ['events' => [$phone->scan([
+        'event_id' => $s->event->id, 'ticket_id' => $tickets[0]->id, 'result_code' => 'VALID', 'scanned_gate_id' => $s->g4->id,
+    ])]])->assertOk();
+    $this->actingAs($admin)->delete("/config/gates/{$g4Master}")->assertSessionHas('error');
+    expect(Gate::find($g4Master))->not->toBeNull();
+
+    // G2 is the only entry gate of Upper Box and a ticket shows it: refused
+    $s->ticket($s->ub);
+    $this->actingAs($admin)->delete("/config/gates/{$g2Master}")->assertSessionHas('error');
+
+    // G3: deleted, its tickets now show G4
+    $this->actingAs($admin)->delete("/config/gates/{$g3Master}")->assertSessionHas('success');
+    expect(Gate::find($g3Master))->toBeNull()
+        ->and(EventGate::find($s->g3->id))->toBeNull()
+        ->and($tickets->map(fn ($t) => $t->fresh()->assigned_gate_id)->unique()->values()->all())->toBe([$s->g4->id]);
 });
 
 it('adds assigned gates to every open event, moves and switches them off with printed gates following', function () {

@@ -37,7 +37,11 @@ export default function Gates({ gates, gateTypes }: { gates: Gate[]; gateTypes: 
         else form.post('/config/gates', opts);
     };
     const remove = (g: Gate) => {
-        if (confirm(`Delete gate ${g.code} from the gate list?`)) router.delete(`/config/gates/${g.id}`, { preserveScroll: true });
+        const msg = g.venues.length
+            ? `Delete gate ${g.code}? It is also removed from ${g.venues.join(', ')}, and tickets that show it get another gate of their zone. ` +
+              'Gates with scan records or assigned phones cannot be deleted (switch them off instead).'
+            : `Delete gate ${g.code} from the gate list?`;
+        if (confirm(msg)) router.delete(`/config/gates/${g.id}`, { preserveScroll: true });
     };
 
     return (
@@ -66,7 +70,7 @@ export default function Gates({ gates, gateTypes }: { gates: Gate[]; gateTypes: 
                             {g.venues.length ? g.venues.join(', ') : <span className="text-muted-foreground">not assigned yet</span>}
                         </td>
                         <td>
-                            <RowActions onEdit={() => start(g)} onDelete={g.venues.length ? undefined : () => remove(g)} />
+                            <RowActions onEdit={() => start(g)} onDelete={() => remove(g)} />
                         </td>
                     </tr>
                 ))}

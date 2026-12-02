@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Setup\EventSeating;
+use App\Actions\Setup\RemoveVenueGate;
 use App\Http\Controllers\Controller;
 use App\Models\EventGate;
 use App\Models\Gate;
@@ -62,18 +63,22 @@ class GateCatalogController extends Controller
     }
 
     /** Only a gate no venue uses; unassign it first. */
-    public function destroy(Request $request, Gate $gate)
+    /** Deletes a gate from the list, first removing it from every venue (tickets move to another gate of their zone). */
+    public function destroy(Request $request, Gate $gate, RemoveVenueGate $remover)
     {
         $this->guard($request);
-        if ($gate->assignments()->exists()) {
-            $venues = $gate->assignments()->with('venue:id,name')->get()->pluck('venue.name')->unique()->implode(', ');
-
-            return back()->with('error', "Gate {$gate->code} is assigned in {$venues}. Remove it there first (Gate assignment).");
+        $assignments = $gate->assignments()->with('venue:id,name', 'zone:id,code,name')->get();
+        foreach ($assignments as $vg) {
+            if ($why = $remover->blocker($vg)) {
+                return back()->with('error', "Gate {$gate->code} was not deleted. {$why}");
+            }
         }
+        $moved = $assignments->sum(fn ($vg) => $remover->remove($vg));
         $this->audit->log('gate.deleted', $gate, $gate->only(['code', 'name', 'gate_type']));
         $gate->delete();
 
-        return back()->with('success', "Gate {$gate->code} deleted.");
+        return back()->with('success', "Gate {$gate->code} deleted".($assignments->isNotEmpty() ? ' and removed from '.$assignments->pluck('venue.name')->unique()->implode(', ') : '').'.'
+            .($moved ? " {$moved} ticket(s) now show another gate of their zone; resend them in Registrations → Tickets if they were already sent." : ''));
     }
 
     private function validated(Request $request, ?Gate $gate = null): array
