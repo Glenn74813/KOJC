@@ -11,5 +11,6 @@
     <tr><td>When</td><td>{{ $ticket->event->starts_at->timezone($tz)->format('D, M j, Y g:i A') }}</td></tr>
     <tr><td>Ticket code</td><td>{{ $ticket->short_code }}</td></tr>
   </table>
+  <p style="text-align:center"><img src="{{ $message->embedData($barcodePng, 'ticket-barcode.png', 'image/png') }}" alt="Barcode {{ $ticket->short_code }}" width="280" height="56" style="image-rendering: pixelated"></p>
   <p style="color:#555; font-size: 12px;">A printable PDF is attached. Tip: take a screenshot — mobile data is often unavailable inside the arena. Do not share this code; only the first scan is admitted.</p>
 </body></html>

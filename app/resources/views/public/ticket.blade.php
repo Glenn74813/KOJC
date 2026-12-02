@@ -12,6 +12,7 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #0800b5; color
 .value { font-size: 20px; font-weight: 700; }
 .status { padding: 8px; border-radius: 8px; background: #fee2e2; color: #d80100; font-weight: 700; }
 .tip { font-size: 13px; color: #475569; margin-top: 14px; }
+.bar { display: block; width: 100%; max-width: 320px; height: 64px; margin: 10px auto 0; image-rendering: pixelated; }
 </style></head><body>
 <div class="card">
   <img src="/kjc-logo.png" alt="KJC" width="64" height="64" style="display:block;margin:0 auto 6px">
@@ -26,6 +27,7 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #0800b5; color
   <div class="label">Zone</div><div class="value">{{ $ticket->seatGroup->name }}</div>
   <div class="label">Seat</div><div class="value">{{ $ticket->seat_label ?? 'Free seating' }}</div>
   @if ($ticket->assignedGate)<div class="label">Enter at</div><div class="value">{{ $ticket->assignedGate->gate_code }} – {{ $ticket->assignedGate->name }}</div>@endif
+  @if ($ticket->status === 'active')<img class="bar" src="{{ $barcode }}" alt="Barcode {{ $ticket->short_code }}">@endif
   <div class="label">Ticket code</div><div style="font-family: monospace; font-size: 18px">{{ $ticket->short_code }}</div>
   <p class="tip">Take a screenshot now — mobile data may not work inside the arena.</p>
 </div>

@@ -143,6 +143,8 @@ class PublicRegistrationController extends Controller
         return response()->view('public.ticket', [
             'ticket' => $ticket,
             'qrSvg' => QrImage::svg($ticket->qr_payload),
+            // for barcode readers (HID) at the gate: the ticket code as Code 128
+            'barcode' => QrImage::code128PngDataUri($ticket->short_code),
             'tz' => config('ems.display_timezone'),
         ])->header('X-Robots-Tag', 'noindex')->header('Cache-Control', 'private, max-age=86400');
     }

@@ -32,7 +32,8 @@ it('registers through the public form, emails the ticket (no SMS when an email i
     Mail::assertSent(TicketMail::class, 1);
 
     $ticket = $reg->tickets()->first();
-    $this->get(URL::signedRoute('tickets.public', ['ticket' => $ticket->id]))->assertOk()->assertSee($ticket->short_code)->assertSee('<svg', false);
+    $this->get(URL::signedRoute('tickets.public', ['ticket' => $ticket->id]))->assertOk()->assertSee($ticket->short_code)->assertSee('<svg', false)
+        ->assertSee('alt="Barcode '.$ticket->short_code.'"', false)->assertSee('data:image/png;base64,', false);
     $this->get("/t/{$ticket->id}")->assertForbidden(); // unsigned link
 });
 
