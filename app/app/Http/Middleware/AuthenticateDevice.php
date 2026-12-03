@@ -55,7 +55,7 @@ class AuthenticateDevice
             $renewing = $request->isMethod('POST') && str_ends_with($request->path(), 'credential/rotate')
                 && $device->renewal_allowed_until?->isFuture();
             if (! $renewing) {
-                return $this->deny('CREDENTIAL_EXPIRED', "This phone's key has expired. An administrator can press Renew key on it (Configuration → Devices); the phone then continues by itself.", 401);
+                return $this->deny('CREDENTIAL_EXPIRED', "This phone's key has expired. An administrator can press Renew expired key on it (Configuration → Devices); the phone then continues by itself.", 401);
             }
         }
 
@@ -64,8 +64,9 @@ class AuthenticateDevice
             // First use of a rotated credential: the phone has it, so the one it replaced can go.
             DeviceCredential::whereKey($credential->rotated_from_id)->whereNull('revoked_at')
                 ->update(['revoked_at' => $now, 'revoke_reason' => 'rotated']);
-            if ($device->renewal_allowed_until !== null) {
-                $device->forceFill(['renewal_allowed_until' => null])->saveQuietly(); // renewed: the window closes
+            // the phone has its new key: a pending "Rotate key" is done and a renewal window closes
+            if ($device->renewal_allowed_until !== null || $device->rotation_requested_at !== null) {
+                $device->forceFill(['renewal_allowed_until' => null, 'rotation_requested_at' => null])->saveQuietly();
             }
         }
         if (! $credential->last_used_at || $credential->last_used_at->diffInSeconds($now) > 30) {

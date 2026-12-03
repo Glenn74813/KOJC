@@ -326,7 +326,7 @@ describe('group tickets', () => {
     expect(states.map((a) => a?.state)).toEqual(['outside', 'outside', 'outside'])
   })
 
-  it('lets one member out alone when looked up, and never exits members who did not come in', async () => {
+  it('lets one member out alone when looked up, and takes out the rest of the group with the group QR', async () => {
     const { rt } = await enrolledRuntime('group-exit-one', [member(1, true), member(2), member(3)])
     for (const n of [1, 2]) await rt.submit({ ticketId: tid(n) }, 'group_list') // member 3 never came
     rt.getState().config!.device.gate_id = GX
@@ -336,10 +336,23 @@ describe('group tickets', () => {
     await rt.submit({ ticketId: tid(2) }, 'manual_lookup')
     expect((await rt.db.admissions.get(tid(1)))?.state).toBe('inside')
 
-    // the group QR: the holder (still inside) leaves; member 3, never admitted, is not recorded
+    // the group QR: the holder leaves, member 2 (already out) is skipped; member 3 is unknown here (maybe admitted on
+    // another phone), so an exit is recorded, which changes nothing for someone who never entered
     const exit = await rt.groupExit(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'), 'camera_qr')
-    expect(exit?.decision.message).toContain('1 person')
-    expect(await rt.db.admissions.get(tid(3))).toBeUndefined()
+    expect(exit?.decision.message).toContain('2 people')
+    expect((await rt.db.admissions.get(tid(1)))?.state).toBe('outside')
+    expect((await rt.db.admissions.get(tid(3)))?.firstAdmittedAt ?? null).toBeNull()
+
+    // the holder's code typed on the scan screen works like the QR
+    expect(await rt.groupExit(await rt.check('XYZ', 'manual_code'), 'manual_code')).toBeNull() // unknown code: normal result
+  })
+
+  it('takes the whole group out when the holder\'s ticket code is typed at the exit', async () => {
+    const { rt } = await enrolledRuntime('group-exit-typed', [member(1, true), member(2), member(3)])
+    for (const n of [1, 2, 3]) await rt.submit({ ticketId: tid(n) }, 'group_list')
+    rt.getState().config!.device.gate_id = GX
+    const exit = await rt.groupExit(await rt.check('C000000001', 'manual_code'), 'manual_code')
+    expect(exit?.decision.message).toContain('3 people')
   })
 
   it('keeps the normal result for individuals and for a group that is fully inside', async () => {

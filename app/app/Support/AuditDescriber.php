@@ -141,8 +141,11 @@ final class AuditDescriber
         $this->loadNames($logs);
         $out = [];
         foreach ($logs as $log) {
+            // Before "Rotate key" and "Renew expired key" were separate, renewals were logged as rotation_requested.
+            $action = $log->action === 'device.rotation_requested' && array_key_exists('renewal_allowed_until', (array) ($log->new_values ?? []))
+                ? 'device.renewal_allowed' : $log->action;
             $out[$log->id] = [
-                'summary' => $this->summary($log->action),
+                'summary' => $this->summary($action),
                 'subject' => $this->subject($log),
                 'changes' => $this->changes((array) ($log->old_values ?? []), (array) ($log->new_values ?? [])),
             ];

@@ -368,17 +368,19 @@ export class ScannerRuntime {
    */
   async groupExit(scanned: ValidationResult, method: InputMethod): Promise<ValidationResult | null> {
     const t = scanned.decision.ticket
-    // Only the group's own QR (the holder's ticket, scanned or typed) takes the whole group out. Looking one
-    // member up by name, or a member's own ticket, records that person's exit as usual.
+    // Only the group's own QR (the holder's ticket, scanned, read by a reader or its code typed) takes the whole
+    // group out. Looking one member up by name, or a member's own ticket, records that person's exit as usual.
     if (!t?.groupId || !t.groupLeader || method === 'manual_lookup' || method === 'group_list') return null
     if (scanned.decision.resultCode !== ResultCode.EXIT_OK) return null
     const tickets = await groupTickets(t.groupId, this.db)
     if (tickets.length < 2) return null
-    // Everyone of the group who is inside and still holds an active ticket leaves; the holder always does.
+    // Everyone in the group with an active ticket leaves, unless this phone knows they are already outside. Entries
+    // made on another phone may not have reached this one yet, so "not known" counts as inside; an exit for someone
+    // who never entered changes nothing.
     const leaving: LocalTicket[] = []
     for (const ticket of tickets) {
       const adm = await this.db.admissions.get(ticket.id)
-      if (ticket.id === t.id || (ticket.status === 'active' && adm?.state === 'inside')) leaving.push(ticket)
+      if (ticket.id === t.id || (ticket.status === 'active' && adm?.state !== 'outside')) leaving.push(ticket)
     }
     let exited = 0
     let holder: ValidationResult | null = null

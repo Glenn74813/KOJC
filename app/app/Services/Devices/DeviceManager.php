@@ -150,9 +150,8 @@ class DeviceManager
             DeviceCredential::where('rotated_from_id', $current->id)->whereNull('revoked_at')
                 ->update(['revoked_at' => now(), 'revoke_reason' => 'rotation retried']);
             [$plain, $credential] = $this->issueCredential($device, $current->event_id, $current->gate_id, $current->id);
-            // renewal_allowed_until stays: if this answer is lost, the phone (still on its expired key) may ask again.
-            // It is cleared when the phone first uses the new key (AuthenticateDevice).
-            $device->update(['rotation_requested_at' => null]);
+            // rotation_requested_at and renewal_allowed_until stay: if this answer is lost, the phone (still on its old
+            // key) asks again. Both are cleared when the phone first uses the new key (AuthenticateDevice).
             $this->audit->log('device.credential_rotated', $device, [], ['credential_id' => $credential->id], null, $current->event_id, $device->id);
 
             return [$plain, $credential];
@@ -218,7 +217,8 @@ class DeviceManager
     {
         $this->refuseIfGone($device);
         $until = now()->addDays(config('ems.devices.renewal_window_days'));
-        $device->update(['rotation_requested_at' => now(), 'renewal_allowed_until' => $until]);
+        // The phone asks by itself once its key is refused as expired; this only opens the window.
+        $device->update(['renewal_allowed_until' => $until]);
         $this->audit->log('device.renewal_allowed', $device, [], ['renewal_allowed_until' => $until], null, null, $device->id);
     }
 

@@ -55,7 +55,7 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
                 $id = $sms->send($attendee->phone, $message);
                 $delivery->update(['status' => 'sent', 'provider' => $sms->name(), 'provider_message_id' => $id, 'sent_at' => now(), 'last_error' => null]);
             } else {
-                Mail::to($attendee->email)->send(new TicketMail($ticket));
+                Mail::to($attendee->email)->send(new TicketMail($ticket, $attendee->first_name));
                 $delivery->update(['status' => 'sent', 'provider' => config('mail.default'), 'sent_at' => now(), 'last_error' => null]);
             }
         } catch (Throwable $e) {

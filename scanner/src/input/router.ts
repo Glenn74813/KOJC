@@ -32,7 +32,7 @@ export function createInputRouter(submit: SubmitFn, opts: { repeatMs?: number; n
     },
     /** Code typed by the operator on the scan screen (no camera/reader involved). */
     fromManualCode(text) {
-      submit(text, 'manual_lookup')
+      submit(text, 'manual_code')
     },
   }
 }

@@ -16,7 +16,8 @@ class TicketMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Ticket $ticket) {}
+    /** $greetName: the person the email goes to (a group member asking for the group's ticket), else the holder. */
+    public function __construct(public Ticket $ticket, public ?string $greetName = null) {}
 
     public function envelope(): Envelope
     {
@@ -29,6 +30,7 @@ class TicketMail extends Mailable
 
         return new Content(view: 'mail.ticket', with: [
             'ticket' => $this->ticket,
+            'greetName' => $this->greetName ?? $this->ticket->attendee->first_name,
             // Raw PNG bytes; the view embeds them as CID attachments (Gmail blocks data: URIs).
             'qrPng' => base64_decode(substr(QrImage::pngDataUri($this->ticket->qr_payload, 5), strlen('data:image/png;base64,'))),
             'barcodePng' => base64_decode(substr(QrImage::code128PngDataUri($this->ticket->short_code), strlen('data:image/png;base64,'))),

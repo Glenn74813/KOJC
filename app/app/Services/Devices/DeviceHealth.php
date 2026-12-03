@@ -34,7 +34,7 @@ class DeviceHealth
         }
         if ($d->renewal_allowed_until?->isFuture()) {
             $flags[] = 'key_renewal_pending'; // "Renew expired key" pressed; clears when the phone takes its new key
-        } elseif ($d->rotation_requested_at !== null) {
+        } elseif ($d->rotation_requested_at !== null && ! in_array('key_expired', $flags, true)) {
             $flags[] = 'key_rotation_pending'; // "Rotate key" pressed; clears when the phone takes its new key
         }
 

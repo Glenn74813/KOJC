@@ -89,7 +89,7 @@ class TicketService
             }
 
             return $ticket;
-        });
+        }, 3); // retried if MySQL picks it as a deadlock victim (two staff cancelling in the same group)
     }
 
     /** Set after changeStatus() passed a group's ticket on: who holds it now and whether it could be sent. */
@@ -104,14 +104,21 @@ class TicketService
     private function handOverGroupTicket(Ticket $ticket): void
     {
         $registrationId = DB::table('attendees')->where('id', $ticket->attendee_id)->value('registration_id');
+        // Only a group holder's ticket needs the lock (most tickets are not): fewer locks, fewer lock waits.
+        $isHolder = $registrationId && DB::table('registrations')->where('id', $registrationId)->where('type', 'group')
+            ->where('leader_attendee_id', $ticket->attendee_id)->exists();
+        if (! $isHolder) {
+            return;
+        }
         // Locked: two cancellations at once must not leave the group with a cancelled holder.
-        $registration = $registrationId ? Registration::whereKey($registrationId)->lockForUpdate()->first() : null;
+        $registration = Registration::whereKey($registrationId)->lockForUpdate()->first();
         if (! $registration || $registration->type !== 'group' || $registration->status !== 'approved'
             || $registration->leader_attendee_id !== $ticket->attendee_id) {
             return;
         }
         $next = Ticket::where('status', 'active')->where('attendee_id', '!=', $ticket->attendee_id)
             ->whereHas('attendee', fn ($q) => $q->where('registration_id', $registration->id))
+            ->lockForUpdate() // current rows, not this transaction's snapshot: a ticket cancelled meanwhile is not picked
             ->with('attendee')->get()
             ->sortBy(fn (Ticket $t) => [$t->attendee->phone || $t->attendee->email ? 0 : 1, $t->attendee_id])
             ->first();

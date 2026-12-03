@@ -206,7 +206,7 @@ class DeviceController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "Key rotation requested for {$device->name}. The phone makes its new key the next time it connects"
+        return back()->with('success', "Key rotation requested for {$device->name}. The server issues a new key when the phone next connects and asks for it"
             .$this->whenSeen($device).'; it then appears under Keys on the device page.');
     }
 

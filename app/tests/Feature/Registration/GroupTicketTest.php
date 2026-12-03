@@ -4,6 +4,7 @@ use App\Actions\Registration\ManageRegistration;
 use App\Actions\Tickets\TicketService;
 use App\Actions\Tickets\TicketTransfers;
 use App\Jobs\DeliverTicketCredential;
+use App\Mail\TicketMail;
 use App\Models\CheckinEvent;
 use App\Models\CredentialDelivery;
 use App\Models\Registration;
@@ -162,4 +163,26 @@ it('says honestly what happened when a group member\'s ticket is moved or reissu
         ->assertSessionHas('success', fn ($m) => str_contains($m, 'the group ticket stays the same'));
     $this->post("/events/{$s->event->id}/tickets/{$ben->id}/reissue", ['reason' => 'forwarded'])
         ->assertSessionHas('success', fn ($m) => str_contains($m, 'no phone or email to send it to'));
+});
+
+it('greets a group member by their own name when they ask for the group ticket by email', function () {
+    Mail::fake();
+    $s = Scenario::make();
+    $this->post("/e/{$s->event->slug}", [
+        'leader' => ['first_name' => 'Juan', 'last_name' => 'Cruz', 'phone' => '09171234567', 'email' => 'juan@example.com'],
+        'members' => [['first_name' => 'Maria', 'last_name' => 'Cruz', 'email' => 'maria@example.com']],
+        'consent' => true,
+    ])->assertSessionHasNoErrors();
+    $this->post("/e/{$s->event->slug}/resend", ['contact' => 'maria@example.com']);
+
+    Mail::assertSent(TicketMail::class, fn ($m) => $m->hasTo('maria@example.com') && $m->greetName === 'Maria');
+});
+
+it('accepts scans of a ticket code typed on the phone', function () {
+    $s = Scenario::make();
+    $ticket = $s->ticket();
+    $phone = FakePhone::enrolled($this, $s, $s->g3);
+    $scan = $phone->scan(['event_id' => $s->event->id, 'ticket_id' => $ticket->id, 'result_code' => 'VALID', 'input_method' => 'manual_code', 'scanned_gate_id' => $s->g3->id]);
+
+    $phone->call('POST', '/api/device/v1/checkins', ['events' => [$scan]])->assertOk()->assertJson(['acked' => [$scan['id']]]);
 });

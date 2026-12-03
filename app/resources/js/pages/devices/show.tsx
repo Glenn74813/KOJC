@@ -261,8 +261,8 @@ export default function DeviceShow({ device: d, assignments, history, credential
                     title="Keys"
                     description={
                         d.rotation_requested_at
-                            ? `New key requested ${fmtDate(d.rotation_requested_at, tz)}. It is made on the phone and appears here the next time the phone connects (last seen ${fmtDate(d.last_seen_at, tz)}).`
-                            : 'The key the phone signs in with. Rotate key replaces it the next time the phone connects.'
+                            ? `New key requested ${fmtDate(d.rotation_requested_at, tz)}. The server issues it when the phone next connects and asks for it; it then appears here (last seen ${fmtDate(d.last_seen_at, tz)}).`
+                            : 'The access key the phone signs in with. Rotate key: the server issues a new one the next time the phone connects.'
                     }
                 >
                     <Table head={['Issued', 'Expires', 'Last used', 'Revoked']} empty={credentials.length === 0}>

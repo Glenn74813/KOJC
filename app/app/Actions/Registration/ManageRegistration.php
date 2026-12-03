@@ -36,7 +36,7 @@ class ManageRegistration
             foreach ($registration->tickets()->where('tickets.status', 'active')->get() as $ticket) {
                 $this->tickets->changeStatus($ticket, 'cancelled', $reason);
             }
-        });
+        }, 3); // retried on a deadlock
         $this->audit->log('registration.cancelled', $registration, [], [], $reason);
     }
 

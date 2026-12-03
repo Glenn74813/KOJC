@@ -59,6 +59,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const groupOpen = useRef(false) // set at once (not after render), so no scan slips in while the list opens
   const groupDone = useRef(false) // the list shows its result: a new scan closes it and goes ahead
   const [groupFinished, setGroupFinished] = useState(false) // same, for rendering: the camera runs again
+  const groupInput = useRef<ValidationInput | null>(null) // the code that opened the list (still held up to the camera)
   const busy = useRef(false)
   const stateRef = useRef(s)
   useLayoutEffect(() => {
@@ -68,6 +69,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const closeGroup = useCallback(() => {
     groupOpen.current = false
     groupDone.current = false
+    groupInput.current = null
     setGroupFinished(false)
     setGroup(null)
   }, [])
@@ -77,6 +79,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
       const st = stateRef.current
       if (busy.current || st.suspended) return
       if (groupOpen.current) {
+        if (typeof input === 'string' && input === groupInput.current) return // the group's own QR, still in view
         if (!groupDone.current) {
           // the group list waits for Proceed or Cancel: say so with the error sound instead of ignoring the scan
           playFeedback(ResultCode.DENIED_UNKNOWN, st.settings)
@@ -99,6 +102,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
         if (members) {
           groupOpen.current = true
           groupDone.current = false
+          groupInput.current = input
           setGroup(members)
           return
         }

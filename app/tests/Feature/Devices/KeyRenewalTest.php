@@ -8,7 +8,9 @@ use Tests\Support\Scenario;
 
 function expireKey(FakePhone $phone): void
 {
-    DeviceCredential::where('device_id', $phone->deviceId)->whereNull('revoked_at')->update(['expires_at' => now()->subDay()]);
+    // a key the phone has been using (real phones use it right after pairing), now past its expiry
+    DeviceCredential::where('device_id', $phone->deviceId)->whereNull('revoked_at')
+        ->update(['expires_at' => now()->subDay(), 'last_used_at' => now()->subDays(2)]);
 }
 
 it('renews keys by itself before they expire', function () {
@@ -105,4 +107,15 @@ it('shows a rotation as pending until the phone has taken its new key', function
     $phone->token = $phone->call('POST', '/api/device/v1/credential/rotate')->assertOk()->json('token');
     $phone->call('GET', '/api/device/v1/config')->assertOk();
     expect($flags())->not->toContain('key_rotation_pending');
+});
+
+it('keeps a renewal possible when the reply with the renewed key was lost', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    expireKey($phone);
+    $this->actingAs(Scenario::admin())->post("/devices/{$phone->deviceId}/renew")->assertSessionHas('success');
+    $phone->call('POST', '/api/device/v1/credential/rotate')->assertOk(); // the new key never reaches the phone
+
+    // the device still shows its expired key (the one in use), so Renew expired key stays available
+    $this->get("/devices/{$phone->deviceId}")->assertInertia(fn ($p) => $p->where('device.flags', fn ($f) => collect($f)->contains('key_expired')));
 });

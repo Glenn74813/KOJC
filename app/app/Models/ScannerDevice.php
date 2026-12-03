@@ -39,10 +39,13 @@ class ScannerDevice extends Model
         return $this->hasOne(ScannerDeviceAssignment::class, 'device_id')->where('status', 'active')->latestOfMany('effective_from');
     }
 
-    /** The key the phone uses now (newest one not withdrawn). */
+    /**
+     * The key the phone uses now: the newest one not withdrawn that the phone has used. A key issued but never
+     * collected (reply lost) does not count, so an expired key in use still shows as expired.
+     */
     public function currentCredential()
     {
-        return $this->hasOne(DeviceCredential::class, 'device_id')->whereNull('revoked_at')->latestOfMany('issued_at');
+        return $this->hasOne(DeviceCredential::class, 'device_id')->whereNull('revoked_at')->whereNotNull('last_used_at')->latestOfMany('last_used_at');
     }
 
     public function credentials()
