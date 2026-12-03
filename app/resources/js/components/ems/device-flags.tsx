@@ -6,6 +6,7 @@ const FLAG_STYLE: Record<string, string> = {
     lease_expired: 'bg-red-100 text-red-900',
     key_expired: 'bg-red-100 text-red-900',
     key_renewal_pending: 'bg-sky-100 text-sky-900',
+    key_rotation_pending: 'bg-sky-100 text-sky-900',
     revoked: 'bg-red-600 text-white',
     lost: 'bg-red-600 text-white',
     suspended: 'bg-orange-500 text-white',

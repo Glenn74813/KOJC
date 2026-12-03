@@ -33,7 +33,9 @@ class DeviceHealth
             $flags[] = 'key_expired';
         }
         if ($d->renewal_allowed_until?->isFuture()) {
-            $flags[] = 'key_renewal_pending'; // "Renew key" pressed; clears when the phone takes its new key
+            $flags[] = 'key_renewal_pending'; // "Renew expired key" pressed; clears when the phone takes its new key
+        } elseif ($d->rotation_requested_at !== null) {
+            $flags[] = 'key_rotation_pending'; // "Rotate key" pressed; clears when the phone takes its new key
         }
 
         return $flags;
@@ -62,6 +64,7 @@ class DeviceHealth
             'force_sync_requested_at' => $d->force_sync_requested_at,
             'key_expires_at' => $d->relationLoaded('currentCredential') ? $d->currentCredential?->expires_at : null,
             'renewal_allowed_until' => $d->renewal_allowed_until,
+            'rotation_requested_at' => $d->rotation_requested_at,
             'gate' => $a?->gate ? ['id' => $a->gate->id, 'label' => $a->gate->gate_code.' – '.$a->gate->name] : null,
             'staff' => $a?->staff?->name,
             'staff_id' => $a?->staff_user_id,

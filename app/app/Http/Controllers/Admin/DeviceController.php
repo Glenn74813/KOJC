@@ -206,7 +206,8 @@ class DeviceController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "Key rotation requested for {$device->name}: it swaps its key for a new one the next time it connects.");
+        return back()->with('success', "Key rotation requested for {$device->name}. The phone makes its new key the next time it connects"
+            .$this->whenSeen($device).'; it then appears under Keys on the device page.');
     }
 
     public function renew(ScannerDevice $device)
@@ -218,7 +219,20 @@ class DeviceController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "{$device->name} may renew its expired key: it gets a new key the next time it connects (within "
-            .config('ems.devices.renewal_window_days').' days). No new pairing code needed.');
+        return back()->with('success', "{$device->name} may renew its expired key: it gets a new key the next time it connects"
+            .$this->whenSeen($device).' (within '.config('ems.devices.renewal_window_days').' days). No new pairing code needed.');
+    }
+
+    /** ", which is offline now (last seen 35 minutes ago)" when the phone is not connected. */
+    private function whenSeen(ScannerDevice $device): string
+    {
+        $stale = now()->subMinutes(config('ems.devices.stale_after_minutes'));
+        if ($device->last_seen_at && $device->last_seen_at->gte($stale)) {
+            return ' (it is online, so this takes about a minute)';
+        }
+
+        return $device->last_seen_at
+            ? ' (it is offline now: last seen '.$device->last_seen_at->diffForHumans().')'
+            : ' (it has not connected yet)';
     }
 }

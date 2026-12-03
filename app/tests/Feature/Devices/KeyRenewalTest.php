@@ -92,3 +92,17 @@ it('rotates a working phone\'s key without opening an expired-key renewal', func
     expect($device->rotation_requested_at)->not->toBeNull()->and($device->renewal_allowed_until)->toBeNull();
     expect($phone->call('POST', '/api/device/v1/heartbeat', [])->json('rotate_credential'))->toBeTrue();
 });
+
+it('shows a rotation as pending until the phone has taken its new key', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    $phone->call('POST', '/api/device/v1/heartbeat', [])->assertOk(); // the phone is connected
+    $this->actingAs(Scenario::admin())->post("/devices/{$phone->deviceId}/rotate")
+        ->assertSessionHas('success', fn ($m) => str_contains($m, 'it is online'));
+    $flags = fn () => $this->get("/devices/{$phone->deviceId}")->inertiaProps('device.flags');
+    expect($flags())->toContain('key_rotation_pending');
+
+    $phone->token = $phone->call('POST', '/api/device/v1/credential/rotate')->assertOk()->json('token');
+    $phone->call('GET', '/api/device/v1/config')->assertOk();
+    expect($flags())->not->toContain('key_rotation_pending');
+});

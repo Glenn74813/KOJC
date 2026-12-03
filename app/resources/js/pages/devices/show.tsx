@@ -26,6 +26,7 @@ interface Props {
         lease_expires_at: string | null;
         key_expires_at: string | null;
         renewal_allowed_until: string | null;
+        rotation_requested_at: string | null;
         enrolled_at: string | null;
         force_sync_requested_at: string | null;
         gate: { id: string; label: string } | null;
@@ -256,7 +257,14 @@ export default function DeviceShow({ device: d, assignments, history, credential
                         ))}
                     </Table>
                 </Section>
-                <Section title="Credentials">
+                <Section
+                    title="Keys"
+                    description={
+                        d.rotation_requested_at
+                            ? `New key requested ${fmtDate(d.rotation_requested_at, tz)}. It is made on the phone and appears here the next time the phone connects (last seen ${fmtDate(d.last_seen_at, tz)}).`
+                            : 'The key the phone signs in with. Rotate key replaces it the next time the phone connects.'
+                    }
+                >
                     <Table head={['Issued', 'Expires', 'Last used', 'Revoked']} empty={credentials.length === 0}>
                         {credentials.map((c) => (
                             <tr key={c.id}>
