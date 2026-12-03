@@ -29,6 +29,7 @@ class FormTemplateApplier
                 'requires_approval' => $template->requires_approval,
                 'waitlist_enabled' => $template->waitlist_enabled,
                 'email_required' => $template->email_required,
+                'selfie_required' => $template->selfie_required,
                 'max_group_size' => $template->max_group_size,
                 'consent_text' => $template->consent_text,
                 'consent_version' => $template->consent_version,

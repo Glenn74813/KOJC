@@ -94,6 +94,7 @@ final class AuditDescriber
     /** Actions whose generic wording ("Ticket seat group changed") reads poorly. */
     private const ACTIONS = [
         'pii.viewed' => 'Viewed personal details',
+        'pii.selfie_viewed' => 'Viewed a registration selfie',
         'ticket.seat_group_changed' => 'Moved ticket to another zone',
         'tickets.gate_changed' => 'Changed the gate on tickets',
         'ticket.printed' => 'Printed ticket',

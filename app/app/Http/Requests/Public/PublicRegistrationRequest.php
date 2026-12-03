@@ -5,6 +5,7 @@ namespace App\Http\Requests\Public;
 use App\Models\Event;
 use App\Models\RegistrationForm;
 use App\Support\PhoneNumber;
+use App\Support\Selfie;
 use App\Support\Turnstile;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
@@ -68,6 +69,10 @@ class PublicRegistrationRequest extends FormRequest
             }
         }
 
+        if ($form->selfie_required) {
+            $rules['selfie'] = Selfie::rules();
+        }
+
         return $rules + Turnstile::rules();
     }
 
@@ -87,6 +92,11 @@ class PublicRegistrationRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['consent.accepted' => 'You must agree to the privacy notice to register.'] + Turnstile::messages();
+        return [
+            'consent.accepted' => 'You must agree to the privacy notice to register.',
+            'selfie.required' => 'Please take a selfie. It helps the gate staff check your ticket.',
+            'selfie.mimes' => 'The selfie must be a photo (JPG, PNG or WebP).',
+            'selfie.max' => 'The photo is too large (8 MB at most).',
+        ] + Turnstile::messages();
     }
 }

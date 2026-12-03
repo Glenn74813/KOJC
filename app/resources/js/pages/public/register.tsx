@@ -1,5 +1,6 @@
 import PublicLayout from '@/components/ems/public-layout';
 import { SeatAvailability, type ZoneAvailability } from '@/components/ems/seat-availability';
+import { SelfieInput } from '@/components/ems/selfie-input';
 import { Turnstile } from '@/components/ems/turnstile';
 import InputError from '@/components/input-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -22,7 +23,15 @@ type Person = {
     email: string;
     custom: Record<string, string | boolean>;
 };
-type RegForm = { seat_group_id: string; leader: Person; members: Person[]; consent: boolean; website: string; turnstile: string };
+type RegForm = {
+    seat_group_id: string;
+    leader: Person;
+    members: Person[];
+    consent: boolean;
+    website: string;
+    turnstile: string;
+    selfie: File | null;
+};
 interface Props {
     event: {
         name: string;
@@ -36,7 +45,7 @@ interface Props {
     };
     open: boolean;
     notice: 'not_yet' | 'closed' | 'unavailable' | null;
-    form: { max_group_size: number; email_required: boolean; consent_text: string; requires_approval: boolean } | null;
+    form: { max_group_size: number; email_required: boolean; selfie_required: boolean; consent_text: string; requires_approval: boolean } | null;
     fields: FieldDef[];
     zones: ZoneAvailability[];
     waitlist: boolean;
@@ -56,6 +65,7 @@ export default function Register({ event, open, notice, form, fields, zones, wai
         consent: false,
         website: '',
         turnstile: '',
+        selfie: null,
     });
     // Turnstile tokens are single-use: a new check after every submit.
     const [humanCheck, setHumanCheck] = useState(0);
@@ -313,6 +323,13 @@ export default function Register({ event, open, notice, form, fields, zones, wai
                         <fieldset className="rounded-xl border bg-white p-4">
                             <legend className="px-1 font-semibold">{form.max_group_size > 1 ? 'Your details (group leader)' : 'Your details'}</legend>
                             {personFields('leader')}
+                            {form.selfie_required && (
+                                <div className="mt-4">
+                                    <p className="mb-2 text-sm font-medium">Selfie *</p>
+                                    <SelfieInput value={f.data.selfie} onChange={(file) => f.setData('selfie', file)} />
+                                    <InputError message={errors.selfie} />
+                                </div>
+                            )}
                         </fieldset>
 
                         {f.data.members.map((_, i) => (
@@ -373,9 +390,20 @@ export default function Register({ event, open, notice, form, fields, zones, wai
                         )}
                         <button
                             className="bg-brand hover:bg-brand-dark w-full rounded-xl px-4 py-3 text-lg font-semibold text-white disabled:opacity-50"
-                            disabled={f.processing || !f.data.seat_group_id || (!!turnstile_site_key && !f.data.turnstile)}
+                            disabled={
+                                f.processing ||
+                                !f.data.seat_group_id ||
+                                (!!turnstile_site_key && !f.data.turnstile) ||
+                                (form.selfie_required && !f.data.selfie)
+                            }
                         >
-                            {f.processing ? 'Submitting…' : f.data.seat_group_id ? 'Register' : 'Choose a zone first'}
+                            {f.processing
+                                ? 'Submitting…'
+                                : !f.data.seat_group_id
+                                  ? 'Choose a zone first'
+                                  : form.selfie_required && !f.data.selfie
+                                    ? 'Take a selfie first'
+                                    : 'Register'}
                         </button>
                     </form>
                 </DialogContent>

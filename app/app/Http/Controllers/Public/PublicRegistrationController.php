@@ -15,6 +15,7 @@ use App\Models\Ticket;
 use App\Services\Credentials\QrImage;
 use App\Support\BlindIndex;
 use App\Support\PhoneNumber;
+use App\Support\Selfie;
 use App\Support\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
@@ -50,7 +51,7 @@ class PublicRegistrationController extends Controller
                 $event->registration_closes_at?->isPast() || $event->status === 'registration_closed' => 'closed',
                 default => 'unavailable',
             },
-            'form' => $form?->only(['max_group_size', 'email_required', 'consent_text', 'consent_version', 'requires_approval']),
+            'form' => $form?->only(['max_group_size', 'email_required', 'selfie_required', 'consent_text', 'consent_version', 'requires_approval']),
             // Seats left per zone; attendees choose among the zones open for online registration.
             'zones' => $this->zoneAvailability($event),
             'waitlist' => (bool) ($form?->waitlist_enabled ?? false),
@@ -79,11 +80,16 @@ class PublicRegistrationController extends Controller
     public function store(PublicRegistrationRequest $request, Event $event, RegisterAttendees $register)
     {
         abort_unless($event->isRegistrationOpen() && $event->registrationProblems() === [], 403, 'Registration is not open.');
+        // The photo is checked and cleaned before anything is saved, so a bad photo never leaves a half registration.
+        $selfie = $request->form()->selfie_required ? Selfie::prepare($request->file('selfie')) : null;
         try {
             $zone = $request->validated('seat_group_id') ? SeatGroup::find($request->validated('seat_group_id')) : null;
             $registration = $register->handle($event, $request->form(), $request->validated(), 'online', $request->ip(), seatGroup: $zone);
         } catch (CapacityExceeded $e) {
             return back()->withErrors(['leader.first_name' => $e->getMessage()]);
+        }
+        if ($selfie !== null && $registration->leader) {
+            Selfie::store($registration->leader, $selfie);
         }
 
         return redirect(URL::signedRoute('public.done', ['event' => $event->slug, 'registration' => $registration->reference_code]));

@@ -153,6 +153,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('registrations', [RegistrationController::class, 'store'])->name('registrations.store');
         Route::post('registrations/promote-waitlist', [RegistrationController::class, 'promoteWaitlist'])->name('registrations.promote');
         Route::get('registrations/{registration}', [RegistrationController::class, 'show'])->name('registrations.show');
+        Route::get('attendees/{attendee}/selfie', [RegistrationController::class, 'selfie'])->name('attendees.selfie');
         Route::post('registrations/{registration}/approve', [RegistrationController::class, 'approve'])->name('registrations.approve');
         Route::post('registrations/{registration}/reject', [RegistrationController::class, 'reject'])->name('registrations.reject');
         Route::post('registrations/{registration}/cancel', [RegistrationController::class, 'cancel'])->name('registrations.cancel');

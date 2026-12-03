@@ -56,6 +56,7 @@ class FormTemplateController extends Controller
             'requires_approval' => ['boolean'],
             'waitlist_enabled' => ['boolean'],
             'email_required' => ['boolean'],
+            'selfie_required' => ['boolean'],
             'max_group_size' => ['required', 'integer', 'min:1', 'max:200'],
             'consent_text' => ['required', 'string', 'max:5000'],
             'consent_version' => ['required', 'string', 'max:20'],

@@ -13,7 +13,7 @@ class RegistrationForm extends Model
 
     protected function casts(): array
     {
-        return ['requires_approval' => 'boolean', 'waitlist_enabled' => 'boolean', 'email_required' => 'boolean'];
+        return ['requires_approval' => 'boolean', 'waitlist_enabled' => 'boolean', 'email_required' => 'boolean', 'selfie_required' => 'boolean'];
     }
 
     public function event()

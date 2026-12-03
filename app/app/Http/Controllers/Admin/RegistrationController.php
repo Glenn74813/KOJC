@@ -7,11 +7,13 @@ use App\Actions\Registration\ManageRegistration;
 use App\Actions\Registration\RegisterAttendees;
 use App\Exceptions\CapacityExceeded;
 use App\Http\Controllers\Controller;
+use App\Models\Attendee;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Services\AuditLogger;
 use App\Support\BlindIndex;
 use App\Support\PhoneNumber;
+use App\Support\Selfie;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -86,6 +88,7 @@ class RegistrationController extends Controller
                 'email' => $showPii ? $a->email : ($a->email ? '•••' : null),
                 'custom' => $showPii ? $a->custom_fields : null,
                 'is_leader' => $a->id === $registration->leader_attendee_id,
+                'selfie_url' => $showPii && $a->selfie_path ? route('events.attendees.selfie', [$event, $a]) : null,
                 'tickets' => $a->tickets->map(fn ($t) => [
                     'id' => $t->id, 'short_code' => $t->short_code, 'status' => $t->status, 'credential_version' => $t->credential_version,
                     'seat_group' => $t->seatGroup?->name, 'seat_group_id' => $t->seat_group_id, 'seat' => $t->seat_label,
@@ -167,5 +170,20 @@ class RegistrationController extends Controller
     private function guard(Request $request, Event $event, Registration $registration): void
     {
         abort_unless($request->user()->can('registrations.manage') && $registration->event_id === $event->id, 403);
+    }
+
+    /** The attendee's registration selfie, decrypted for staff who may see personal details. Every view is audited. */
+    public function selfie(Request $request, Event $event, Attendee $attendee, AuditLogger $audit)
+    {
+        abort_unless($request->user()->can('attendees.view_pii') && $attendee->event_id === $event->id, 403);
+        $jpeg = Selfie::read($attendee);
+        abort_if($jpeg === null, 404);
+        $audit->log('pii.selfie_viewed', $attendee, [], [], null, $event->id);
+
+        return response($jpeg, 200, [
+            'Content-Type' => 'image/jpeg',
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

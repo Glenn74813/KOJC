@@ -12,6 +12,7 @@ interface Props {
         requires_approval: boolean;
         waitlist_enabled: boolean;
         email_required: boolean;
+        selfie_required: boolean;
         max_group_size: number;
         consent_text: string;
         consent_version: string;
@@ -28,6 +29,7 @@ export default function FormTemplateShow({ template: t, fieldTypes, events }: Pr
         requires_approval: t.requires_approval,
         waitlist_enabled: t.waitlist_enabled,
         email_required: t.email_required,
+        selfie_required: t.selfie_required,
         max_group_size: t.max_group_size,
         consent_text: t.consent_text,
         consent_version: t.consent_version,
@@ -98,6 +100,12 @@ export default function FormTemplateShow({ template: t, fieldTypes, events }: Pr
                             label="Email required"
                             checked={settings.data.email_required}
                             onChange={(v) => settings.setData('email_required', v)}
+                        />
+                        <CheckboxField
+                            id="t_selfie"
+                            label="Ask for a selfie"
+                            checked={settings.data.selfie_required}
+                            onChange={(v) => settings.setData('selfie_required', v)}
                         />
                     </div>
                     <Field

@@ -23,6 +23,8 @@ interface Attendee {
     custom: Record<string, unknown> | null;
     is_leader: boolean;
     tickets: Ticket[];
+    /** only for staff who may see personal details */
+    selfie_url: string | null;
 }
 interface Props {
     event: { id: string; name: string };
@@ -125,6 +127,11 @@ export default function RegistrationShow({ event, registration: r, fields, atten
 
             {attendees.map((a) => (
                 <Section key={a.id} title={`${a.name}${a.is_leader ? ' (leader)' : ''}`} description={[a.phone, a.email].filter(Boolean).join(' · ')}>
+                    {a.selfie_url && (
+                        <a href={a.selfie_url} target="_blank" rel="noreferrer" className="mb-3 inline-block" title="Selfie taken at registration">
+                            <img src={a.selfie_url} alt={`Selfie of ${a.name}`} className="h-32 w-32 rounded-lg border object-cover" />
+                        </a>
+                    )}
                     {a.custom && Object.keys(a.custom).length > 0 && (
                         <dl className="mb-3 grid gap-2 text-sm sm:grid-cols-3">
                             {Object.entries(a.custom).map(([k, v]) => (
