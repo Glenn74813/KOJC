@@ -1,5 +1,8 @@
 <?php
 
+use App\Actions\Registration\ManageRegistration;
+use App\Actions\Tickets\TicketService;
+use App\Actions\Tickets\TicketTransfers;
 use App\Models\CheckinEvent;
 use App\Models\CredentialDelivery;
 use App\Models\Registration;
@@ -69,4 +72,42 @@ it('accepts admissions made from the group list', function () {
     $phone->call('POST', '/api/device/v1/checkins', ['events' => $events])->assertOk()->assertJsonCount(3, 'acked');
     expect(CheckinEvent::where('input_method', 'group_list')->count())->toBe(3)
         ->and(TicketAdmission::where('state', 'inside')->count())->toBe(3);
+});
+
+it('sends nobody a member-only QR when tickets are moved, and resends the group QR to a member who asks', function () {
+    $s = Scenario::make();
+    $reg = registerGroup($s);
+    $reg->attendees()->where('first_name', 'Ben')->first()->update(['phone' => '09170001111']);
+    $newSince = function (array $before) {
+        return CredentialDelivery::whereNotIn('id', $before)->with('ticket')->get();
+    };
+
+    // a bulk move with "notify" reaches the leader's ticket only
+    $before = CredentialDelivery::pluck('id')->all();
+    app(TicketTransfers::class)->move($reg->tickets()->pluck('tickets.id'), $s->ub, 'move', true);
+    expect($newSince($before)->pluck('ticket.attendee_id')->unique()->values()->all())->toBe([$reg->leader_attendee_id]);
+
+    // a member asking for a resend gets the group's QR (the leader's ticket), at the member's own number
+    $before = CredentialDelivery::pluck('id')->all();
+    $this->post("/e/{$s->event->slug}/resend", ['contact' => '09170001111'])->assertSessionHas('success');
+    $sent = $newSince($before);
+    expect($sent)->toHaveCount(1)
+        ->and($sent->first()->ticket->attendee_id)->toBe($reg->leader_attendee_id)
+        ->and($sent->first()->destination_masked)->toBe('0917***1111');
+});
+
+it('passes the group ticket to the next member when the leader\'s ticket is cancelled', function () {
+    $s = Scenario::make();
+    $reg = registerGroup($s);
+    $leaderTicket = $reg->tickets()->where('tickets.attendee_id', $reg->leader_attendee_id)->first();
+
+    app(TicketService::class)->changeStatus($leaderTicket, 'cancelled', 'cannot come');
+    $reg->refresh();
+    expect($reg->leader_attendee_id)->not->toBe($leaderTicket->attendee_id)
+        ->and($reg->tickets()->where('tickets.attendee_id', $reg->leader_attendee_id)->value('tickets.status'))->toBe('active');
+
+    // cancelling the whole registration hands nothing on
+    $deliveries = CredentialDelivery::count();
+    app(ManageRegistration::class)->cancel($reg->fresh(), 'event changed');
+    expect(CredentialDelivery::count())->toBe($deliveries);
 });

@@ -56,26 +56,47 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const [result, setResult] = useState<ValidationResult | null>(null)
   const [overrideFor, setOverrideFor] = useState<ValidationResult | null>(null)
   const [group, setGroup] = useState<GroupMember[] | null>(null)
-  const groupOpen = useRef(false)
-  useLayoutEffect(() => {
-    groupOpen.current = group !== null
-  })
+  const groupOpen = useRef(false) // set at once (not after render), so no scan slips in while the list opens
+  const groupDone = useRef(false) // the list shows its result: a new scan closes it and goes ahead
   const busy = useRef(false)
   const stateRef = useRef(s)
   useLayoutEffect(() => {
     stateRef.current = s
   })
 
+  const closeGroup = useCallback(() => {
+    groupOpen.current = false
+    groupDone.current = false
+    setGroup(null)
+  }, [])
+
   const submit = useCallback(
     async (input: ValidationInput, method: InputMethod) => {
       const st = stateRef.current
-      if (busy.current || st.suspended || groupOpen.current) return // a group list waits for Proceed/Cancel
+      if (busy.current || st.suspended) return
+      if (groupOpen.current) {
+        if (!groupDone.current) {
+          // the group list waits for Proceed or Cancel: say so with the error sound instead of ignoring the scan
+          playFeedback(ResultCode.DENIED_UNKNOWN, st.settings)
+          return
+        }
+        closeGroup()
+      }
       busy.current = true
       try {
         // A group's ticket opens the group list (ID check, then Proceed); nothing is recorded until then.
         // Individuals, and groups where nobody can enter, get the normal result.
-        const members = await rt.groupCheck(await rt.check(input, method))
+        const scanned = await rt.check(input, method)
+        const exit = await rt.groupExit(scanned)
+        if (exit) {
+          playFeedback(exit.decision.resultCode, st.settings)
+          setResult(exit)
+          return
+        }
+        const members = await rt.groupCheck(scanned)
         if (members) {
+          groupOpen.current = true
+          groupDone.current = false
           setGroup(members)
           return
         }
@@ -88,7 +109,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
         busy.current = false
       }
     },
-    [rt],
+    [rt, closeGroup],
   )
 
   const repeatMs = Math.min(Math.max((s.config?.event?.duplicate_window_seconds ?? 3) * 1000, 2000), 5000)
@@ -136,17 +157,20 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
       {group && (
         <GroupCheck
           members={group}
-          onCancel={() => setGroup(null)}
+          suspended={s.suspended}
+          onCancel={closeGroup}
           onProceed={async (ids) => {
-            let admitted = 0
-            let last: ResultCode | null = null
+            // Each person is checked again now: someone may have entered elsewhere, or the lease ended meanwhile.
+            const results = []
             for (const id of ids) {
+              if (stateRef.current.suspended) break // suspended while the list was open: nobody else is admitted
               const r = await rt.submit({ ticketId: id }, 'group_list')
-              last = r.decision.resultCode
-              if (r.decision.admitted) admitted++
+              results.push({ ticketId: id, result: r })
             }
-            if (last) playFeedback(admitted ? ResultCode.VALID : last, s.settings)
-            return admitted
+            const admitted = results.filter((x) => x.result.decision.admitted).length
+            playFeedback(admitted ? ResultCode.VALID : (results[0]?.result.decision.resultCode ?? ResultCode.DENIED_UNKNOWN), s.settings)
+            groupDone.current = true
+            return results
           }}
         />
       )}

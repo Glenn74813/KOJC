@@ -362,6 +362,27 @@ export class ScannerRuntime {
   }
 
   /**
+   * A group's ticket scanned at an exit: the whole group leaves together, so an exit is recorded for everyone in it
+   * (otherwise only the ticket holder would be outside and the rest could not re-enter). Returns the holder's
+   * result with the count, or null when the ticket is not a group's.
+   */
+  async groupExit(scanned: ValidationResult): Promise<ValidationResult | null> {
+    const t = scanned.decision.ticket
+    if (!t?.groupId || scanned.decision.resultCode !== ResultCode.EXIT_OK) return null
+    const tickets = await groupTickets(t.groupId, this.db)
+    if (tickets.length < 2) return null
+    let exited = 0
+    let holder: ValidationResult | null = null
+    for (const ticket of tickets) {
+      const r = await this.submit({ ticketId: ticket.id }, 'group_list')
+      if (r.decision.resultCode === ResultCode.EXIT_OK) exited++
+      if (ticket.id === t.id) holder = r
+    }
+    const base = holder ?? scanned
+    return { ...base, decision: { ...base.decision, message: `Exit recorded for the group: ${exited} of ${tickets.length} people.` } }
+  }
+
+  /**
    * Supervisor override after WRONG_GATE / DUPLICATE. Returns null when the PIN is wrong.
    * After PIN_MAX_FAILURES wrong PINs in a row the override is locked (1 min, doubling, max 15 min; kept across
    * restarts) and this throws PinLockedError, so the PIN cannot be guessed at the gate.

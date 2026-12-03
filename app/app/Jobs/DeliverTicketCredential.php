@@ -13,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Throwable;
@@ -64,8 +65,15 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
      * Queue delivery for a ticket. Without explicit channels, email is used (more reliable,
      * carries the QR image) and SMS only when the attendee gave no email address.
      */
-    public static function queueFor(Ticket $ticket, ?array $channels = null): array
+    /**
+     * Queues the ticket for delivery. A group gets one QR, the leader's: a member's own ticket is not sent unless
+     * staff ask for exactly that ($includeGroupMembers).
+     */
+    public static function queueFor(Ticket $ticket, ?array $channels = null, bool $includeGroupMembers = false): array
     {
+        if (! $includeGroupMembers && self::isGroupMember($ticket)) {
+            return [];
+        }
         $attendee = $ticket->attendee;
         $channels ??= [self::defaultChannel($ticket)];
         $created = [];
@@ -98,5 +106,14 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
         [$user, $domain] = array_pad(explode('@', $email, 2), 2, '');
 
         return substr($user, 0, 2).'***@'.$domain;
+    }
+
+    /** The ticket belongs to someone in a group other than the leader (who holds the group's QR). */
+    public static function isGroupMember(Ticket $ticket): bool
+    {
+        $r = DB::table('attendees as a')->join('registrations as r', 'r.id', '=', 'a.registration_id')
+            ->where('a.id', $ticket->attendee_id)->first(['r.type', 'r.leader_attendee_id']);
+
+        return $r !== null && $r->type === 'group' && $r->leader_attendee_id !== $ticket->attendee_id;
     }
 }

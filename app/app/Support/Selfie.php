@@ -19,6 +19,9 @@ final class Selfie
 {
     public const MAX_SIDE = 800;
 
+    /** Largest photo accepted (a 48-megapixel phone photo); bigger images are refused before decoding (memory). */
+    public const MAX_PIXELS = 48_000_000;
+
     /** Validation rules for the upload when the form asks for a selfie. */
     public static function rules(): array
     {
@@ -29,6 +32,15 @@ final class Selfie
     public static function prepare(UploadedFile $file): string
     {
         $bad = ValidationException::withMessages(['selfie' => 'That photo could not be read. Please take the selfie again.']);
+        // A small file can still be a huge picture (a plain-colour PNG compresses to almost nothing): check the
+        // dimensions first, decoding would need width × height × 4 bytes of memory.
+        $size = @getimagesize($file->getRealPath());
+        if (! $size || $size[0] < 1 || $size[1] < 1) {
+            throw $bad;
+        }
+        if ($size[0] * $size[1] > self::MAX_PIXELS || max($size[0], $size[1]) > 12000) {
+            throw ValidationException::withMessages(['selfie' => 'The photo is too large. Please take the selfie again with the phone camera.']);
+        }
         $src = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
         if ($src === false) {
             throw $bad;

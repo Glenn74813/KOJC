@@ -4,6 +4,7 @@ use App\Actions\Setup\FormTemplateApplier;
 use App\Models\AuditLog;
 use App\Models\FormTemplate;
 use App\Models\Registration;
+use App\Services\Sync\SyncBundle;
 use App\Support\Selfie;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -92,4 +93,22 @@ it('copies the selfie setting from a form template', function () {
     app(FormTemplateApplier::class)->apply($s->event, $template);
 
     expect($s->form->fresh()->selfie_required)->toBeTrue();
+});
+
+it('refuses a huge picture before decoding it', function () use ($person) {
+    $s = Scenario::make();
+    $s->form->update(['selfie_required' => true]);
+    $img = imagecreate(9000, 9000); // ~81 megapixels, but a tiny file
+    imagecolorallocate($img, 255, 255, 255);
+    $path = tempnam(sys_get_temp_dir(), 'big');
+    imagepng($img, $path, 9);
+
+    $this->post("/e/{$s->event->slug}", ['leader' => $person, 'consent' => true, 'selfie' => new UploadedFile($path, 'big.png', 'image/png', null, true)])
+        ->assertSessionHasErrors(['selfie' => 'The photo is too large. Please take the selfie again with the phone camera.']);
+    expect(Registration::count())->toBe(0);
+});
+
+it('keeps selfies out of sync bundles (the photo stays on the server that took it)', function () {
+    $ref = new ReflectionClassConstant(SyncBundle::class, 'EXCLUDE_COLUMNS');
+    expect($ref->getValue()['attendees'])->toContain('selfie_path');
 });

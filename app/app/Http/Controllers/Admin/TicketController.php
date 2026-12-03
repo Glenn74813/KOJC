@@ -47,7 +47,7 @@ class TicketController extends Controller
     {
         $this->guard($request, $event, $ticket);
         $channels = $request->validate(['channels' => ['required', 'array'], 'channels.*' => [Rule::in(['sms', 'email'])]])['channels'];
-        $sent = DeliverTicketCredential::queueFor($ticket->load('attendee'), $channels);
+        $sent = DeliverTicketCredential::queueFor($ticket->load('attendee'), $channels, includeGroupMembers: true);
         $audit->log('ticket.resent', $ticket, [], ['channels' => $channels]);
 
         return back()->with('success', count($sent) ? 'Ticket queued for delivery.' : 'No phone/email on file for the chosen channel.');

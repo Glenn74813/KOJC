@@ -31,10 +31,11 @@ class ManageRegistration
     public function cancel(Registration $registration, string $reason): void
     {
         DB::transaction(function () use ($registration, $reason) {
+            // cancelled first, so cancelling the leader's ticket does not hand the group ticket on to a member
+            $registration->update(['status' => 'cancelled', 'waitlist_position' => null]);
             foreach ($registration->tickets()->where('tickets.status', 'active')->get() as $ticket) {
                 $this->tickets->changeStatus($ticket, 'cancelled', $reason);
             }
-            $registration->update(['status' => 'cancelled', 'waitlist_position' => null]);
         });
         $this->audit->log('registration.cancelled', $registration, [], [], $reason);
     }

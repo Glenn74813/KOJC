@@ -145,9 +145,20 @@ class PublicRegistrationController extends Controller
             $query->whereRaw('1 = 0');
         }
         $channel = str_contains($contact, '@') ? 'email' : 'sms';
-        foreach ($query->with('tickets')->limit(5)->get() as $attendee) {
-            foreach ($attendee->tickets->where('status', 'active') as $ticket) {
-                DeliverTicketCredential::queueFor($ticket->setRelation('attendee', $attendee), [$channel]);
+        $sent = [];
+        foreach ($query->with('registration', 'tickets')->limit(20)->get() as $attendee) {
+            $registration = $attendee->registration;
+            // Someone in a group gets the group's one QR (the leader's ticket), not a ticket of their own.
+            $tickets = $registration?->type === 'group'
+                ? Ticket::where('attendee_id', $registration->leader_attendee_id)->where('status', 'active')->get()
+                : $attendee->tickets->where('status', 'active');
+            foreach ($tickets as $ticket) {
+                if (isset($sent[$ticket->id]) || count($sent) >= 5) {
+                    continue;
+                }
+                $sent[$ticket->id] = true;
+                // sent to the contact that asked (setRelation), even when the leader's details differ
+                DeliverTicketCredential::queueFor($ticket->setRelation('attendee', $attendee), [$channel], includeGroupMembers: true);
             }
         }
 

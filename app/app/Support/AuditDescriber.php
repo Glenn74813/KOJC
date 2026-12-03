@@ -76,6 +76,7 @@ final class AuditDescriber
         'user_id' => 'User',
         'override_by' => 'Approved by',
         'staff_user_id' => 'Staff',
+        'leader_attendee_id' => 'Group ticket holder',
         'device_id' => 'Device',
         'form_template_id' => 'Form template',
         'allow_walkin' => 'Walk-ins',
@@ -120,6 +121,7 @@ final class AuditDescriber
         'waitlist.promoted' => 'Promoted from the waitlist',
         'venue_seats.added' => 'Added seats',
         'venue_gate.unassigned' => 'Removed a gate from the venue',
+        'registration.leader_changed' => 'Group ticket passed to another member',
     ];
 
     /** Verbs at the end of an action, so "gate.disabled" reads "Gate disabled". */

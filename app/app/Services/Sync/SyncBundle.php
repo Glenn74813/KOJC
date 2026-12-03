@@ -69,6 +69,9 @@ class SyncBundle
     private const EXCLUDE_COLUMNS = [
         'seat_group_gate_access' => ['primary_guard'], // generated column
         'ticket_status_changes' => ['seq'],            // server-local sequence
+        // The photo file stays on the server that took it (encrypted with that server's key); without the file the
+        // path would only make the other server show a broken selfie.
+        'attendees' => ['selfie_path'],
     ];
 
     public function __construct(private AdmissionProjector $projector, private SeatGroupCapacity $capacity) {}

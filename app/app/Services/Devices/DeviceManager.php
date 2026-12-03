@@ -150,7 +150,9 @@ class DeviceManager
             DeviceCredential::where('rotated_from_id', $current->id)->whereNull('revoked_at')
                 ->update(['revoked_at' => now(), 'revoke_reason' => 'rotation retried']);
             [$plain, $credential] = $this->issueCredential($device, $current->event_id, $current->gate_id, $current->id);
-            $device->update(['rotation_requested_at' => null, 'renewal_allowed_until' => null]);
+            // renewal_allowed_until stays: if this answer is lost, the phone (still on its expired key) may ask again.
+            // It is cleared when the phone first uses the new key (AuthenticateDevice).
+            $device->update(['rotation_requested_at' => null]);
             $this->audit->log('device.credential_rotated', $device, [], ['credential_id' => $credential->id], null, $current->event_id, $device->id);
 
             return [$plain, $credential];

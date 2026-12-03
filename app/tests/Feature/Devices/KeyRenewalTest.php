@@ -68,3 +68,15 @@ it('shows key expiry and the Renew key state on the Devices page', function () {
     $this->actingAs(Scenario::admin())->get("/config/devices?event={$s->event->id}")
         ->assertInertia(fn ($p) => $p->where('devices.0.flags', fn ($f) => collect($f)->contains('key_expired'))->has('devices.0.key_expires_at'));
 });
+
+it('lets a phone ask again when the answer with its renewed key was lost', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    expireKey($phone);
+    app(DeviceManager::class)->requestRotation(ScannerDevice::find($phone->deviceId));
+
+    $phone->call('POST', '/api/device/v1/credential/rotate')->assertOk(); // answer lost on bad Wi-Fi
+    $phone->token = $phone->call('POST', '/api/device/v1/credential/rotate')->assertOk()->json('token'); // still on the old key
+    $phone->call('GET', '/api/device/v1/config')->assertOk();
+    expect(ScannerDevice::find($phone->deviceId)->renewal_allowed_until)->toBeNull(); // closed once the new key was used
+});

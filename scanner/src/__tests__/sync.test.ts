@@ -6,7 +6,7 @@ import { META, ScannerDB, getMeta } from '../db'
 import { PIN_MAX_FAILURES, PinLockedError, ScannerRuntime } from '../state/runtime'
 import { canonicalString } from '../sync/api'
 import { enroll } from '../sync/enroll'
-import { G1, G2, SG_A, TT, makeConfig, signQr, tid } from './helpers/fixtures'
+import { G1, G2, GX, SG_A, TT, makeConfig, signQr, tid } from './helpers/fixtures'
 import { createMockServer } from './helpers/mockServer'
 
 const dbs: ScannerDB[] = []
@@ -312,6 +312,18 @@ describe('group tickets', () => {
       [tid(2), ResultCode.DUPLICATE],
       [tid(3), ResultCode.VALID],
     ])
+  })
+
+  it('records an exit for the whole group when its ticket is scanned at an exit gate', async () => {
+    const { rt } = await enrolledRuntime('group-exit', [member(1, true), member(2), member(3)])
+    for (const n of [1, 2, 3]) await rt.submit({ ticketId: tid(n) }, 'group_list')
+
+    rt.getState().config!.device.gate_id = GX // the phone now stands at the exit
+    const exit = await rt.groupExit(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'))
+    expect(exit?.decision.resultCode).toBe(ResultCode.EXIT_OK)
+    expect(exit?.decision.message).toContain('3 of 3')
+    const states = await Promise.all([1, 2, 3].map((n) => rt.db.admissions.get(tid(n))))
+    expect(states.map((a) => a?.state)).toEqual(['outside', 'outside', 'outside'])
   })
 
   it('keeps the normal result for individuals and for a group that is fully inside', async () => {

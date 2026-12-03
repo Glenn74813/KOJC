@@ -2,7 +2,9 @@
 
 namespace App\Actions\Tickets;
 
+use App\Jobs\DeliverTicketCredential;
 use App\Models\Attendee;
+use App\Models\Registration;
 use App\Models\SeatGroup;
 use App\Models\Ticket;
 use App\Models\TicketStatusChange;
@@ -82,9 +84,34 @@ class TicketService
             }
             $this->logChange($ticket, $from, $status, $reason);
             $this->audit->log("ticket.{$status}", $ticket, ['status' => $from], ['status' => $status], $reason);
+            if ($from === 'active') {
+                $this->handOverGroupTicket($ticket);
+            }
 
             return $ticket;
         });
+    }
+
+    /**
+     * The leader's ticket of a group left (cancelled, revoked…) while others in the group still have tickets: the
+     * next of them becomes the leader and receives the group's QR, so the group can still get in.
+     */
+    private function handOverGroupTicket(Ticket $ticket): void
+    {
+        $registration = Registration::whereHas('attendees', fn ($q) => $q->whereKey($ticket->attendee_id))->first();
+        if (! $registration || $registration->type !== 'group' || $registration->status !== 'approved'
+            || $registration->leader_attendee_id !== $ticket->attendee_id) {
+            return;
+        }
+        $next = Ticket::where('status', 'active')->whereHas('attendee', fn ($q) => $q->where('registration_id', $registration->id))
+            ->with('attendee')->orderBy('attendee_id')->first();
+        if (! $next) {
+            return;
+        }
+        $registration->update(['leader_attendee_id' => $next->attendee_id]);
+        $this->logChange($next, 'active', 'active', 'now holds the group ticket'); // phones learn the new holder
+        $this->audit->log('registration.leader_changed', $registration, ['leader_attendee_id' => $ticket->attendee_id], ['leader_attendee_id' => $next->attendee_id]);
+        DeliverTicketCredential::queueFor($next);
     }
 
     /** Reissue after a lost/forwarded QR: bumps credential_version so the old QR is rejected. */

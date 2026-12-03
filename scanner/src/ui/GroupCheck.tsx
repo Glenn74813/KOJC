@@ -1,11 +1,19 @@
 import { useState } from 'react'
 import { RESULT_LABELS, ResultCode } from '../core/resultCodes'
+import type { ValidationResult } from '../core/validate'
 import type { GroupMember } from '../state/runtime'
+
+export interface GroupOutcome {
+  ticketId: string
+  result: ValidationResult
+}
 
 interface Props {
   members: GroupMember[]
-  /** admits the chosen people; returns how many were admitted */
-  onProceed: (ticketIds: string[]) => Promise<number>
+  /** the phone was suspended: nobody may be admitted */
+  suspended?: boolean
+  /** admits the chosen people (each checked again); returns what happened to each */
+  onProceed: (ticketIds: string[]) => Promise<GroupOutcome[]>
   onCancel: () => void
 }
 
@@ -14,26 +22,42 @@ interface Props {
  * People who can enter are ticked; untick anyone who is not here. Proceed admits the ticked people; the others
  * can come in later by scanning the same group ticket again.
  */
-export function GroupCheck({ members, onProceed, onCancel }: Props) {
+export function GroupCheck({ members, suspended = false, onProceed, onCancel }: Props) {
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(members.filter((m) => m.result.decision.admitted).map((m) => m.ticket.id)))
   const [busy, setBusy] = useState(false)
-  const [done, setDone] = useState<number | null>(null)
+  const [done, setDone] = useState<GroupOutcome[] | null>(null)
   const zone = members[0]?.result.decision.seatGroup
   const ready = members.filter((m) => m.result.decision.admitted).length
 
   if (done !== null) {
+    const admitted = done.filter((o) => o.result.decision.admitted).length
+    const refused = done.filter((o) => !o.result.decision.admitted)
+    const name = (id: string) => members.find((m) => m.ticket.id === id)?.ticket.name ?? id
+    // green: everyone chosen entered; amber: some were refused just now; red: nobody entered
+    const tone = admitted === 0 ? 'bg-red-700' : refused.length ? 'bg-amber-500 text-black' : 'bg-green-600'
     return (
       <div
         role="alertdialog"
-        aria-label="Group admitted"
+        aria-label={admitted ? 'Group admitted' : 'Nobody admitted'}
+        data-admitted={admitted}
         onClick={onCancel}
-        className="fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 bg-green-600 p-6 text-center text-white"
+        className={`fixed inset-0 z-40 flex flex-col items-center justify-center gap-4 p-6 text-center text-white ${tone}`}
       >
-        <p className="text-4xl leading-tight font-black">Group admitted</p>
+        <p className="text-4xl leading-tight font-black">{admitted === 0 ? 'Nobody admitted' : refused.length ? 'Some not admitted' : 'Group admitted'}</p>
         <p className="text-2xl font-semibold">
-          {done} of {members.length} {members.length === 1 ? 'person' : 'people'} entered
+          {admitted} of {members.length} {members.length === 1 ? 'person' : 'people'} entered
         </p>
-        <p className="text-sm opacity-80">Tap to continue</p>
+        {suspended && done.length === 0 && <p className="text-xl font-bold">This phone is suspended. Call a supervisor.</p>}
+        {refused.length > 0 && (
+          <ul className="space-y-1 text-lg">
+            {refused.map((o) => (
+              <li key={o.ticketId}>
+                <b>{name(o.ticketId)}</b>: {RESULT_LABELS[o.result.decision.resultCode]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-sm opacity-80">Tap or scan the next ticket to continue</p>
       </div>
     )
   }
@@ -91,7 +115,7 @@ export function GroupCheck({ members, onProceed, onCancel }: Props) {
         </button>
         <button
           className="col-span-2 min-h-14 rounded-xl bg-green-600 text-lg font-black disabled:opacity-50"
-          disabled={busy || chosen.size === 0}
+          disabled={busy || chosen.size === 0 || suspended}
           onClick={async () => {
             setBusy(true)
             try {
@@ -101,7 +125,7 @@ export function GroupCheck({ members, onProceed, onCancel }: Props) {
             }
           }}
         >
-          {busy ? 'Admitting…' : `Proceed — admit ${chosen.size} of ${ready}`}
+          {suspended ? 'Phone suspended' : busy ? 'Admitting…' : `Proceed — admit ${chosen.size} of ${ready}`}
         </button>
       </div>
     </div>

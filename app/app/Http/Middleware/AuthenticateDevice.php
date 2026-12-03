@@ -64,6 +64,9 @@ class AuthenticateDevice
             // First use of a rotated credential: the phone has it, so the one it replaced can go.
             DeviceCredential::whereKey($credential->rotated_from_id)->whereNull('revoked_at')
                 ->update(['revoked_at' => $now, 'revoke_reason' => 'rotated']);
+            if ($device->renewal_allowed_until !== null) {
+                $device->forceFill(['renewal_allowed_until' => null])->saveQuietly(); // renewed: the window closes
+            }
         }
         if (! $credential->last_used_at || $credential->last_used_at->diffInSeconds($now) > 30) {
             $credential->forceFill(['last_used_at' => $now])->saveQuietly();
