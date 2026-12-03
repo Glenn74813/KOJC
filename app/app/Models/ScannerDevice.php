@@ -24,6 +24,7 @@ class ScannerDevice extends Model
             'last_sync_at' => 'datetime',
             'force_sync_requested_at' => 'datetime',
             'rotation_requested_at' => 'datetime',
+            'renewal_allowed_until' => 'datetime',
             'battery_charging' => 'boolean',
         ];
     }
@@ -36,6 +37,12 @@ class ScannerDevice extends Model
     public function currentAssignment()
     {
         return $this->hasOne(ScannerDeviceAssignment::class, 'device_id')->where('status', 'active')->latestOfMany('effective_from');
+    }
+
+    /** The key the phone uses now (newest one not withdrawn). */
+    public function currentCredential()
+    {
+        return $this->hasOne(DeviceCredential::class, 'device_id')->whereNull('revoked_at')->latestOfMany('issued_at');
     }
 
     public function credentials()

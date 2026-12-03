@@ -78,6 +78,10 @@ return [
         'enrollment_ttl_minutes' => (int) env('EMS_ENROLLMENT_TTL_MINUTES', 30),
         'enrollment_max_failures' => 5,
         'credential_days' => (int) env('EMS_DEVICE_CREDENTIAL_DAYS', 30),
+        // A phone that connects gets a new key this many days before its key expires, without anyone pressing a button.
+        'renew_before_days' => (int) env('EMS_DEVICE_RENEW_BEFORE_DAYS', 7),
+        // "Renew key" lets a phone whose key already expired get a new one during this many days.
+        'renewal_window_days' => (int) env('EMS_DEVICE_RENEWAL_WINDOW_DAYS', 14),
         'signature_skew_seconds' => 600,
         'stale_after_minutes' => 10,
         'low_battery_percent' => 20,

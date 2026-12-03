@@ -29,6 +29,12 @@ class DeviceHealth
         if ($d->lease_expires_at && $d->lease_expires_at->isPast()) {
             $flags[] = 'lease_expired';
         }
+        if ($d->relationLoaded('currentCredential') && $d->currentCredential?->expires_at?->isPast()) {
+            $flags[] = 'key_expired';
+        }
+        if ($d->renewal_allowed_until?->isFuture()) {
+            $flags[] = 'key_renewal_pending'; // "Renew key" pressed; clears when the phone takes its new key
+        }
 
         return $flags;
     }
@@ -54,6 +60,8 @@ class DeviceHealth
             'last_sync_at' => $d->last_sync_at,
             'lease_expires_at' => $d->lease_expires_at,
             'force_sync_requested_at' => $d->force_sync_requested_at,
+            'key_expires_at' => $d->relationLoaded('currentCredential') ? $d->currentCredential?->expires_at : null,
+            'renewal_allowed_until' => $d->renewal_allowed_until,
             'gate' => $a?->gate ? ['id' => $a->gate->id, 'label' => $a->gate->gate_code.' – '.$a->gate->name] : null,
             'staff' => $a?->staff?->name,
             'staff_id' => $a?->staff_user_id,

@@ -150,7 +150,7 @@ class DeviceManager
             DeviceCredential::where('rotated_from_id', $current->id)->whereNull('revoked_at')
                 ->update(['revoked_at' => now(), 'revoke_reason' => 'rotation retried']);
             [$plain, $credential] = $this->issueCredential($device, $current->event_id, $current->gate_id, $current->id);
-            $device->update(['rotation_requested_at' => null]);
+            $device->update(['rotation_requested_at' => null, 'renewal_allowed_until' => null]);
             $this->audit->log('device.credential_rotated', $device, [], ['credential_id' => $credential->id], null, $current->event_id, $device->id);
 
             return [$plain, $credential];
@@ -200,10 +200,18 @@ class DeviceManager
         $this->audit->log('device.force_sync_requested', $device, [], [], null, null, $device->id);
     }
 
+    /**
+     * "Renew key": the phone gets a new key the next time it connects, even when its key has already expired, so
+     * the same device keeps working without a new pairing code. A revoked or lost phone cannot renew.
+     */
     public function requestRotation(ScannerDevice $device): void
     {
-        $device->update(['rotation_requested_at' => now()]);
-        $this->audit->log('device.rotation_requested', $device, [], [], null, null, $device->id);
+        if (in_array($device->status, ['revoked', 'lost'], true)) {
+            throw new \InvalidArgumentException("This device is {$device->status}; pair it again with a new code instead.");
+        }
+        $until = now()->addDays(config('ems.devices.renewal_window_days'));
+        $device->update(['rotation_requested_at' => now(), 'renewal_allowed_until' => $until]);
+        $this->audit->log('device.rotation_requested', $device, [], ['renewal_allowed_until' => $until], null, null, $device->id);
     }
 
     private function assignInternal(ScannerDevice $device, Event $event, ?EventGate $gate, ?string $staffUserId): ScannerDeviceAssignment

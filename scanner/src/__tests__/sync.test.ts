@@ -126,6 +126,22 @@ describe('durable queue', () => {
 })
 
 describe('sync after reconnect', () => {
+  it('keeps its data when its key expired and renews it once an admin allows it', async () => {
+    const { rt, server } = await enrolledRuntime('sync-key-expired')
+    const tickets = await rt.db.tickets.count()
+    server.state.keyExpired = true
+
+    await rt.engine.syncNow() // refused: waits instead of wiping
+    expect(rt.getState().phase).toBe('enrolled')
+    expect(await rt.db.tickets.count()).toBe(tickets)
+    expect(rt.getState().sync.lastError).toContain('CREDENTIAL_EXPIRED')
+
+    server.state.renewAllowed = true // "Renew key" pressed in Devices
+    await rt.engine.syncNow()
+    expect(await getMeta(META.token, null, rt.db)).toBe('dev1.rotated')
+    expect(rt.getState().phase).toBe('enrolled')
+  })
+
   it('starts the ticket list over after switching to the backup server', async () => {
     const { rt, server } = await enrolledRuntime('sync-failover')
     server.state.changes.push({ seq: 90, row: wireRow(1) })

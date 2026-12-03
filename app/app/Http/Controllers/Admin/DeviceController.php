@@ -37,7 +37,7 @@ class DeviceController extends Controller
 
         $present = fn ($d) => DeviceHealth::present($d, $d->currentAssignment?->event_id === $event?->id ? $event?->config_version : null)
             + ['event' => $d->currentAssignment?->event?->name];
-        $devices = ScannerDevice::with('currentAssignment.gate', 'currentAssignment.staff', 'currentAssignment.event:id,name')
+        $devices = ScannerDevice::with('currentAssignment.gate', 'currentAssignment.staff', 'currentAssignment.event:id,name', 'currentCredential')
             ->when(! $all && $event, fn ($q) => $q->whereHas('currentAssignment', fn ($a) => $a->where('event_id', $event->id)))
             ->when(! $all && $waitingMode, fn ($q) => $q->whereDoesntHave('currentAssignment'))
             ->orderBy('name')->get()->map($present);
@@ -133,7 +133,7 @@ class DeviceController extends Controller
     public function show(Request $request, ScannerDevice $device)
     {
         $this->authorize('view', $device);
-        $device->load(['currentAssignment.gate', 'currentAssignment.staff', 'currentAssignment.event']);
+        $device->load(['currentAssignment.gate', 'currentAssignment.staff', 'currentAssignment.event', 'currentCredential']);
         $event = $device->currentAssignment?->event;
 
         return Inertia::render('devices/show', [
@@ -196,8 +196,12 @@ class DeviceController extends Controller
     public function rotate(ScannerDevice $device)
     {
         $this->authorize('update', $device);
-        $this->devices->requestRotation($device);
+        try {
+            $this->devices->requestRotation($device);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
-        return back()->with('success', 'Credential rotation requested — applies when the phone next connects.');
+        return back()->with('success', "Key renewal allowed for {$device->name}: it gets a new key the next time it connects, even if its key has expired. No new pairing code needed.");
     }
 }

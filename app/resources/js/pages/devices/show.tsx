@@ -24,6 +24,8 @@ interface Props {
         last_seen_at: string | null;
         last_sync_at: string | null;
         lease_expires_at: string | null;
+        key_expires_at: string | null;
+        renewal_allowed_until: string | null;
         enrolled_at: string | null;
         force_sync_requested_at: string | null;
         gate: { id: string; label: string } | null;
@@ -95,7 +97,7 @@ export default function DeviceShow({ device: d, assignments, history, credential
                             Force re-sync
                         </Button>
                         <Button variant="outline" onClick={() => router.post(`/devices/${d.id}/rotate`, {}, { preserveScroll: true })}>
-                            Rotate credential
+                            Renew key
                         </Button>
                         {d.status === 'active' && (
                             <Button variant="outline" onClick={() => setStatus('suspended')}>
@@ -131,6 +133,8 @@ export default function DeviceShow({ device: d, assignments, history, credential
                     <Info label="Tickets on phone" value={d.local_ticket_count === null ? '—' : n(d.local_ticket_count)} />
                     <Info label="Config version" value={d.config_version ?? '—'} />
                     <Info label="Offline lease until" value={fmtDate(d.lease_expires_at, tz)} />
+                    <Info label="Key expires" value={fmtDate(d.key_expires_at, tz)} />
+                    {d.renewal_allowed_until && <Info label="May renew its key until" value={fmtDate(d.renewal_allowed_until, tz)} />}
                     <Info label="Last seen" value={fmtDate(d.last_seen_at, tz)} />
                     <Info label="Last successful sync" value={fmtDate(d.last_sync_at, tz)} />
                     <Info label="Enrolled" value={fmtDate(d.enrolled_at, tz)} />

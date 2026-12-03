@@ -120,7 +120,9 @@ class DeviceApiController extends Controller
             'gate_id' => $assignment?->gate_id,
             'event_id' => $assignment?->event_id,
             'force_sync' => $device->force_sync_requested_at !== null,
-            'rotate_credential' => $device->rotation_requested_at !== null,
+            // Asked for by an admin, or the key expires soon: phones in use never reach the expiry date.
+            'rotate_credential' => $device->rotation_requested_at !== null
+                || $request->attributes->get('device_credential')->expires_at->lt(now()->addDays(config('ems.devices.renew_before_days'))),
             'lease_expires_at' => $lease->toIso8601String(),
         ]);
     }

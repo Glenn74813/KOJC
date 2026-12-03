@@ -6,6 +6,7 @@ import { Section, StatCard, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, timeAgo, useTz } from '@/lib/ems';
 import { Link, router, useForm } from '@inertiajs/react';
+import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 
 interface Device {
@@ -26,6 +27,7 @@ interface Device {
     staff: string | null;
     flags: string[];
     event: string | null;
+    key_expires_at: string | null;
 }
 interface Invitation {
     id: string;
@@ -284,6 +286,7 @@ export default function Devices({
                             <td>
                                 <RowActions
                                     onEdit={() => router.visit(`/devices/${d.id}`)}
+                                    editLabel="Open device"
                                     onDelete={
                                         canManage
                                             ? () =>
@@ -292,7 +295,20 @@ export default function Devices({
                                                   ) && router.delete(`/devices/${d.id}`, { preserveScroll: true })
                                             : undefined
                                     }
-                                />
+                                >
+                                    {canManage && !['revoked', 'lost'].includes(d.status) && (
+                                        <Button
+                                            size="icon"
+                                            variant="ghost"
+                                            className="size-8"
+                                            title={`Renew key${d.key_expires_at ? ` (expires ${fmtDate(d.key_expires_at, tz)})` : ''}: the phone gets a new key when it next connects, even if it expired`}
+                                            aria-label="Renew key"
+                                            onClick={() => router.post(`/devices/${d.id}/rotate`, {}, { preserveScroll: true })}
+                                        >
+                                            <KeyRound className="size-4" />
+                                        </Button>
+                                    )}
+                                </RowActions>
                             </td>
                         </tr>
                     ))}

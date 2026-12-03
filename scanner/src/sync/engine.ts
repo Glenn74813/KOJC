@@ -206,6 +206,12 @@ export class SyncEngine {
         await this.rt.wipe(e.code)
         return
       }
+      if (e.code === 'CREDENTIAL_EXPIRED' && (await this.renewExpiredKey())) {
+        this.backoffMs = 0
+        this.rt.setSync({ lastError: null })
+        this.kick()
+        return
+      }
       if (e.code === 'DEVICE_SUSPENDED') {
         await this.rt.setSuspended(true)
       } else if (e.code === 'SIGNATURE_STALE') {
@@ -217,6 +223,20 @@ export class SyncEngine {
       this.rt.setSync({ reachable: e instanceof NetworkError ? false : this.rt.getState().sync.reachable, lastError: msg })
     }
     this.backoffMs = Math.min(MAX_BACKOFF_MS, this.backoffMs ? this.backoffMs * 2 : 2000)
+  }
+
+  /**
+   * The key expired (the phone was off for a long time). Its data is kept and scanning goes on offline; it asks for
+   * a new key, which the server gives once an administrator pressed "Renew key" for this phone.
+   */
+  async renewExpiredKey(): Promise<boolean> {
+    try {
+      const r = await this.rt.api.request<{ token: string }>('POST', 'credential/rotate', {})
+      await this.rt.setToken(r.token)
+      return true
+    } catch {
+      return false // still waiting for "Renew key"; the error message tells the operator what to ask for
+    }
   }
 
   // ---- steps ------------------------------------------------------------

@@ -1,0 +1,70 @@
+<?php
+
+use App\Models\DeviceCredential;
+use App\Models\ScannerDevice;
+use App\Services\Devices\DeviceManager;
+use Tests\Support\FakePhone;
+use Tests\Support\Scenario;
+
+function expireKey(FakePhone $phone): void
+{
+    DeviceCredential::where('device_id', $phone->deviceId)->whereNull('revoked_at')->update(['expires_at' => now()->subDay()]);
+}
+
+it('renews keys by itself before they expire', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    expect($phone->call('POST', '/api/device/v1/heartbeat', [])->json('rotate_credential'))->toBeFalse();
+
+    DeviceCredential::where('device_id', $phone->deviceId)->update(['expires_at' => now()->addDays(3)]);
+    expect($phone->call('POST', '/api/device/v1/heartbeat', [])->json('rotate_credential'))->toBeTrue();
+});
+
+it('lets a phone with an expired key carry on after Renew key, as the same device', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    expireKey($phone);
+
+    // Refused, but not as an invalid key (the phone keeps its data and waits).
+    $phone->call('GET', '/api/device/v1/config')->assertStatus(401)->assertJson(['code' => 'CREDENTIAL_EXPIRED']);
+    $phone->call('POST', '/api/device/v1/credential/rotate')->assertStatus(401)->assertJson(['code' => 'CREDENTIAL_EXPIRED']);
+
+    $this->actingAs(Scenario::admin())->post("/devices/{$phone->deviceId}/rotate")->assertSessionHas('success');
+    $phone->call('GET', '/api/device/v1/config')->assertStatus(401); // only renewing is allowed with the old key
+    $phone->token = $phone->call('POST', '/api/device/v1/credential/rotate')->assertOk()->json('token');
+    $phone->call('GET', '/api/device/v1/config')->assertOk();
+
+    $device = ScannerDevice::find($phone->deviceId);
+    expect(ScannerDevice::count())->toBe(1)
+        ->and($device->renewal_allowed_until)->toBeNull()
+        ->and($device->currentCredential->expires_at->isFuture())->toBeTrue();
+});
+
+it('does not let a phone renew after the renewal window', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    expireKey($phone);
+    app(DeviceManager::class)->requestRotation(ScannerDevice::find($phone->deviceId));
+
+    $this->travel(config('ems.devices.renewal_window_days') + 1)->days();
+    $phone->call('POST', '/api/device/v1/credential/rotate')->assertStatus(401)->assertJson(['code' => 'CREDENTIAL_EXPIRED']);
+});
+
+it('never renews a revoked or lost phone', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    $device = ScannerDevice::find($phone->deviceId);
+    app(DeviceManager::class)->setStatus($device, 'lost', 'left on a bus');
+
+    $this->actingAs(Scenario::admin())->post("/devices/{$device->id}/rotate")->assertSessionHas('error');
+    expect($device->fresh()->renewal_allowed_until)->toBeNull();
+    $phone->call('POST', '/api/device/v1/credential/rotate')->assertStatus(401)->assertJson(['code' => 'CREDENTIAL_INVALID']);
+});
+
+it('shows key expiry and the Renew key state on the Devices page', function () {
+    $s = Scenario::make();
+    $phone = FakePhone::enrolled($this, $s);
+    expireKey($phone);
+    $this->actingAs(Scenario::admin())->get("/config/devices?event={$s->event->id}")
+        ->assertInertia(fn ($p) => $p->where('devices.0.flags', fn ($f) => collect($f)->contains('key_expired'))->has('devices.0.key_expires_at'));
+});

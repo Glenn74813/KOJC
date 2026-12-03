@@ -21,9 +21,12 @@ class AuthenticateDevice
         $credential = $secret === '' ? null
             : DeviceCredential::with('device.currentAssignment')->where('token_hash', hash('sha256', $secret))->first();
 
-        if (! $credential || ! $credential->isValid()) {
-            return $this->deny('CREDENTIAL_INVALID', 'Device credential is invalid, expired or revoked. Re-enroll this device.', 401);
+        if (! $credential || $credential->revoked_at !== null) {
+            return $this->deny('CREDENTIAL_INVALID', 'Device credential is invalid or revoked. Re-enroll this device.', 401);
         }
+        // An expired key is still checked below (signature included): with "Renew key" pressed for this phone it may
+        // ask for a new key, nothing else. The phone keeps its data and waits instead of being wiped.
+        $expired = $credential->expires_at->isPast();
         $device = $credential->device;
         if ($device->status !== 'active') {
             return $this->deny('DEVICE_'.strtoupper($device->status), "This device is {$device->status}.", 403);
@@ -46,6 +49,14 @@ class AuthenticateDevice
         $data = RequestSignature::canonical($request->method(), $request->getRequestUri(), $ts, $body);
         if (! RequestSignature::verify($device->public_key, $data, $sig)) {
             return $this->deny('SIGNATURE_INVALID', 'Request signature is invalid.', 401);
+        }
+
+        if ($expired) {
+            $renewing = $request->isMethod('POST') && str_ends_with($request->path(), 'credential/rotate')
+                && $device->renewal_allowed_until?->isFuture();
+            if (! $renewing) {
+                return $this->deny('CREDENTIAL_EXPIRED', "This phone's key has expired. An administrator can press Renew key on it (Configuration → Devices); the phone then continues by itself.", 401);
+            }
         }
 
         $now = now();

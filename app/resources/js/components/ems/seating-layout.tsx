@@ -131,7 +131,10 @@ export function RowActions({
     editLabel = 'Edit',
     deleteLabel = 'Delete',
     deleteTitle,
+    children,
 }: {
+    /** extra icon buttons, shown before Edit */
+    children?: ReactNode;
     onEdit?: () => void;
     onDelete?: () => void;
     editLabel?: string;
@@ -140,6 +143,7 @@ export function RowActions({
 }) {
     return (
         <div className="flex justify-end gap-1 whitespace-nowrap">
+            {children}
             {onEdit && (
                 <Button size="icon" variant="ghost" className="size-8" onClick={onEdit} title={editLabel} aria-label={editLabel}>
                     <Pencil className="size-4" />

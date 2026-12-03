@@ -12,6 +12,9 @@ export interface MockServerState {
   heartbeat: { force_sync: boolean; rotate_credential: boolean; config_version_override?: number }
   requests: { method: string; path: string; headers: Record<string, string>; body: string | undefined }[]
   token: string
+  /** the key has expired: only credential/rotate may work, and only when renewAllowed ("Renew key" pressed) */
+  keyExpired: boolean
+  renewAllowed: boolean
 }
 
 export function bundleOf(config: ConfigPayload): ConfigBundle {
@@ -32,6 +35,8 @@ export function createMockServer(config: ConfigPayload, tickets: TicketWireRow[]
     heartbeat: { force_sync: false, rotate_credential: false },
     requests: [],
     token: 'dev1.secret',
+    keyExpired: false,
+    renewAllowed: false,
   }
   const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -47,6 +52,11 @@ export function createMockServer(config: ConfigPayload, tickets: TicketWireRow[]
     }
     if (st.authError) return json(st.authError.status, { code: st.authError.code, message: 'nope' })
     if (headers.Authorization !== `Bearer ${st.token}`) return json(401, { code: 'CREDENTIAL_INVALID', message: 'bad token' })
+    if (st.keyExpired) {
+      if (path !== 'credential/rotate' || !st.renewAllowed) return json(401, { code: 'CREDENTIAL_EXPIRED', message: 'key expired' })
+      st.keyExpired = false
+      st.renewAllowed = false
+    }
     const q = url.searchParams
     switch (path) {
       case 'config':
