@@ -96,8 +96,21 @@ export default function DeviceShow({ device: d, assignments, history, credential
                         <Button variant="outline" onClick={() => router.post(`/devices/${d.id}/force-sync`, {}, { preserveScroll: true })}>
                             Force re-sync
                         </Button>
-                        <Button variant="outline" onClick={() => router.post(`/devices/${d.id}/rotate`, {}, { preserveScroll: true })}>
-                            Renew key
+                        <Button
+                            variant="outline"
+                            disabled={d.flags.includes('key_expired')}
+                            title="The phone swaps its key for a new one when it next connects"
+                            onClick={() => router.post(`/devices/${d.id}/rotate`, {}, { preserveScroll: true })}
+                        >
+                            Rotate key
+                        </Button>
+                        <Button
+                            variant="outline"
+                            disabled={!d.flags.includes('key_expired')}
+                            title="Only for a phone whose key has expired: it gets a new key when it next connects, no new pairing code needed"
+                            onClick={() => router.post(`/devices/${d.id}/renew`, {}, { preserveScroll: true })}
+                        >
+                            Renew expired key
                         </Button>
                         {d.status === 'active' && (
                             <Button variant="outline" onClick={() => setStatus('suspended')}>

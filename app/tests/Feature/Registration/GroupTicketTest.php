@@ -3,12 +3,39 @@
 use App\Actions\Registration\ManageRegistration;
 use App\Actions\Tickets\TicketService;
 use App\Actions\Tickets\TicketTransfers;
+use App\Jobs\DeliverTicketCredential;
 use App\Models\CheckinEvent;
 use App\Models\CredentialDelivery;
 use App\Models\Registration;
 use App\Models\TicketAdmission;
+use App\Services\Messaging\SmsGateway;
+use App\Support\PhoneNumber;
 use Tests\Support\FakePhone;
 use Tests\Support\Scenario;
+
+/** Captures the numbers texted (queue runs synchronously in tests). */
+function fakeSms(): ArrayObject
+{
+    $sent = new ArrayObject;
+    app()->bind(SmsGateway::class, fn () => new class($sent) implements SmsGateway
+    {
+        public function __construct(private ArrayObject $sent) {}
+
+        public function send(string $to, string $message): string
+        {
+            $this->sent[] = $to;
+
+            return 'fake';
+        }
+
+        public function name(): string
+        {
+            return 'fake';
+        }
+    });
+
+    return $sent;
+}
 
 function registerGroup(Scenario $s): Registration
 {
@@ -88,26 +115,51 @@ it('sends nobody a member-only QR when tickets are moved, and resends the group 
     expect($newSince($before)->pluck('ticket.attendee_id')->unique()->values()->all())->toBe([$reg->leader_attendee_id]);
 
     // a member asking for a resend gets the group's QR (the leader's ticket), at the member's own number
+    $texted = fakeSms();
     $before = CredentialDelivery::pluck('id')->all();
     $this->post("/e/{$s->event->slug}/resend", ['contact' => '09170001111'])->assertSessionHas('success');
     $sent = $newSince($before);
     expect($sent)->toHaveCount(1)
         ->and($sent->first()->ticket->attendee_id)->toBe($reg->leader_attendee_id)
-        ->and($sent->first()->destination_masked)->toBe('0917***1111');
+        ->and($sent->first()->destination_masked)->toBe('0917***1111')
+        ->and($sent->first()->fresh()->status)->toBe('sent')
+        ->and(collect($texted)->map(fn ($n) => PhoneNumber::normalize($n))->all())->toBe([PhoneNumber::normalize('09170001111')]); // really to the member
 });
 
-it('passes the group ticket to the next member when the leader\'s ticket is cancelled', function () {
+it('passes the group ticket to the next member who can be reached when the leader\'s ticket is cancelled', function () {
     $s = Scenario::make();
-    $reg = registerGroup($s);
+    $reg = registerGroup($s); // Ana (leader, phone+email), Ben and Cara (no contact)
+    $cara = $reg->attendees()->where('first_name', 'Cara')->first();
+    $cara->update(['phone' => '09170002222']);
     $leaderTicket = $reg->tickets()->where('tickets.attendee_id', $reg->leader_attendee_id)->first();
 
-    app(TicketService::class)->changeStatus($leaderTicket, 'cancelled', 'cannot come');
-    $reg->refresh();
-    expect($reg->leader_attendee_id)->not->toBe($leaderTicket->attendee_id)
-        ->and($reg->tickets()->where('tickets.attendee_id', $reg->leader_attendee_id)->value('tickets.status'))->toBe('active');
+    $this->actingAs(Scenario::admin())->post("/events/{$s->event->id}/tickets/{$leaderTicket->id}/status", ['status' => 'cancelled', 'reason' => 'cannot come'])
+        ->assertSessionHas('success', fn ($m) => str_contains($m, 'The group ticket now belongs to Cara Reyes') && str_contains($m, '0917***2222'));
+    expect($reg->fresh()->leader_attendee_id)->toBe($cara->id);
+
+    // her ticket cancelled before the delayed send goes out: nothing is texted to her
+    $texted = fakeSms();
+    $caraTicket = $reg->tickets()->where('tickets.attendee_id', $cara->id)->first();
+    app(TicketService::class)->changeStatus($caraTicket, 'cancelled', 'cannot come either');
+    $pending = CredentialDelivery::where('ticket_id', $caraTicket->id)->first();
+    $pending->update(['status' => 'queued', 'sent_at' => null]); // tests run jobs at once; in production it waits 2 minutes
+    (new DeliverTicketCredential($pending->id))->handle(app(SmsGateway::class));
+    expect($pending->fresh()->status)->toBe('skipped')->and(count($texted))->toBe(0);
 
     // cancelling the whole registration hands nothing on
     $deliveries = CredentialDelivery::count();
     app(ManageRegistration::class)->cancel($reg->fresh(), 'event changed');
     expect(CredentialDelivery::count())->toBe($deliveries);
+});
+
+it('says honestly what happened when a group member\'s ticket is moved or reissued', function () {
+    $s = Scenario::make();
+    $reg = registerGroup($s);
+    $ben = $reg->tickets()->whereHas('attendee', fn ($q) => $q->where('first_name', 'Ben'))->first();
+    $this->actingAs(Scenario::admin());
+
+    $this->post("/events/{$s->event->id}/tickets/{$ben->id}/move", ['seat_group_id' => $s->ub->id, 'reason' => 'family request'])
+        ->assertSessionHas('success', fn ($m) => str_contains($m, 'the group ticket stays the same'));
+    $this->post("/events/{$s->event->id}/tickets/{$ben->id}/reissue", ['reason' => 'forwarded'])
+        ->assertSessionHas('success', fn ($m) => str_contains($m, 'no phone or email to send it to'));
 });

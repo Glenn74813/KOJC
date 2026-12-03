@@ -319,11 +319,27 @@ describe('group tickets', () => {
     for (const n of [1, 2, 3]) await rt.submit({ ticketId: tid(n) }, 'group_list')
 
     rt.getState().config!.device.gate_id = GX // the phone now stands at the exit
-    const exit = await rt.groupExit(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'))
+    const exit = await rt.groupExit(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'), 'camera_qr')
     expect(exit?.decision.resultCode).toBe(ResultCode.EXIT_OK)
-    expect(exit?.decision.message).toContain('3 of 3')
+    expect(exit?.decision.message).toContain('3 people')
     const states = await Promise.all([1, 2, 3].map((n) => rt.db.admissions.get(tid(n))))
     expect(states.map((a) => a?.state)).toEqual(['outside', 'outside', 'outside'])
+  })
+
+  it('lets one member out alone when looked up, and never exits members who did not come in', async () => {
+    const { rt } = await enrolledRuntime('group-exit-one', [member(1, true), member(2), member(3)])
+    for (const n of [1, 2]) await rt.submit({ ticketId: tid(n) }, 'group_list') // member 3 never came
+    rt.getState().config!.device.gate_id = GX
+
+    // a member looked up by name: only that person leaves
+    expect(await rt.groupExit(await rt.check({ ticketId: tid(2) }, 'manual_lookup'), 'manual_lookup')).toBeNull()
+    await rt.submit({ ticketId: tid(2) }, 'manual_lookup')
+    expect((await rt.db.admissions.get(tid(1)))?.state).toBe('inside')
+
+    // the group QR: the holder (still inside) leaves; member 3, never admitted, is not recorded
+    const exit = await rt.groupExit(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'), 'camera_qr')
+    expect(exit?.decision.message).toContain('1 person')
+    expect(await rt.db.admissions.get(tid(3))).toBeUndefined()
   })
 
   it('keeps the normal result for individuals and for a group that is fully inside', async () => {

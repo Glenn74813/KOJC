@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Mail\TicketMail;
+use App\Models\Attendee;
 use App\Models\CredentialDelivery;
 use App\Models\Ticket;
 use App\Services\Messaging\SmsGateway;
@@ -35,7 +36,14 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
             return;
         }
         $ticket = $delivery->ticket;
-        $attendee = $ticket->attendee;
+        // Sent later than queued (a group ticket handed on): it may no longer apply, e.g. that ticket was cancelled too.
+        if ($ticket->status !== 'active') {
+            $delivery->update(['status' => 'skipped', 'last_error' => "Not sent: the ticket is {$ticket->status}."]);
+
+            return;
+        }
+        // The person it is for: usually the ticket's holder, or the group member who asked for the group's QR.
+        $attendee = $delivery->recipient_attendee_id ? (Attendee::find($delivery->recipient_attendee_id) ?? $ticket->attendee) : $ticket->attendee;
         $delivery->increment('attempts');
 
         try {
@@ -69,7 +77,7 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
      * Queues the ticket for delivery. A group gets one QR, the leader's: a member's own ticket is not sent unless
      * staff ask for exactly that ($includeGroupMembers).
      */
-    public static function queueFor(Ticket $ticket, ?array $channels = null, bool $includeGroupMembers = false): array
+    public static function queueFor(Ticket $ticket, ?array $channels = null, bool $includeGroupMembers = false, int $delaySeconds = 0): array
     {
         if (! $includeGroupMembers && self::isGroupMember($ticket)) {
             return [];
@@ -84,11 +92,13 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
             }
             $delivery = CredentialDelivery::create([
                 'ticket_id' => $ticket->id,
+                // the attendee given with the ticket, when that is not the ticket's own holder
+                'recipient_attendee_id' => $attendee->id !== $ticket->attendee_id ? $attendee->id : null,
                 'channel' => $channel,
                 'destination_masked' => $channel === 'sms' ? PhoneNumber::mask($destination) : self::maskEmail($destination),
                 'status' => 'queued',
             ]);
-            self::dispatch($delivery->id)->afterCommit();
+            self::dispatch($delivery->id)->afterCommit()->delay($delaySeconds ? now()->addSeconds($delaySeconds) : null);
             $created[] = $delivery;
         }
 

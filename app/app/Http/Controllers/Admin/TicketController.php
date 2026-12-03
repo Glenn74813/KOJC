@@ -29,18 +29,24 @@ class TicketController extends Controller
             'status' => ['required', Rule::in(['cancelled', 'refunded', 'voided', 'revoked', 'transferred'])],
             'reason' => ['required', 'string', 'max:500'],
         ]);
+        $tickets->lastHandOver = null;
         $tickets->changeStatus($ticket, $data['status'], $data['reason']);
+        $message = "Ticket {$ticket->short_code} is now {$data['status']}. Scanners receive this on their next sync.";
+        if ($h = $tickets->lastHandOver) {
+            $message .= " The group ticket now belongs to {$h['name']}"
+                .($h['sent_to'] ? " and will be sent to {$h['sent_to']} in 2 minutes." : ', who has no phone or email: print it from this registration (PDF).');
+        }
 
-        return back()->with('success', "Ticket {$ticket->short_code} is now {$data['status']}. Scanners receive this on their next sync.");
+        return back()->with('success', $message);
     }
 
     public function reissue(Request $request, Event $event, Ticket $ticket, TicketService $tickets)
     {
         $this->guard($request, $event, $ticket);
         $tickets->reissue($ticket, $request->input('reason', 'reissued by staff'));
-        DeliverTicketCredential::queueFor($ticket->load('attendee'));
+        $sent = DeliverTicketCredential::queueFor($ticket->load('attendee'), includeGroupMembers: true);
 
-        return back()->with('success', 'New QR issued and sent. The previous QR will be rejected.');
+        return back()->with('success', 'New QR issued'.($sent ? ' and sent' : ' (no phone or email to send it to: print it)').'. The previous QR will be rejected.');
     }
 
     public function resend(Request $request, Event $event, Ticket $ticket, AuditLogger $audit)
@@ -65,9 +71,11 @@ class TicketController extends Controller
         } catch (CapacityExceeded) {
             return back()->with('error', 'That zone is full.');
         }
-        DeliverTicketCredential::queueFor($ticket->load('attendee'));
+        $sent = DeliverTicketCredential::queueFor($ticket->load('attendee'));
 
-        return back()->with('success', 'Moved to the other zone; a new QR (and seat, if numbered) was issued and sent.');
+        return back()->with('success', 'Moved to the other zone with a new seat (if numbered). '.($sent
+            ? 'The new QR was sent.'
+            : (DeliverTicketCredential::isGroupMember($ticket) ? 'This person is in a group: the group ticket stays the same.' : 'No phone or email to send the new QR to: print it.')));
     }
 
     public function pdf(Request $request, Event $event, Ticket $ticket, TicketPdf $pdf, AuditLogger $audit)

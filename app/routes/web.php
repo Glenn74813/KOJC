@@ -115,6 +115,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('devices/{device}/assignment', [DeviceController::class, 'assign'])->name('devices.assign');
     Route::post('devices/{device}/force-sync', [DeviceController::class, 'forceSync'])->name('devices.force-sync');
     Route::post('devices/{device}/rotate', [DeviceController::class, 'rotate'])->name('devices.rotate');
+    Route::post('devices/{device}/renew', [DeviceController::class, 'renew'])->name('devices.renew');
 
     Route::get('imports/template.csv', [ImportController::class, 'template'])->name('imports.template');
 

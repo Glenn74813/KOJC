@@ -202,18 +202,31 @@ class DeviceManager
         $this->audit->log('device.force_sync_requested', $device, [], [], null, null, $device->id);
     }
 
-    /**
-     * "Renew key": the phone gets a new key the next time it connects, even when its key has already expired, so
-     * the same device keeps working without a new pairing code. A revoked or lost phone cannot renew.
-     */
+    /** "Rotate key": a working phone swaps its key for a new one the next time it connects. */
     public function requestRotation(ScannerDevice $device): void
+    {
+        $this->refuseIfGone($device);
+        $device->update(['rotation_requested_at' => now()]);
+        $this->audit->log('device.rotation_requested', $device, [], [], null, null, $device->id);
+    }
+
+    /**
+     * "Renew expired key": a phone whose key has expired may get a new one with its old key and signing key the
+     * next time it connects, so the same device keeps working without a new pairing code.
+     */
+    public function allowRenewal(ScannerDevice $device): void
+    {
+        $this->refuseIfGone($device);
+        $until = now()->addDays(config('ems.devices.renewal_window_days'));
+        $device->update(['rotation_requested_at' => now(), 'renewal_allowed_until' => $until]);
+        $this->audit->log('device.renewal_allowed', $device, [], ['renewal_allowed_until' => $until], null, null, $device->id);
+    }
+
+    private function refuseIfGone(ScannerDevice $device): void
     {
         if (in_array($device->status, ['revoked', 'lost'], true)) {
             throw new \InvalidArgumentException("This device is {$device->status}; pair it again with a new code instead.");
         }
-        $until = now()->addDays(config('ems.devices.renewal_window_days'));
-        $device->update(['rotation_requested_at' => now(), 'renewal_allowed_until' => $until]);
-        $this->audit->log('device.rotation_requested', $device, [], ['renewal_allowed_until' => $until], null, null, $device->id);
     }
 
     private function assignInternal(ScannerDevice $device, Event $event, ?EventGate $gate, ?string $staffUserId): ScannerDeviceAssignment

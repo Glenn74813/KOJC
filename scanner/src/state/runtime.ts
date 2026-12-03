@@ -366,20 +366,29 @@ export class ScannerRuntime {
    * (otherwise only the ticket holder would be outside and the rest could not re-enter). Returns the holder's
    * result with the count, or null when the ticket is not a group's.
    */
-  async groupExit(scanned: ValidationResult): Promise<ValidationResult | null> {
+  async groupExit(scanned: ValidationResult, method: InputMethod): Promise<ValidationResult | null> {
     const t = scanned.decision.ticket
-    if (!t?.groupId || scanned.decision.resultCode !== ResultCode.EXIT_OK) return null
+    // Only the group's own QR (the holder's ticket, scanned or typed) takes the whole group out. Looking one
+    // member up by name, or a member's own ticket, records that person's exit as usual.
+    if (!t?.groupId || !t.groupLeader || method === 'manual_lookup' || method === 'group_list') return null
+    if (scanned.decision.resultCode !== ResultCode.EXIT_OK) return null
     const tickets = await groupTickets(t.groupId, this.db)
     if (tickets.length < 2) return null
+    // Everyone of the group who is inside and still holds an active ticket leaves; the holder always does.
+    const leaving: LocalTicket[] = []
+    for (const ticket of tickets) {
+      const adm = await this.db.admissions.get(ticket.id)
+      if (ticket.id === t.id || (ticket.status === 'active' && adm?.state === 'inside')) leaving.push(ticket)
+    }
     let exited = 0
     let holder: ValidationResult | null = null
-    for (const ticket of tickets) {
+    for (const ticket of leaving) {
       const r = await this.submit({ ticketId: ticket.id }, 'group_list')
       if (r.decision.resultCode === ResultCode.EXIT_OK) exited++
       if (ticket.id === t.id) holder = r
     }
     const base = holder ?? scanned
-    return { ...base, decision: { ...base.decision, message: `Exit recorded for the group: ${exited} of ${tickets.length} people.` } }
+    return { ...base, decision: { ...base.decision, message: `Exit recorded for the group: ${exited} ${exited === 1 ? 'person' : 'people'}.` } }
   }
 
   /**

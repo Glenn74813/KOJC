@@ -149,6 +149,10 @@ class PublicRegistrationController extends Controller
         foreach ($query->with('registration', 'tickets')->limit(20)->get() as $attendee) {
             $registration = $attendee->registration;
             // Someone in a group gets the group's one QR (the leader's ticket), not a ticket of their own.
+            // Only for someone who still has a ticket themselves (a member taken off the group gets nothing).
+            if ($attendee->tickets->where('status', 'active')->isEmpty()) {
+                continue;
+            }
             $tickets = $registration?->type === 'group'
                 ? Ticket::where('attendee_id', $registration->leader_attendee_id)->where('status', 'active')->get()
                 : $attendee->tickets->where('status', 'active');

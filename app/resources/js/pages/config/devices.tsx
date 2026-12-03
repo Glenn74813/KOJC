@@ -6,7 +6,7 @@ import { Section, StatCard, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
 import { fmtDate, n, timeAgo, useTz } from '@/lib/ems';
 import { Link, router, useForm } from '@inertiajs/react';
-import { KeyRound } from 'lucide-react';
+import { KeyRound, RotateCw } from 'lucide-react';
 import { useState } from 'react';
 
 interface Device {
@@ -297,16 +297,38 @@ export default function Devices({
                                     }
                                 >
                                     {canManage && !['revoked', 'lost'].includes(d.status) && (
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            className="size-8"
-                                            title={`Renew key${d.key_expires_at ? ` (expires ${fmtDate(d.key_expires_at, tz)})` : ''}: the phone gets a new key when it next connects, even if it expired`}
-                                            aria-label="Renew key"
-                                            onClick={() => router.post(`/devices/${d.id}/rotate`, {}, { preserveScroll: true })}
-                                        >
-                                            <KeyRound className="size-4" />
-                                        </Button>
+                                        <>
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                className="size-8"
+                                                disabled={d.flags.includes('key_expired')}
+                                                title={
+                                                    d.flags.includes('key_expired')
+                                                        ? 'Rotate key: not possible, the key has expired (use Renew expired key)'
+                                                        : `Rotate key: the phone swaps its key for a new one when it next connects${d.key_expires_at ? ` (current key expires ${fmtDate(d.key_expires_at, tz)})` : ''}`
+                                                }
+                                                aria-label="Rotate key"
+                                                onClick={() => router.post(`/devices/${d.id}/rotate`, {}, { preserveScroll: true })}
+                                            >
+                                                <RotateCw className="size-4" />
+                                            </Button>
+                                            <Button
+                                                size="icon"
+                                                variant="ghost"
+                                                className={`size-8 ${d.flags.includes('key_expired') ? 'text-red-600' : ''}`}
+                                                disabled={!d.flags.includes('key_expired')}
+                                                title={
+                                                    d.flags.includes('key_expired')
+                                                        ? 'Renew expired key: the phone gets a new key when it next connects, no new pairing code needed'
+                                                        : 'Renew expired key: only needed once the key has expired'
+                                                }
+                                                aria-label="Renew expired key"
+                                                onClick={() => router.post(`/devices/${d.id}/renew`, {}, { preserveScroll: true })}
+                                            >
+                                                <KeyRound className="size-4" />
+                                            </Button>
+                                        </>
                                     )}
                                 </RowActions>
                             </td>

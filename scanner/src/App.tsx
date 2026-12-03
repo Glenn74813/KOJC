@@ -58,6 +58,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const [group, setGroup] = useState<GroupMember[] | null>(null)
   const groupOpen = useRef(false) // set at once (not after render), so no scan slips in while the list opens
   const groupDone = useRef(false) // the list shows its result: a new scan closes it and goes ahead
+  const [groupFinished, setGroupFinished] = useState(false) // same, for rendering: the camera runs again
   const busy = useRef(false)
   const stateRef = useRef(s)
   useLayoutEffect(() => {
@@ -67,6 +68,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const closeGroup = useCallback(() => {
     groupOpen.current = false
     groupDone.current = false
+    setGroupFinished(false)
     setGroup(null)
   }, [])
 
@@ -87,7 +89,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
         // A group's ticket opens the group list (ID check, then Proceed); nothing is recorded until then.
         // Individuals, and groups where nobody can enter, get the normal result.
         const scanned = await rt.check(input, method)
-        const exit = await rt.groupExit(scanned)
+        const exit = await rt.groupExit(scanned, method)
         if (exit) {
           playFeedback(exit.decision.resultCode, st.settings)
           setResult(exit)
@@ -134,7 +136,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   return (
     <>
       <main className="flex-1 overflow-y-auto pb-20" onPointerDown={unlockAudio}>
-        {tab === 'scan' && <ScanScreen router={router} paused={!!result || !!overrideFor || !!group} leaseExpired={leaseExpired} />}
+        {tab === 'scan' && <ScanScreen router={router} paused={!!result || !!overrideFor || (!!group && !groupFinished)} leaseExpired={leaseExpired} />}
         {tab === 'lookup' && (
           <LookupScreen
             onPick={(t: LocalTicket) => {
@@ -170,6 +172,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
             const admitted = results.filter((x) => x.result.decision.admitted).length
             playFeedback(admitted ? ResultCode.VALID : (results[0]?.result.decision.resultCode ?? ResultCode.DENIED_UNKNOWN), s.settings)
             groupDone.current = true
+            setGroupFinished(true)
             return results
           }}
         />

@@ -92,26 +92,40 @@ class TicketService
         });
     }
 
+    /** Set after changeStatus() passed a group's ticket on: who holds it now and whether it could be sent. */
+    public ?array $lastHandOver = null;
+
     /**
      * The leader's ticket of a group left (cancelled, revoked…) while others in the group still have tickets: the
-     * next of them becomes the leader and receives the group's QR, so the group can still get in.
+     * next of them becomes the leader and receives the group's QR, so the group can still get in. Someone who can be
+     * reached (phone or email) is preferred. The QR is sent after a short delay and only if that ticket is still
+     * active then, so cancelling a group's tickets one after another does not text each of them.
      */
     private function handOverGroupTicket(Ticket $ticket): void
     {
-        $registration = Registration::whereHas('attendees', fn ($q) => $q->whereKey($ticket->attendee_id))->first();
+        $registrationId = DB::table('attendees')->where('id', $ticket->attendee_id)->value('registration_id');
+        // Locked: two cancellations at once must not leave the group with a cancelled holder.
+        $registration = $registrationId ? Registration::whereKey($registrationId)->lockForUpdate()->first() : null;
         if (! $registration || $registration->type !== 'group' || $registration->status !== 'approved'
             || $registration->leader_attendee_id !== $ticket->attendee_id) {
             return;
         }
-        $next = Ticket::where('status', 'active')->whereHas('attendee', fn ($q) => $q->where('registration_id', $registration->id))
-            ->with('attendee')->orderBy('attendee_id')->first();
+        $next = Ticket::where('status', 'active')->where('attendee_id', '!=', $ticket->attendee_id)
+            ->whereHas('attendee', fn ($q) => $q->where('registration_id', $registration->id))
+            ->with('attendee')->get()
+            ->sortBy(fn (Ticket $t) => [$t->attendee->phone || $t->attendee->email ? 0 : 1, $t->attendee_id])
+            ->first();
         if (! $next) {
             return;
         }
         $registration->update(['leader_attendee_id' => $next->attendee_id]);
         $this->logChange($next, 'active', 'active', 'now holds the group ticket'); // phones learn the new holder
         $this->audit->log('registration.leader_changed', $registration, ['leader_attendee_id' => $ticket->attendee_id], ['leader_attendee_id' => $next->attendee_id]);
-        DeliverTicketCredential::queueFor($next);
+        $sent = DeliverTicketCredential::queueFor($next, delaySeconds: 120);
+        $this->lastHandOver = [
+            'name' => $next->attendee->fullName(),
+            'sent_to' => $sent ? $sent[0]->destination_masked : null,
+        ];
     }
 
     /** Reissue after a lost/forwarded QR: bumps credential_version so the old QR is rejected. */

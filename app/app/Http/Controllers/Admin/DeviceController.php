@@ -196,12 +196,29 @@ class DeviceController extends Controller
     public function rotate(ScannerDevice $device)
     {
         $this->authorize('update', $device);
+        $device->loadMissing('currentCredential');
+        if ($device->currentCredential?->expires_at?->isPast()) {
+            return back()->with('error', "The key of {$device->name} has already expired, so it cannot rotate. Use Renew expired key instead.");
+        }
         try {
             $this->devices->requestRotation($device);
         } catch (\InvalidArgumentException $e) {
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', "Key renewal allowed for {$device->name}: it gets a new key the next time it connects, even if its key has expired. No new pairing code needed.");
+        return back()->with('success', "Key rotation requested for {$device->name}: it swaps its key for a new one the next time it connects.");
+    }
+
+    public function renew(ScannerDevice $device)
+    {
+        $this->authorize('update', $device);
+        try {
+            $this->devices->allowRenewal($device);
+        } catch (\InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "{$device->name} may renew its expired key: it gets a new key the next time it connects (within "
+            .config('ems.devices.renewal_window_days').' days). No new pairing code needed.');
     }
 }
