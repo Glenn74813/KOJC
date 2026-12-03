@@ -1,5 +1,5 @@
 import PublicLayout from '@/components/ems/public-layout';
-import { Turnstile } from '@/components/ems/turnstile';
+import { HumanCheck } from '@/components/ems/turnstile';
 import InputError from '@/components/input-error';
 import { type SharedData } from '@/types';
 import { useForm, usePage } from '@inertiajs/react';
@@ -7,7 +7,7 @@ import { useState } from 'react';
 
 export default function Resend({ event, turnstile_site_key }: { event: { name: string; slug: string }; turnstile_site_key: string | null }) {
     const { flash } = usePage<SharedData>().props;
-    const f = useForm({ contact: '', turnstile: '' });
+    const f = useForm<{ contact: string; turnstile: string; human: boolean }>({ contact: '', turnstile: '', human: false });
     const [humanCheck, setHumanCheck] = useState(0);
     return (
         <PublicLayout title="Resend ticket">
@@ -32,14 +32,18 @@ export default function Resend({ event, turnstile_site_key }: { event: { name: s
                 </label>
                 <InputError message={f.errors.contact} />
                 {turnstile_site_key && (
-                    <div>
-                        <Turnstile siteKey={turnstile_site_key} resetKey={humanCheck} onToken={(t) => f.setData('turnstile', t)} />
-                        <InputError message={f.errors.turnstile} />
-                    </div>
+                    <HumanCheck
+                        siteKey={turnstile_site_key}
+                        ticked={f.data.human}
+                        onTick={(v) => f.setData('human', v)}
+                        onToken={(t) => f.setData('turnstile', t)}
+                        resetKey={humanCheck}
+                        errors={[f.errors.human, f.errors.turnstile]}
+                    />
                 )}
                 <button
                     className="bg-brand hover:bg-brand-dark rounded-xl px-4 py-2.5 font-semibold text-white disabled:opacity-50"
-                    disabled={f.processing || (!!turnstile_site_key && !f.data.turnstile)}
+                    disabled={f.processing || (!!turnstile_site_key && (!f.data.turnstile || !f.data.human))}
                 >
                     Resend
                 </button>

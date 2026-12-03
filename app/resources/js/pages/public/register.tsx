@@ -1,7 +1,7 @@
 import PublicLayout from '@/components/ems/public-layout';
 import { SeatAvailability, type ZoneAvailability } from '@/components/ems/seat-availability';
 import { SelfieInput } from '@/components/ems/selfie-input';
-import { Turnstile } from '@/components/ems/turnstile';
+import { HumanCheck } from '@/components/ems/turnstile';
 import InputError from '@/components/input-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fmtDate } from '@/lib/ems';
@@ -30,6 +30,7 @@ type RegForm = {
     consent: boolean;
     website: string;
     turnstile: string;
+    human: boolean;
     selfie: File | null;
 };
 interface Props {
@@ -65,6 +66,7 @@ export default function Register({ event, open, notice, form, fields, zones, wai
         consent: false,
         website: '',
         turnstile: '',
+        human: false,
         selfie: null,
     });
     // Turnstile tokens are single-use: a new check after every submit.
@@ -383,17 +385,21 @@ export default function Register({ event, open, notice, form, fields, zones, wai
                             </p>
                         )}
                         {turnstile_site_key && (
-                            <div>
-                                <Turnstile siteKey={turnstile_site_key} resetKey={humanCheck} onToken={(t) => f.setData('turnstile', t)} />
-                                <InputError message={errors.turnstile} />
-                            </div>
+                            <HumanCheck
+                                siteKey={turnstile_site_key}
+                                ticked={f.data.human}
+                                onTick={(v) => f.setData('human', v)}
+                                onToken={(t) => f.setData('turnstile', t)}
+                                resetKey={humanCheck}
+                                errors={[errors.human, errors.turnstile]}
+                            />
                         )}
                         <button
                             className="bg-brand hover:bg-brand-dark w-full rounded-xl px-4 py-3 text-lg font-semibold text-white disabled:opacity-50"
                             disabled={
                                 f.processing ||
                                 !f.data.seat_group_id ||
-                                (!!turnstile_site_key && !f.data.turnstile) ||
+                                (!!turnstile_site_key && (!f.data.turnstile || !f.data.human)) ||
                                 (form.selfie_required && !f.data.selfie)
                             }
                         >
@@ -403,7 +409,9 @@ export default function Register({ event, open, notice, form, fields, zones, wai
                                   ? 'Choose a zone first'
                                   : form.selfie_required && !f.data.selfie
                                     ? 'Take a selfie first'
-                                    : 'Register'}
+                                    : turnstile_site_key && !f.data.human
+                                      ? 'Tick "I\'m not a robot" first'
+                                      : 'Register'}
                         </button>
                     </form>
                 </DialogContent>

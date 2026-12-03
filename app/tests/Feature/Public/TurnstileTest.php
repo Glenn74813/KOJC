@@ -24,7 +24,7 @@ it('refuses registration without a passed human check', function () use ($person
     $s = Scenario::make();
 
     $this->post("/e/{$s->event->slug}", ['leader' => $person, 'consent' => true])
-        ->assertSessionHasErrors(['turnstile' => 'Please complete the "Verify you are human" check.']);
+        ->assertSessionHasErrors(['turnstile' => 'Please complete the "Verify you are human" check.', 'human']);
     $this->post("/e/{$s->event->slug}", ['leader' => $person, 'consent' => true, 'turnstile' => 'bot-token'])
         ->assertSessionHasErrors('turnstile');
     expect(Registration::count())->toBe(0);
@@ -34,7 +34,7 @@ it('registers when Cloudflare confirms the token', function () use ($person) {
     Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => true])]);
     $s = Scenario::make();
 
-    $this->post("/e/{$s->event->slug}", ['leader' => $person, 'consent' => true, 'turnstile' => 'good-token'])->assertSessionHasNoErrors();
+    $this->post("/e/{$s->event->slug}", ['leader' => $person, 'consent' => true, 'turnstile' => 'good-token', 'human' => true])->assertSessionHasNoErrors();
     expect(Registration::count())->toBe(1);
     Http::assertSent(fn (HttpRequest $r) => $r['secret'] === 'secret-key' && $r['response'] === 'good-token');
 });
@@ -52,5 +52,14 @@ it('protects ticket re-sends too', function () {
     $s = Scenario::make();
 
     $this->post("/e/{$s->event->slug}/resend", ['contact' => '09171234567'])->assertSessionHasErrors('turnstile');
-    $this->post("/e/{$s->event->slug}/resend", ['contact' => '09171234567', 'turnstile' => 'good-token'])->assertSessionHas('success');
+    $this->post("/e/{$s->event->slug}/resend", ['contact' => '09171234567', 'turnstile' => 'good-token', 'human' => true])->assertSessionHas('success');
+});
+
+it('requires the "I\'m not a robot" tick even when Cloudflare passes the check silently', function () use ($person) {
+    Http::fake(['challenges.cloudflare.com/*' => Http::response(['success' => true])]);
+    $s = Scenario::make();
+
+    $this->post("/e/{$s->event->slug}", ['leader' => $person, 'consent' => true, 'turnstile' => 'good-token'])
+        ->assertSessionHasErrors(['human' => 'Tick "I\'m not a robot" to continue.']);
+    expect(Registration::count())->toBe(0);
 });

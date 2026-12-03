@@ -15,6 +15,9 @@ final class Turnstile
 {
     public const FIELD = 'turnstile';
 
+    /** The "I'm not a robot" tick box shown with the check: people must tick it themselves (Turnstile often passes silently). */
+    public const TICK = 'human';
+
     private const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
     public static function enabled(): bool
@@ -35,16 +38,22 @@ final class Turnstile
             return [];
         }
 
-        return [self::FIELD => ['required', 'string', 'max:2048', function (string $attr, mixed $token, Closure $fail) {
-            if (! self::verify((string) $token)) {
-                $fail('We could not confirm you are human. Please complete the check again.');
-            }
-        }]];
+        return [
+            self::TICK => ['accepted'],
+            self::FIELD => ['required', 'string', 'max:2048', function (string $attr, mixed $token, Closure $fail) {
+                if (! self::verify((string) $token)) {
+                    $fail('We could not confirm you are human. Please complete the check again.');
+                }
+            }],
+        ];
     }
 
     public static function messages(): array
     {
-        return [self::FIELD.'.required' => 'Please complete the "Verify you are human" check.'];
+        return [
+            self::FIELD.'.required' => 'Please complete the "Verify you are human" check.',
+            self::TICK.'.accepted' => 'Tick "I\'m not a robot" to continue.',
+        ];
     }
 
     public static function verify(string $token): bool

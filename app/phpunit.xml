@@ -36,6 +36,9 @@
         <env name="EMS_BLIND_INDEX_KEY" value="test-blind-index-key-0123456789abcdef"/>
         <env name="EMS_SYNC_SECRET" value="test-sync-secret"/>
         <env name="SMS_DRIVER" value="log"/>
+        <!-- the human check is off in tests unless a test turns it on (tests/Feature/Public/TurnstileTest.php) -->
+        <env name="TURNSTILE_SITE_KEY" value="" force="true"/>
+        <env name="TURNSTILE_SECRET_KEY" value="" force="true"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
     </php>
 </phpunit>
