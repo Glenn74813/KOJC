@@ -48,7 +48,7 @@ class DeliverTicketCredential implements ShouldQueue, ShouldQueueAfterCommit
 
         try {
             if ($delivery->channel === 'sms') {
-                $url = URL::signedRoute('tickets.public', ['ticket' => $ticket->id]);
+                $url = URL::signedRoute('tickets.public', ['ticket' => $ticket->id, 'v' => $ticket->credential_version]);
                 $message = strtr((string) config('ems.sms.ticket_template'), [
                     '{name}' => $attendee->first_name, '{event}' => $ticket->event->name, '{code}' => $ticket->short_code, '{url}' => $url,
                 ]);

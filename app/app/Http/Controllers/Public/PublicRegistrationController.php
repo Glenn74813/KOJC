@@ -116,7 +116,7 @@ class PublicRegistrationController extends Controller
             'tickets' => $reg->status === 'approved'
                 ? $tickets->map(fn ($t) => [
                     'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
-                    'url' => URL::signedRoute('tickets.public', ['ticket' => $t->id]),
+                    'url' => URL::signedRoute('tickets.public', ['ticket' => $t->id, 'v' => $t->credential_version]),
                     'gate' => $t->assignedGate ? $t->assignedGate->gate_code.' – '.$t->assignedGate->name : null,
                     'seat' => $t->seat_label,
                     'sent_to' => $t->deliveries()->latest()->first(['channel', 'destination_masked'])?->only(['channel', 'destination_masked']),
@@ -170,8 +170,13 @@ class PublicRegistrationController extends Controller
     }
 
     /** Signed link sent by SMS/email: shows the QR. */
-    public function ticket(Ticket $ticket)
+    public function ticket(Request $request, Ticket $ticket)
     {
+        // Links carry the QR version they were sent with (links from before this have none). A reissued ticket has a
+        // new QR: an older link must not keep showing the old one.
+        if ($request->has('v') && (int) $request->query('v') !== (int) $ticket->credential_version) {
+            return response()->view('public.ticket-replaced', ['ticket' => $ticket->load('event')], 410)->header('X-Robots-Tag', 'noindex');
+        }
         $ticket->load('attendee.registration', 'event', 'seatGroup', 'assignedGate');
         $registration = $ticket->attendee?->registration;
         // The leader's ticket of a group admits the whole group: list who it is for.

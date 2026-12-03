@@ -3,6 +3,6 @@
   "private": true,
   "description": "Wrangler for the online demo (cloudflare/README.md)",
   "devDependencies": {
-    "wrangler": "4.50.0"
+    "wrangler": "4.170.0"
   }
 }

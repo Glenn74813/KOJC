@@ -67,6 +67,8 @@ Forge/Ploi install and manage nginx, PHP, MySQL, Redis, SSL, queues and the sche
 - `APP_DEBUG=false`. Rotate the seeded admin password; enable 2FA for Forge/Ploi.
 - Public endpoints are rate-limited: registration 300/min per IP (shared church or mobile networks) and 5/min per
   mobile number, resend 60/min per IP and 3/min per contact, enrollment 10/min per IP (`EMS_LIMIT_*` to change).
+- `CORS_ALLOWED_ORIGINS`: the scanner site's address, so only it may call the device API from a browser.
+- Device API limits: 600/min per phone key and 6,000/min per IP (`EMS_LIMIT_DEVICE_API_PER_KEY` / `_PER_IP`).
 - Bots: set the Turnstile keys (above). Registration and resend then need a passed Cloudflare check; if Cloudflare
   cannot be reached the form refuses rather than letting bots through.
 - Only `Super Admin`/`Event Admin` get `attendees.export`; every export is audited.

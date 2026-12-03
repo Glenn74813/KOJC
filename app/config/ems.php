@@ -45,6 +45,8 @@ return [
         'registration_per_phone' => (int) env('EMS_LIMIT_REGISTRATION_PER_PHONE', 5),  // per minute, leader's mobile
         'resend_per_ip' => (int) env('EMS_LIMIT_RESEND_PER_IP', 60),                   // per minute
         'resend_per_contact' => (int) env('EMS_LIMIT_RESEND_PER_CONTACT', 3),          // per minute, phone or email
+        'device_api_per_key' => (int) env('EMS_LIMIT_DEVICE_API_PER_KEY', 600),        // per minute, per phone
+        'device_api_per_ip' => (int) env('EMS_LIMIT_DEVICE_API_PER_IP', 6000),         // per minute: all phones behind one venue Wi-Fi
     ],
 
     'sms' => [

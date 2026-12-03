@@ -29,8 +29,14 @@ class SecurityHeaders
                 $response->headers->set($name, $value);
             }
         }
-        if ($request->isSecure() && app()->isProduction()) {
+        // Every HTTPS deployment (production, the staging demo); not local development or tests.
+        if ($request->isSecure() && ! app()->environment('local', 'testing')) {
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000');
+        }
+        // PHP adds "X-Powered-By: PHP/x.y" when expose_php is on (the dev server): do not advertise the version.
+        $response->headers->remove('X-Powered-By');
+        if (function_exists('header_remove') && ! headers_sent()) {
+            header_remove('X-Powered-By');
         }
 
         return $response;

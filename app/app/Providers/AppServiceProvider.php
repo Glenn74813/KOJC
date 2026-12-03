@@ -67,15 +67,21 @@ class AppServiceProvider extends ServiceProvider
         // Public pages: generous per IP (shared mobile networks / Wi-Fi), strict per mobile number or contact.
         RateLimiter::for('public-registration', fn (Request $r) => array_filter([
             Limit::perMinute(config('ems.limits.registration_per_ip'))->by('reg-ip:'.$r->ip()),
-            ($phone = PhoneNumber::normalize((string) $r->input('leader.phone')))
+            // These run before validation: a list or object where text belongs is simply not a phone number.
+            ($phone = is_string($r->input('leader.phone')) ? PhoneNumber::normalize($r->input('leader.phone')) : null)
                 ? Limit::perMinute(config('ems.limits.registration_per_phone'))->by('reg-phone:'.hash('sha256', $phone)) : null,
         ]));
         RateLimiter::for('ticket-resend', fn (Request $r) => array_filter([
             Limit::perMinute(config('ems.limits.resend_per_ip'))->by('resend-ip:'.$r->ip()),
-            ($contact = strtolower(trim((string) $r->input('contact'))))
+            ($contact = is_string($r->input('contact')) ? strtolower(trim($r->input('contact'))) : '')
                 ? Limit::perMinute(config('ems.limits.resend_per_contact'))->by('resend-contact:'.hash('sha256', $contact)) : null,
         ]));
         RateLimiter::for('device-enroll', fn (Request $r) => Limit::perMinute(10)->by($r->ip()));
-        RateLimiter::for('device-api', fn (Request $r) => Limit::perMinute(600)->by($r->header('X-Device-Id') ?: $r->ip()));
+        // Per device credential (the bearer token, hashed), not a header the client chooses; plus a per-IP backstop so
+        // sending made-up tokens does not escape the limit.
+        RateLimiter::for('device-api', fn (Request $r) => array_filter([
+            $r->bearerToken() ? Limit::perMinute(config('ems.limits.device_api_per_key'))->by('dev-key:'.hash('sha256', $r->bearerToken())) : null,
+            Limit::perMinute(config('ems.limits.device_api_per_ip'))->by('dev-ip:'.$r->ip()),
+        ]));
     }
 }

@@ -31,7 +31,8 @@ class PublicRegistrationRequest extends FormRequest
     {
         $form = $this->form();
         $phone = function (string $attr, mixed $value, Closure $fail) {
-            if ($value && ! PhoneNumber::isValid($value)) {
+            // 'string' fails separately for a list; only text is checked as a number
+            if ($value && is_string($value) && ! PhoneNumber::isValid($value)) {
                 $fail('Enter a valid Philippine mobile number, e.g. 09171234567.');
             }
         };
