@@ -49,4 +49,5 @@ export const RESULT_LABELS: Record<ResultCode, string> = {
   DENIED_NO_GATE: 'DENIED — NO GATE ASSIGNED',
 }
 
-export type InputMethod = 'camera_qr' | 'camera_code128' | 'hid' | 'manual_lookup'
+/** group_list = admitted from the group list shown after scanning a group's ticket */
+export type InputMethod = 'camera_qr' | 'camera_code128' | 'hid' | 'manual_lookup' | 'group_list'

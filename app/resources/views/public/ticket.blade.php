@@ -23,9 +23,23 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #0800b5; color
   @else
     <div class="qr">{!! $qrSvg !!}</div>
   @endif
-  <div class="value" style="margin-top:6px">{{ $ticket->attendee->first_name }} {{ $ticket->attendee->last_name }}</div>
-  <div class="label">Zone</div><div class="value">{{ $ticket->seatGroup->name }}</div>
-  <div class="label">Seat</div><div class="value">{{ $ticket->seat_label ?? 'Free seating' }}</div>
+  @if ($group)
+    <div class="value" style="margin-top:6px">Group ticket – admits {{ $group->count() }} {{ $group->count() === 1 ? 'person' : 'people' }}</div>
+    <div class="label">Zone</div><div class="value">{{ $ticket->seatGroup->name }}</div>
+    <table style="width:100%; margin-top:8px; border-collapse:collapse; text-align:left; font-size:14px">
+      @foreach ($group as $member)
+        <tr style="border-top:1px solid #e2e8f0">
+          <td style="padding:4px 0">{{ $member->attendee->first_name }} {{ $member->attendee->last_name }}{{ $member->attendee_id === $ticket->attendee_id ? ' (leader)' : '' }}</td>
+          <td style="padding:4px 0; text-align:right; font-weight:600">{{ $member->seat_label ?? '' }}</td>
+        </tr>
+      @endforeach
+    </table>
+    <p class="tip">Everyone in the group enters together with this one QR. Bring a valid ID for each person.</p>
+  @else
+    <div class="value" style="margin-top:6px">{{ $ticket->attendee->first_name }} {{ $ticket->attendee->last_name }}</div>
+    <div class="label">Zone</div><div class="value">{{ $ticket->seatGroup->name }}</div>
+    <div class="label">Seat</div><div class="value">{{ $ticket->seat_label ?? 'Free seating' }}</div>
+  @endif
   @if ($ticket->assignedGate)<div class="label">Enter at</div><div class="value">{{ $ticket->assignedGate->gate_code }} – {{ $ticket->assignedGate->name }}</div>@endif
   @if ($ticket->status === 'active')<img class="bar" src="{{ $barcode }}" alt="Barcode {{ $ticket->short_code }}">@endif
   <div class="label">Ticket code</div><div style="font-family: monospace; font-size: 18px">{{ $ticket->short_code }}</div>

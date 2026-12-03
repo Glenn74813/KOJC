@@ -20,6 +20,8 @@ export function rowToTicket(r: TicketWireRow, gen: number): LocalTicket {
   if (r[1]) t.shortCode = r[1].toUpperCase()
   if (r[8]) t.phoneHash = r[8]
   if (r[10]) t.seat = r[10]
+  if (r[11]) t.groupId = r[11]
+  if (r[12]) t.groupLeader = true
   return t
 }
 
@@ -38,6 +40,12 @@ export async function putTickets(rows: LocalTicket[], database: ScannerDB = db):
       })
     }
   }
+}
+
+/** Everyone in a group, leader first. */
+export async function groupTickets(groupId: string, database: ScannerDB = db): Promise<LocalTicket[]> {
+  const rows = await database.tickets.where('groupId').equals(groupId).toArray()
+  return rows.sort((a, b) => Number(!!b.groupLeader) - Number(!!a.groupLeader) || a.name.localeCompare(b.name))
 }
 
 export async function searchTicketsByName(q: string, limit = 50, database: ScannerDB = db): Promise<LocalTicket[]> {

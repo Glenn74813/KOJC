@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { InputMethod } from './core/resultCodes'
+import { ResultCode, type InputMethod } from './core/resultCodes'
 import type { CheckinEvent, LocalTicket } from './core/types'
 import type { ValidationInput, ValidationResult } from './core/validate'
 import { playFeedback, unlockAudio } from './input/feedback'
 import { createHidListener } from './input/hid'
 import { createInputRouter } from './input/router'
-import { getRuntime, type ScannerRuntime } from './state/runtime'
+import { getRuntime, type GroupMember, type ScannerRuntime } from './state/runtime'
 import { EnrollScreen } from './ui/EnrollScreen'
+import { GroupCheck } from './ui/GroupCheck'
 import { LookupScreen } from './ui/LookupScreen'
 import { OverrideModal } from './ui/OverrideModal'
 import { ResultOverlay } from './ui/ResultOverlay'
@@ -54,6 +55,11 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const [tab, setTab] = useState<Tab>('scan')
   const [result, setResult] = useState<ValidationResult | null>(null)
   const [overrideFor, setOverrideFor] = useState<ValidationResult | null>(null)
+  const [group, setGroup] = useState<GroupMember[] | null>(null)
+  const groupOpen = useRef(false)
+  useLayoutEffect(() => {
+    groupOpen.current = group !== null
+  })
   const busy = useRef(false)
   const stateRef = useRef(s)
   useLayoutEffect(() => {
@@ -63,9 +69,16 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   const submit = useCallback(
     async (input: ValidationInput, method: InputMethod) => {
       const st = stateRef.current
-      if (busy.current || st.suspended) return
+      if (busy.current || st.suspended || groupOpen.current) return // a group list waits for Proceed/Cancel
       busy.current = true
       try {
+        // A group's ticket opens the group list (ID check, then Proceed); nothing is recorded until then.
+        // Individuals, and groups where nobody can enter, get the normal result.
+        const members = await rt.groupCheck(await rt.check(input, method))
+        if (members) {
+          setGroup(members)
+          return
+        }
         const r = await rt.submit(input, method)
         playFeedback(r.decision.resultCode, st.settings)
         setResult(r)
@@ -100,7 +113,7 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
   return (
     <>
       <main className="flex-1 overflow-y-auto pb-20" onPointerDown={unlockAudio}>
-        {tab === 'scan' && <ScanScreen router={router} paused={!!result || !!overrideFor} leaseExpired={leaseExpired} />}
+        {tab === 'scan' && <ScanScreen router={router} paused={!!result || !!overrideFor || !!group} leaseExpired={leaseExpired} />}
         {tab === 'lookup' && (
           <LookupScreen
             onPick={(t: LocalTicket) => {
@@ -120,6 +133,23 @@ function Enrolled({ rt }: { rt: ScannerRuntime }) {
           </button>
         ))}
       </nav>
+      {group && (
+        <GroupCheck
+          members={group}
+          onCancel={() => setGroup(null)}
+          onProceed={async (ids) => {
+            let admitted = 0
+            let last: ResultCode | null = null
+            for (const id of ids) {
+              const r = await rt.submit({ ticketId: id }, 'group_list')
+              last = r.decision.resultCode
+              if (r.decision.admitted) admitted++
+            }
+            if (last) playFeedback(admitted ? ResultCode.VALID : last, s.settings)
+            return admitted
+          }}
+        />
+      )}
       {result && !overrideFor && (
         <ResultOverlay
           result={result}

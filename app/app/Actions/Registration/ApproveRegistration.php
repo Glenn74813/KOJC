@@ -76,7 +76,12 @@ class ApproveRegistration
         }
 
         $this->audit->log('registration.approved', $registration, [], ['tickets' => count($issued)]);
+        // A group gets one ticket: the leader's QR admits everyone (the scanner lists the group for an ID check).
+        // Every member still has a ticket of their own inside the system (seat, capacity, who is inside).
         foreach ($issued as $ticket) {
+            if ($registration->type === 'group' && $ticket->attendee_id !== $registration->leader_attendee_id) {
+                continue;
+            }
             DeliverTicketCredential::queueFor($ticket->setRelation('attendee', $registration->attendees->firstWhere('id', $ticket->attendee_id)));
         }
 

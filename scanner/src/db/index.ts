@@ -46,6 +46,16 @@ export class ScannerDB extends Dexie {
       admissions: 'ticketId',
       deviceKey: 'id',
     })
+    // v3: tickets know their group. Phones updated from v2 download the ticket list again to learn the groups.
+    this.version(3)
+      .stores({
+        meta: 'key',
+        scanQueue: 'id, createdAt',
+        tickets: 'id, &shortCode, phoneHash, gen, groupId',
+        admissions: 'ticketId',
+        deviceKey: 'id',
+      })
+      .upgrade((tx) => tx.table('meta').put({ key: 'fullDownloadDone', value: false }))
   }
 }
 

@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Compact ticket rows for scanners. Each row is an array (not an object) to
  * keep 100k-ticket downloads small:
- *   [id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin, seat]
+ *   [id, short_code, seat_group_id, ticket_type_id, status, credential_version, name, masked_phone, phone_hash, is_walkin, seat,
+ *    group_id, group_leader]
  * seat = the seat label in a numbered zone ("GA-01234"), null for free seating.
+ * group_id = the registration, for group registrations only (one QR admits the group); group_leader = holds that QR.
  * Only the minimum personal data is included (name + masked phone + salted hash).
  */
 class TicketFeed
@@ -21,7 +23,7 @@ class TicketFeed
     /** Longest a transaction writing ticket changes is expected to stay open. */
     public const SETTLE_SECONDS = 120;
 
-    public const COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin', 'seat'];
+    public const COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin', 'seat', 'group_id', 'group_leader'];
 
     /** Full download, keyset-paginated by ticket id. */
     public function page(Event $event, ?string $after, int $limit): array
@@ -105,9 +107,11 @@ class TicketFeed
     {
         return DB::table('tickets as t')
             ->join('attendees as a', 'a.id', '=', 't.attendee_id')
+            ->leftJoin('registrations as r', 'r.id', '=', 'a.registration_id')
             ->where('t.event_id', $event->id)
             ->select('t.id', 't.short_code', 't.seat_group_id', 't.ticket_type_id', 't.status', 't.credential_version',
-                't.is_walkin', 't.seat_label', 'a.first_name', 'a.last_name', 'a.phone');
+                't.is_walkin', 't.seat_label', 'a.id as attendee_id', 'a.first_name', 'a.last_name', 'a.phone',
+                'r.id as registration_id', 'r.type as registration_type', 'r.leader_attendee_id');
     }
 
     private function row(Event $event, object $r): array
@@ -118,6 +122,8 @@ class TicketFeed
             $r->id, $r->short_code, $r->seat_group_id, $r->ticket_type_id, $r->status, (int) $r->credential_version,
             trim($r->first_name.' '.$r->last_name), PhoneNumber::mask($phone), BlindIndex::scannerPhoneHash($event->id, $phone),
             (bool) $r->is_walkin, $r->seat_label,
+            $r->registration_type === 'group' ? $r->registration_id : null,
+            $r->registration_type === 'group' && $r->attendee_id === $r->leader_attendee_id,
         ];
     }
 }

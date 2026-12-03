@@ -99,12 +99,22 @@ class PublicRegistrationController extends Controller
     {
         $reg = Registration::where('event_id', $event->id)->where('reference_code', $registration)->firstOrFail();
 
+        $tickets = $reg->status === 'approved'
+            ? $reg->tickets()->with('attendee:id,first_name,last_name', 'assignedGate:id,gate_code,name')->where('tickets.status', 'active')->get()
+            : collect();
+        // A group has one ticket (the leader's); it lists everyone it admits.
+        $group = $reg->type === 'group' ? $tickets : null;
+        if ($group) {
+            $tickets = $tickets->where('attendee_id', $reg->leader_attendee_id)->values();
+        }
+
         return Inertia::render('public/done', [
             'event' => $event->only(['name', 'slug', 'starts_at']),
             'reference' => $reg->reference_code,
             'status' => $reg->status,
+            'group' => $group?->map(fn ($t) => ['name' => $t->attendee->first_name.' '.$t->attendee->last_name, 'seat' => $t->seat_label])->values(),
             'tickets' => $reg->status === 'approved'
-                ? $reg->tickets()->with('attendee:id,first_name,last_name', 'assignedGate:id,gate_code,name')->get()->map(fn ($t) => [
+                ? $tickets->map(fn ($t) => [
                     'name' => $t->attendee->first_name.' '.$t->attendee->last_name,
                     'url' => URL::signedRoute('tickets.public', ['ticket' => $t->id]),
                     'gate' => $t->assignedGate ? $t->assignedGate->gate_code.' – '.$t->assignedGate->name : null,
@@ -147,10 +157,17 @@ class PublicRegistrationController extends Controller
     /** Signed link sent by SMS/email: shows the QR. */
     public function ticket(Ticket $ticket)
     {
-        $ticket->load('attendee', 'event', 'seatGroup', 'assignedGate');
+        $ticket->load('attendee.registration', 'event', 'seatGroup', 'assignedGate');
+        $registration = $ticket->attendee?->registration;
+        // The leader's ticket of a group admits the whole group: list who it is for.
+        $group = $registration?->type === 'group' && $registration->leader_attendee_id === $ticket->attendee_id
+            ? $registration->tickets()->with('attendee:id,first_name,last_name')->where('tickets.status', 'active')->get()
+                ->sortBy(fn ($t) => $t->attendee_id === $ticket->attendee_id ? 0 : 1)->values()
+            : null;
 
         return response()->view('public.ticket', [
             'ticket' => $ticket,
+            'group' => $group,
             'qrSvg' => QrImage::svg($ticket->qr_payload),
             // for barcode readers (HID) at the gate: the ticket code as Code 128
             'barcode' => QrImage::code128PngDataUri($ticket->short_code),

@@ -288,3 +288,38 @@ describe('supervisor PIN lockout', () => {
     expect((await getMeta<{ lockouts: number }>(META.pinLockout, { lockouts: 0 }, database)).lockouts).toBe(1)
   })
 })
+
+describe('group tickets', () => {
+  const member = (i: number, leader = false): TicketWireRow => [...wireRow(i), null, 'reg-group-1', leader] as unknown as TicketWireRow
+
+  it('shows the whole group for an ID check and admits only the people chosen', async () => {
+    const { rt } = await enrolledRuntime('group-check', [member(1, true), member(2), member(3), wireRow(4)])
+
+    const scanned = await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr')
+    const group = await rt.groupCheck(scanned)
+    expect(group?.map((m) => m.ticket.id)).toEqual([tid(1), tid(2), tid(3)]) // leader first
+    expect(group?.every((m) => m.result.decision.admitted)).toBe(true)
+    expect(await rt.db.scanQueue.count()).toBe(0) // nothing recorded before Proceed
+
+    // Proceed with two of the three (one has not arrived yet)
+    for (const id of [tid(1), tid(2)]) await rt.submit({ ticketId: id }, 'group_list')
+    expect((await rt.db.scanQueue.toArray()).map((q) => q.payload.input_method)).toEqual(['group_list', 'group_list'])
+
+    // Scanning the group ticket again: the latecomer can still enter, the others show as already inside.
+    const again = await rt.groupCheck(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'))
+    expect(again?.map((m) => [m.ticket.id, m.result.decision.resultCode])).toEqual([
+      [tid(1), ResultCode.DUPLICATE],
+      [tid(2), ResultCode.DUPLICATE],
+      [tid(3), ResultCode.VALID],
+    ])
+  })
+
+  it('keeps the normal result for individuals and for a group that is fully inside', async () => {
+    const { rt } = await enrolledRuntime('group-individual', [member(1, true), member(2), wireRow(4)])
+    expect(await rt.groupCheck(await rt.check(signQr({ ticketId: tid(4) }), 'camera_qr'))).toBeNull()
+
+    await rt.submit({ ticketId: tid(1) }, 'group_list')
+    await rt.submit({ ticketId: tid(2) }, 'group_list')
+    expect(await rt.groupCheck(await rt.check(signQr({ ticketId: tid(1) }), 'camera_qr'))).toBeNull() // → DUPLICATE as usual
+  })
+})

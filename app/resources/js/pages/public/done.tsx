@@ -4,6 +4,8 @@ interface Props {
     event: { name: string; slug: string; starts_at: string };
     reference: string;
     status: string;
+    /** group registrations: everyone the one group ticket admits */
+    group: { name: string; seat: string | null }[] | null;
     tickets: {
         name: string;
         url: string;
@@ -13,7 +15,7 @@ interface Props {
     }[];
 }
 
-export default function Done({ event, reference, status, tickets }: Props) {
+export default function Done({ event, reference, status, group, tickets }: Props) {
     const destinations = [...new Set(tickets.map((t) => t.sent_to?.destination_masked).filter(Boolean))];
 
     return (
@@ -40,13 +42,29 @@ export default function Done({ event, reference, status, tickets }: Props) {
                         {tickets.map((t) => (
                             <li key={t.url}>
                                 <a href={t.url} className="block rounded-lg border bg-white p-3 underline-offset-4 hover:underline">
-                                    <span className="font-medium">Ticket for {t.name} →</span>
+                                    <span className="font-medium">
+                                        {group ? `Group ticket (${group.length} people) →` : `Ticket for ${t.name} →`}
+                                    </span>
                                     {t.seat && <span className="block text-sm font-semibold">Seat {t.seat}</span>}
                                     {t.gate && <span className="block text-sm text-neutral-600">Enter at gate {t.gate}</span>}
                                 </a>
                             </li>
                         ))}
                     </ul>
+                    {group && (
+                        <div className="mt-4 rounded-lg border bg-white p-3">
+                            <p className="text-sm font-semibold">This one ticket admits your whole group:</p>
+                            <ul className="mt-2 divide-y text-sm">
+                                {group.map((m, i) => (
+                                    <li key={i} className="flex justify-between py-1">
+                                        <span>{m.name}</span>
+                                        {m.seat && <span className="font-semibold">Seat {m.seat}</span>}
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="mt-2 text-sm text-neutral-600">Arrive together and bring a valid ID for each person.</p>
+                        </div>
+                    )}
                 </>
             )}
             {status === 'waitlisted' && (

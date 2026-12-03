@@ -41,5 +41,6 @@ final class ResultCode
         self::DENIED_GATE_INACTIVE, self::DENIED_LEASE_EXPIRED, self::DENIED_NO_GATE,
     ];
 
-    public const INPUT_METHODS = ['camera_qr', 'camera_code128', 'hid', 'manual_lookup', 'kiosk'];
+    /** group_list = admitted from the group list shown after scanning a group's ticket */
+    public const INPUT_METHODS = ['camera_qr', 'camera_code128', 'hid', 'manual_lookup', 'kiosk', 'group_list'];
 }

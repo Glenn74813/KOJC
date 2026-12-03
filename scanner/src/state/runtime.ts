@@ -6,11 +6,12 @@
 import { sha256Hex } from '../core/encoding'
 import { newUlid } from '../core/ids'
 import { verifySupervisorPin } from '../core/pin'
-import type { InputMethod } from '../core/resultCodes'
-import type { CheckinEvent, ConfigBundle, ConfigPayload } from '../core/types'
+import { ResultCode, type InputMethod } from '../core/resultCodes'
+import type { CheckinEvent, ConfigBundle, ConfigPayload, LocalTicket } from '../core/types'
 import { buildOverrideEvent, nextAdmissionState, parseIso, validate, type ValidationInput, type ValidationLookups, type ValidationResult } from '../core/validate'
 import { verifyBundleSignature } from '../core/verify'
 import { db as defaultDb, getMeta, META, setMeta, wipeDevice, type ScannerDB } from '../db'
+import { groupTickets } from '../db/tickets'
 import { normalizeShortCode } from '../core/qr'
 import { ApiClient } from '../sync/api'
 import { getDeviceKey } from '../sync/deviceKey'
@@ -92,6 +93,12 @@ export function createLookups(database: ScannerDB): ValidationLookups {
     ticketByShortCode: (code) => database.tickets.where('shortCode').equals(normalizeShortCode(code)).first(),
     admissionState: (ticketId) => database.admissions.get(ticketId),
   }
+}
+
+/** One person of a scanned group, with the result admitting them now would give. */
+export interface GroupMember {
+  ticket: LocalTicket
+  result: ValidationResult
 }
 
 export class ScannerRuntime {
@@ -317,10 +324,17 @@ export class ScannerRuntime {
    * Validates locally, then durably records the attempt (queue + admission state).
    */
   async submit(input: ValidationInput, method: InputMethod): Promise<ValidationResult> {
+    const result = await this.check(input, method)
+    if (result.event) await this.record(result.event)
+    return result
+  }
+
+  /** Validates without recording anything (used to look at a group before the attendant admits it). */
+  async check(input: ValidationInput, method: InputMethod): Promise<ValidationResult> {
     const config = this.state.config
     if (!config || this.state.phase !== 'enrolled') throw new Error('Device is not enrolled')
     const now = this.now()
-    const result = await validate(input, method, {
+    return validate(input, method, {
       ...this.lookups,
       config,
       now,
@@ -328,8 +342,23 @@ export class ScannerRuntime {
       newId: () => newUlid(now),
       sha256Hex: (s) => sha256Hex(s),
     })
-    if (result.event) await this.record(result.event)
-    return result
+  }
+
+  /**
+   * A scanned group ticket: everyone in the group with what would happen if each were admitted now, or null when
+   * the ticket is not a group's (or nobody in it can be admitted, so the normal result is shown instead).
+   */
+  async groupCheck(scanned: ValidationResult): Promise<GroupMember[] | null> {
+    const t = scanned.decision.ticket
+    if (!t?.groupId) return null
+    if (!scanned.decision.admitted && scanned.decision.resultCode !== ResultCode.DUPLICATE) return null
+    const tickets = await groupTickets(t.groupId, this.db)
+    if (tickets.length < 2) return null
+    const members: GroupMember[] = []
+    for (const ticket of tickets) {
+      members.push({ ticket, result: await this.check({ ticketId: ticket.id }, 'group_list') })
+    }
+    return members.some((m) => m.result.decision.admitted) ? members : null
   }
 
   /**
