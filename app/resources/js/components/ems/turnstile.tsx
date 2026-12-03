@@ -74,8 +74,9 @@ export function Turnstile({ siteKey, onToken, resetKey = 0 }: { siteKey: string;
 }
 
 /**
- * The human check shown on the public forms: an "I'm not a robot" tick box people must tick themselves, with the
- * Turnstile check under it. Turnstile often passes without a click; the server requires both.
+ * The human check shown on the public forms: an "I'm not a robot" tick box. Ticking it starts the Cloudflare
+ * check under it (until then nothing runs, so "Success" never shows for an unticked box); unticking clears it.
+ * The server requires both the tick and a passed Cloudflare check.
  */
 export function HumanCheck({
     siteKey,
@@ -95,10 +96,18 @@ export function HumanCheck({
     return (
         <div className="space-y-2 rounded-xl border border-slate-300 bg-white p-3">
             <label className="flex cursor-pointer items-center gap-3 text-base font-medium select-none">
-                <input type="checkbox" className="size-6 accent-current" checked={ticked} onChange={(e) => onTick(e.target.checked)} />
+                <input
+                    type="checkbox"
+                    className="size-6 accent-current"
+                    checked={ticked}
+                    onChange={(e) => {
+                        onTick(e.target.checked);
+                        if (!e.target.checked) onToken('');
+                    }}
+                />
                 I&apos;m not a robot
             </label>
-            <Turnstile siteKey={siteKey} resetKey={resetKey} onToken={onToken} />
+            {ticked && <Turnstile siteKey={siteKey} resetKey={resetKey} onToken={onToken} />}
             {errors.filter(Boolean).map((e) => (
                 <p key={e} className="text-sm text-red-600">
                     {e}
