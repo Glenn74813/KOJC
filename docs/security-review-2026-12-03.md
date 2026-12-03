@@ -107,3 +107,20 @@ fixes available), then redeploy.
 Still open, by choice: **L1**. "This mobile number is already registered" tells someone that a number is registered.
 Hiding it would leave real attendees unsure whether they are registered. Their tickets are protected by signed links
 and resends go only to the registered contact. Revisit if number enumeration becomes a concern.
+
+## Re-test (2026-12-03, afternoon)
+
+Automatic checks added: `make check` (Pint, Larastan, all tests, types, lint, runtime audits), an optional pre-commit
+hook (`make hooks`), and the same steps in GitHub Actions. GitHub cannot run them at the moment: the account is locked
+over billing, so every run since the project started failed before starting.
+
+`MalformedInputTest` sends 485 wrong-type and oversized values to registration, resend, login, device enrollment,
+check-in upload and heartbeat. It found three more crashes, now fixed:
+- enrollment with `public_key` as a list;
+- a check-in with a list as the scan id;
+- a scan time the database cannot store (`true`, 1970). Impossible phone clock times are now replaced by the arrival
+  time, and the scan is kept, not dropped.
+
+Live re-test of the demo sites: 23 of 23 checks pass. They cover passcode bypasses, routing between the sites, the tunnel,
+the device API, malformed input (including the new fixes), the human check, CSRF, signed links, HSTS, `X-Powered-By`,
+CORS and stack traces. Dependency audits of the runtime packages (composer, app, scanner, cloudflare): 0 advisories.

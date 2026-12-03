@@ -150,12 +150,12 @@ class AttendeeImporter
         $batch->update(['status' => 'committed', 'committed_rows' => $committed, 'committed_at' => now()]);
     }
 
-    /** @return \Generator<int, array<string,string>|null> line number => row */
     private static function zoneCode(array $row): string
     {
         return strtoupper(trim($row['zone_code'] ?? $row['seat_group_code'] ?? ''));
     }
 
+    /** @return \Generator<int, array<string,string>|null> line number => row */
     private function rows(ImportBatch $batch): \Generator
     {
         $handle = fopen(Storage::path($batch->stored_path), 'r');

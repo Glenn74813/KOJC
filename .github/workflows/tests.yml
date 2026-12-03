@@ -43,7 +43,14 @@ jobs:
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: npm ci && npm run build
       - run: cp .env.example .env && php artisan key:generate
-      - run: php artisan test
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+      - name: Static analysis (Larastan; new issues only, see phpstan-baseline.neon)
+        run: vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+      - name: Tests (Pest, incl. malformed-input and security tests)
+        run: php artisan test
+      - name: Dependency audit (PHP)
+        run: composer audit --no-interaction
 
   scanner:
     name: Scanner PWA (Vitest)
@@ -59,8 +66,12 @@ jobs:
           cache: npm
           cache-dependency-path: scanner/package-lock.json
       - run: npm ci
+      - run: npx tsc -b --noEmit
+      - run: npx oxlint src
       - run: npm test
       - run: npm run build
+      - name: Dependency audit (runtime packages)
+        run: npm audit --omit=dev
 
   admin-typecheck:
     name: Admin UI (TypeScript)
@@ -81,3 +92,25 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
       - run: npm ci && npx tsc --noEmit
+      - run: npx eslint resources/js
+      - run: npx prettier --check resources/js
+      - name: Dependency audit (runtime packages)
+        run: npm audit --omit=dev
+
+  demo-sites:
+    name: Cloudflare demo (syntax, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cloudflare/package-lock.json
+      - run: npm ci
+      - run: for f in admin/functions/_middleware.js registration/functions/_middleware.js gateway/src/index.js; do node --check "$f"; done
+      - name: Dependency audit (runtime packages)
+        run: npm audit --omit=dev

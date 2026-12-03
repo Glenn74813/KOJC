@@ -1,0 +1,15 @@
+# Static analysis (Larastan): `vendor/bin/phpstan analyse` or `make check`.
+# phpstan-baseline.neon lists the issues that existed when this was introduced (2026-12-03); new code must not add any.
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 5
+    paths:
+        - app
+        - routes
+        - config
+        - database
+    tmpDir: storage/framework/phpstan
+    treatPhpDocTypesAsCertain: false

@@ -1,0 +1,1033 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Using nullsafe property access "\?\-\>checkin_ids" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Actions/Checkins/AdmissionProjector.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>device_ids" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Actions/Checkins/AdmissionProjector.php
+
+		-
+			message: '#^Method App\\Actions\\Checkins\\IngestCheckins\:\:approvers\(\) should return array\<string, true\> but returns array\<string, bool\>\.$#'
+			identifier: return.type
+			count: 1
+			path: app/Actions/Checkins/IngestCheckins.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Registration\:\:\$attendees\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Registration\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Registration\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Relation ''attendees'' is not found in App\\Models\\Registration model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\Registration model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\Registration model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>waitlist_enabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Actions/Registration/ApproveRegistration.php
+
+		-
+			message: '#^Relation ''registration'' is not found in App\\Models\\Attendee model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Registration/RegisterAttendees.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>requires_approval" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Actions/Registration/RegisterAttendees.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Setup/EventSeating.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\FormTemplate\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Setup/FormTemplateApplier.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SeatGroup\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Setup/GateAccessManager.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SeatGroupGateAccess\:\:\$gate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Setup/GateAccessManager.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SeatGroupGateAccess\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Actions/Setup/GateAccessManager.php
+
+		-
+			message: '#^Relation ''gate'' is not found in App\\Models\\SeatGroupGateAccess model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Setup/GateAccessManager.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\SeatGroupGateAccess model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Setup/GateAccessManager.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueGate\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Setup/RemoveVenueGate.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueGate\:\:\$zone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Setup/RemoveVenueGate.php
+
+		-
+			message: '#^Relation ''venue'' is not found in App\\Models\\VenueGate model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Setup/RemoveVenueGate.php
+
+		-
+			message: '#^Relation ''zone'' is not found in App\\Models\\VenueGate model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Setup/RemoveVenueGate.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Attendee\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Tickets/TicketService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Actions/Tickets/TicketService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\TicketType\:\:\$defaultSeatGroup\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Actions/Tickets/TicketService.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Actions/Tickets/TicketService.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Actions/Tickets/TicketTransfers.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Actions/Tickets/TicketTransfers.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Actions/Tickets/TicketTransfers.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>registration_id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Actions/Tickets/TicketTransfers.php
+
+		-
+			message: '#^Relation ''user'' is not found in App\\Models\\AuditLog model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/AuditController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DeviceEnrollmentToken\:\:\$gate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScannerDevice\:\:\$currentAssignment\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScannerDevice\:\:\$currentCredential\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Cannot call method diffForHumans\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Cannot call method gte\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Relation ''currentAssignment'' is not found in App\\Models\\ScannerDevice model\.$#'
+			identifier: larastan.relationExistence
+			count: 8
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Relation ''currentCredential'' is not found in App\\Models\\ScannerDevice model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Relation ''gate'' is not found in App\\Models\\DeviceEnrollmentToken model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/DeviceController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\:\:\$formTemplate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/EventController.php
+
+		-
+			message: '#^Relation ''sessions'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/EventController.php
+
+		-
+			message: '#^Relation ''tickets'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/EventController.php
+
+		-
+			message: '#^Relation ''venue'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Admin/EventController.php
+
+		-
+			message: '#^Relation ''fields'' is not found in App\\Models\\FormTemplate model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Admin/FormTemplateController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueGate\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Admin/GateAssignmentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueGate\:\:\$zone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/GateAssignmentController.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\EventGate model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/GateAssignmentController.php
+
+		-
+			message: '#^Relation ''zone'' is not found in App\\Models\\VenueGate model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/GateAssignmentController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Gate\:\:\$assignments\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/GateCatalogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueGate\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/GateCatalogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueGate\:\:\$zone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/GateCatalogController.php
+
+		-
+			message: '#^Relation ''assignments'' is not found in App\\Models\\Gate model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Admin/GateCatalogController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\EventGate\:\:\$assignments\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\EventGate\:\:\$venueGate\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SeatGroup\:\:\$zone\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SeatGroupGateAccess\:\:\$gate\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\SeatGroupGateAccess\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 3
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Relation ''gate'' is not found in App\\Models\\SeatGroupGateAccess model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\SeatGroupGateAccess model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/GateSetupController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Ticket\>\:\:\$assignedGate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Ticket\>\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Ticket\>\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Relation ''assignedGate'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 3
+			path: app/Http/Controllers/Admin/KioskController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Registration\:\:\$attendees\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/RegistrationController.php
+
+		-
+			message: '#^Relation ''attendees'' is not found in App\\Models\\Registration model\.$#'
+			identifier: larastan.relationExistence
+			count: 6
+			path: app/Http/Controllers/Admin/RegistrationController.php
+
+		-
+			message: '#^Relation ''form'' is not found in App\\Models\\Registration model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/RegistrationController.php
+
+		-
+			message: '#^Relation ''leader'' is not found in App\\Models\\Registration model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/RegistrationController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>fields" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/RegistrationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\:\:\$formTemplate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/RegistrationFormController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$user\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/ReportController.php
+
+		-
+			message: '#^Relation ''assignments'' is not found in App\\Models\\ScannerDevice model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/ReportController.php
+
+		-
+			message: '#^Relation ''currentAssignment'' is not found in App\\Models\\ScannerDevice model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Admin/ReportController.php
+
+		-
+			message: '#^Relation ''user'' is not found in App\\Models\\AuditLog model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/ReportController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueSeat\:\:\$zone\.$#'
+			identifier: property.notFound
+			count: 4
+			path: app/Http/Controllers/Admin/SeatController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueZone\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/SeatController.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: mixed$#'
+			identifier: match.unhandled
+			count: 1
+			path: app/Http/Controllers/Admin/SeatController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$assignedGate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^If condition is always false\.$#'
+			identifier: if.alwaysFalse
+			count: 1
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 6
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>first_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>last_name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Admin/TicketController.php
+
+		-
+			message: '#^Relation ''events'' is not found in App\\Models\\Venue model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/VenueController.php
+
+		-
+			message: '#^Relation ''gates'' is not found in App\\Models\\Venue model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/VenueController.php
+
+		-
+			message: '#^Relation ''zones'' is not found in App\\Models\\Venue model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/VenueController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\VenueZone\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/ZoneController.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\SeatGroup model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Admin/ZoneController.php
+
+		-
+			message: '#^Relation ''gates'' is not found in App\\Models\\VenueZone model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/ZoneController.php
+
+		-
+			message: '#^Relation ''seats'' is not found in App\\Models\\VenueZone model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Admin/ZoneController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScannerDevice\:\:\$currentAssignment\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Api/Device/DeviceApiController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>device_lease_hours" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/Device/DeviceApiController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Attendee\:\:\$registration\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Attendee\:\:\$tickets\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\:\:\$venue\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Registration\:\:\$leader\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''assignedGate'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''registration'' is not found in App\\Models\\Attendee model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''tickets'' is not found in App\\Models\\Attendee model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Relation ''venue'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>waitlist_enabled" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Public/PublicRegistrationController.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DeviceCredential\:\:\$device\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Http/Middleware/AuthenticateDevice.php
+
+		-
+			message: '#^Cannot call method diffInSeconds\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Middleware/AuthenticateDevice.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Http/Middleware/AuthenticateDevice.php
+
+		-
+			message: '#^Relation ''device'' is not found in App\\Models\\DeviceCredential model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Http/Middleware/AuthenticateDevice.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\RegistrationForm\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Http/Requests/Public/PublicRegistrationRequest.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\CredentialDelivery\:\:\$ticket\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Jobs/DeliverTicketCredential.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Jobs/DeliverTicketCredential.php
+
+		-
+			message: '#^Relation ''ticket'' is not found in App\\Models\\CredentialDelivery model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Jobs/DeliverTicketCredential.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Mail/TicketMail.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Mail/TicketMail.php
+
+		-
+			message: '#^Relation ''assignedGate'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Mail/TicketMail.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Mail/TicketMail.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Mail/TicketMail.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Mail/TicketMail.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DeviceCredential.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DeviceEnrollmentToken.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/DeviceEnrollmentToken.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Event.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Models/Event.php
+
+		-
+			message: '#^Cannot call method timezone\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: app/Models/Event.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Models/SeatGroup.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Support\\Collection\<int, App\\Models\\Ticket\>\:\:loadMissing\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: app/Services/Credentials/TicketPdf.php
+
+		-
+			message: '#^Cannot call method getTimestamp\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Credentials/TicketSigner.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Event\>\:\:\$gates\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Event\>\:\:\$seatGroups\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Event\|Illuminate\\Database\\Eloquent\\Collection\<int, App\\Models\\Event\>\:\:\$ticketTypes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Cannot call method toIso8601String\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 4
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,App\\Models\\SeatGroupGateAccess\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Relation ''gates'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Relation ''seatGroups'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Relation ''ticketTypes'' is not found in App\\Models\\Event model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>device_lease_hours" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Devices/ConfigBundleBuilder.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScannerDevice\:\:\$currentAssignment\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Devices/DeviceHealth.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScannerDevice\:\:\$currentCredential\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Devices/DeviceHealth.php
+
+		-
+			message: '#^Cannot call method isFuture\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Devices/DeviceHealth.php
+
+		-
+			message: '#^Cannot call method isPast\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: app/Services/Devices/DeviceHealth.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DeviceEnrollmentToken\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Devices/DeviceManager.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\DeviceEnrollmentToken\:\:\$gate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Devices/DeviceManager.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ScannerDevice\:\:\$currentAssignment\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Devices/DeviceManager.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>device_lease_hours" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Devices/DeviceManager.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>updated_at" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Services/Devices/TicketFeed.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\ImportBatch\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Imports/AttendeeImporter.php
+
+		-
+			message: '#^Relation ''registration'' is not found in App\\Models\\Attendee model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Imports/AttendeeImporter.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$assignedGate\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$attendee\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$event\.$#'
+			identifier: property.notFound
+			count: 2
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Access to an undefined property App\\Models\\Ticket\:\:\$seatGroup\.$#'
+			identifier: property.notFound
+			count: 1
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Relation ''assignedGate'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Relation ''attendee'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Relation ''event'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Relation ''seatGroup'' is not found in App\\Models\\Ticket model\.$#'
+			identifier: larastan.relationExistence
+			count: 1
+			path: app/Services/Printing/EscPosTicketPrinter.php
+
+		-
+			message: '#^Relation ''currentAssignment'' is not found in App\\Models\\ScannerDevice model\.$#'
+			identifier: larastan.relationExistence
+			count: 2
+			path: app/Services/Reports/EventStats.php
+
+		-
+			message: '#^Constant App\\Support\\AuditDescriber\:\:VERBS is unused\.$#'
+			identifier: classConstant.unused
+			count: 1
+			path: app/Support/AuditDescriber.php
+
+		-
+			message: '#^Match expression does not handle remaining value\: string$#'
+			identifier: match.unhandled
+			count: 3
+			path: database/migrations/2026_12_01_020709_create_pulse_tables.php
+
+		-
+			message: '#^Called ''env'' outside of the config directory which returns null when the config is cached, use ''config''\.$#'
+			identifier: larastan.noEnvCallsOutsideOfConfig
+			count: 3
+			path: database/seeders/DemoSeeder.php
+
+		-
+			message: '#^Cannot call method copy\(\) on string\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: database/seeders/DemoSeeder.php

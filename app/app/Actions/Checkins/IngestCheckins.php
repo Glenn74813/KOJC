@@ -34,7 +34,7 @@ class IngestCheckins
         $eventIds = [];
 
         foreach ($events as $e) {
-            $id = is_array($e) ? strtolower((string) ($e['id'] ?? '')) : '';
+            $id = is_array($e) && is_string($e['id'] ?? null) ? strtolower($e['id']) : '';
             $v = Validator::make(is_array($e) ? $e : [], [
                 'id' => ['required', 'string', 'size:26'],
                 'event_id' => ['required', 'string', 'size:26'],
@@ -50,7 +50,7 @@ class IngestCheckins
                 'override_by' => ['nullable', 'string', 'size:26'],
                 'override_reason' => ['nullable', 'string', 'max:500', 'required_with:override_by'],
                 'overrides_checkin_id' => ['nullable', 'string', 'size:26'],
-                'device_scanned_at' => ['required', 'integer'], // unix ms on the device
+                'device_scanned_at' => ['required', 'integer', 'min:0'], // unix ms on the device
                 'config_version' => ['nullable', 'integer'],
             ]);
             if ($id === '' || $v->fails() || ! Str::isUlid($id)) {
@@ -76,9 +76,9 @@ class IngestCheckins
                 'override_by' => $d['override_by'] ?? null,
                 'override_reason' => $d['override_reason'] ?? null,
                 'overrides_checkin_id' => $d['overrides_checkin_id'] ?? null,
-                'device_scanned_at' => Carbon::createFromTimestampMs($d['device_scanned_at'])->format('Y-m-d H:i:s.v'),
+                'device_scanned_at' => $this->scanTime((int) $d['device_scanned_at'], $now),
                 'received_at' => $now->format('Y-m-d H:i:s.v'),
-                'config_version' => $d['config_version'] ?? null,
+                'config_version' => isset($d['config_version']) ? (int) $d['config_version'] : null,
                 'origin' => 'device:'.$device->id,
             ];
             $eventIds[$d['event_id']] = true;
@@ -146,5 +146,16 @@ class IngestCheckins
         return User::whereIn('id', array_unique($ids))->get()
             ->filter(fn (User $u) => $u->hasRole(Permissions::SUPER_ADMIN) || $u->hasPermissionTo('checkins.override'))
             ->mapWithKeys(fn (User $u) => [$u->id => true])->all();
+    }
+
+    /**
+     * The phone's scan time, or the time it arrived when the phone's clock is impossible (before 2020 or more than a
+     * day ahead): the scan is kept, never dropped, and the database never gets a date it cannot store.
+     */
+    private function scanTime(int $ms, Carbon $now): string
+    {
+        $valid = $ms >= 1_577_836_800_000 && $ms <= $now->getTimestampMs() + 86_400_000;
+
+        return ($valid ? Carbon::createFromTimestampMs($ms) : $now)->format('Y-m-d H:i:s.v');
     }
 }

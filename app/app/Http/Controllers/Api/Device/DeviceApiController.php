@@ -29,7 +29,7 @@ class DeviceApiController extends Controller
             'app_version' => ['nullable', 'string', 'max:30'],
             // Required: every device API call is then signed, so a copied token alone is useless.
             'public_key' => ['required', 'string', 'max:500', function ($attr, $value, $fail) {
-                if (! RequestSignature::isValidPublicKey($value)) {
+                if (! is_string($value) || ! RequestSignature::isValidPublicKey($value)) { // 'string' fails apart for a list
                     $fail('The device public key must be an ECDSA P-256 key (SPKI, base64).');
                 }
             }],
