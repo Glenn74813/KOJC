@@ -15,6 +15,7 @@ use App\Models\Ticket;
 use App\Services\Credentials\QrImage;
 use App\Support\BlindIndex;
 use App\Support\PhoneNumber;
+use App\Support\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 use Inertia\Inertia;
@@ -54,6 +55,7 @@ class PublicRegistrationController extends Controller
             'zones' => $this->zoneAvailability($event),
             'waitlist' => (bool) ($form?->waitlist_enabled ?? false),
             'fields' => $form?->fields->map->only(['key', 'label', 'type', 'options', 'is_required', 'applies_to']) ?? [],
+            'turnstile_site_key' => Turnstile::siteKey(),
         ]);
     }
 
@@ -109,13 +111,14 @@ class PublicRegistrationController extends Controller
 
     public function resendForm(Event $event)
     {
-        return Inertia::render('public/resend', ['event' => $event->only(['name', 'slug'])]);
+        return Inertia::render('public/resend', ['event' => $event->only(['name', 'slug']), 'turnstile_site_key' => Turnstile::siteKey()]);
     }
 
     /** Always answers the same way so it cannot be used to discover who registered. */
     public function resend(Request $request, Event $event)
     {
-        $data = $request->validate(['contact' => ['required', 'string', 'max:190']]);
+        // The human check matters here too: each resend costs an SMS.
+        $data = $request->validate(['contact' => ['required', 'string', 'max:190']] + Turnstile::rules(), Turnstile::messages());
         $contact = trim($data['contact']);
         $query = Attendee::where('event_id', $event->id);
         if (str_contains($contact, '@')) {

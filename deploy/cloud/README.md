@@ -34,6 +34,8 @@ Forge/Ploi install and manage nginx, PHP, MySQL, Redis, SSL, queues and the sche
      (`openssl rand -hex 32`). **Write these down safely** — the on-site servers need the same three values.
    - DB/Redis credentials from Forge, `QUEUE_CONNECTION=redis`, `CACHE_STORE=redis`, `SESSION_DRIVER=redis`
    - `SMS_DRIVER=semaphore`, `SEMAPHORE_API_KEY`, `SEMAPHORE_SENDER_NAME` (approved sender name)
+   - `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`: Cloudflare dashboard → Turnstile → Add widget (hostname
+     `ems.kojc.ph`, mode Managed). Turns on the "Verify you are human" check on registration and ticket resend.
    - `MAIL_MAILER=ses` (or mailgun) and its credentials
    - `SENTRY_LARAVEL_DSN` for error monitoring
    - Reverb: `BROADCAST_CONNECTION=reverb`, `REVERB_*` and `VITE_REVERB_HOST=ems.kojc.ph`, `VITE_REVERB_PORT=443`,
@@ -65,6 +67,8 @@ Forge/Ploi install and manage nginx, PHP, MySQL, Redis, SSL, queues and the sche
 - `APP_DEBUG=false`. Rotate the seeded admin password; enable 2FA for Forge/Ploi.
 - Public endpoints are rate-limited: registration 300/min per IP (shared church or mobile networks) and 5/min per
   mobile number, resend 60/min per IP and 3/min per contact, enrollment 10/min per IP (`EMS_LIMIT_*` to change).
+- Bots: set the Turnstile keys (above). Registration and resend then need a passed Cloudflare check; if Cloudflare
+  cannot be reached the form refuses rather than letting bots through.
 - Only `Super Admin`/`Event Admin` get `attendees.export`; every export is audited.
 
 ## 5. Monitoring

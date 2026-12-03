@@ -5,6 +5,7 @@ namespace App\Http\Requests\Public;
 use App\Models\Event;
 use App\Models\RegistrationForm;
 use App\Support\PhoneNumber;
+use App\Support\Turnstile;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -67,7 +68,7 @@ class PublicRegistrationRequest extends FormRequest
             }
         }
 
-        return $rules;
+        return $rules + Turnstile::rules();
     }
 
     public function attributes(): array
@@ -86,6 +87,6 @@ class PublicRegistrationRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['consent.accepted' => 'You must agree to the privacy notice to register.'];
+        return ['consent.accepted' => 'You must agree to the privacy notice to register.'] + Turnstile::messages();
     }
 }

@@ -39,6 +39,13 @@ return [
         'driver' => env('SMS_DRIVER', 'log'), // log | semaphore
     ],
 
+    // Cloudflare Turnstile on the public registration and resend forms. Leave empty to turn the check off
+    // (development, an on-site server without internet).
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+    ],
+
     'semaphore' => [
         'key' => env('SEMAPHORE_API_KEY'),
         'sender_name' => env('SEMAPHORE_SENDER_NAME', 'KOJC'),

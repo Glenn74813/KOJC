@@ -89,6 +89,7 @@ SQL; no secrets committed to git.
 | M4 | Sync bundles are encrypted at rest (libsodium secretstream, key derived from `EMS_SYNC_SECRET`), file extension `.kems`. Downloaded files and USB copies are unreadable and tamper-evident without the servers' secret; old unencrypted bundles still import (HMAC-checked). | `SyncBundleTest` (encrypted, wrong secret, tampered, truncated) |
 | M5 | `SecurityHeaders` middleware on every Laravel response (nosniff, `X-Frame-Options: DENY`, CSP `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy, COOP; HSTS over HTTPS in production). On-site nginx: `server_tokens off` and the same headers on the static scanner app (config checked with `nginx -t`). | `SecurityHeadersTest` |
 | M6 | `npm audit fix` (lockfile only, no version range changes): 0 advisories; build passes. | — |
+| Bots | Cloudflare Turnstile on public registration and ticket resend (`TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`; off when empty). Token checked server-side, single-use; fails closed when Cloudflare is unreachable. | `TurnstileTest` |
 | L6 | `SESSION_SECURE_COOKIE=true` in `deploy/onsite/.env.example` and the cloud guide. | — |
 
 Full suites after the fixes: PHP 156 passed, scanner 61 passed. Still open: L1–L5, L7 and the Info items.

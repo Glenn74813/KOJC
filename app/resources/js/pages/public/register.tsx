@@ -1,5 +1,6 @@
 import PublicLayout from '@/components/ems/public-layout';
 import { SeatAvailability, type ZoneAvailability } from '@/components/ems/seat-availability';
+import { Turnstile } from '@/components/ems/turnstile';
 import InputError from '@/components/input-error';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fmtDate } from '@/lib/ems';
@@ -21,7 +22,7 @@ type Person = {
     email: string;
     custom: Record<string, string | boolean>;
 };
-type RegForm = { seat_group_id: string; leader: Person; members: Person[]; consent: boolean; website: string };
+type RegForm = { seat_group_id: string; leader: Person; members: Person[]; consent: boolean; website: string; turnstile: string };
 interface Props {
     event: {
         name: string;
@@ -39,15 +40,25 @@ interface Props {
     fields: FieldDef[];
     zones: ZoneAvailability[];
     waitlist: boolean;
+    turnstile_site_key: string | null;
 }
 
 const blank = (): Person => ({ first_name: '', last_name: '', phone: '', email: '', custom: {} });
 const input = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base';
 
-export default function Register({ event, open, notice, form, fields, zones, waitlist }: Props) {
+export default function Register({ event, open, notice, form, fields, zones, waitlist, turnstile_site_key }: Props) {
     // Attendees choose among the zones open for online registration (Event → Seating). One zone = chosen for them.
     const online = zones.filter((z) => z.online);
-    const f = useForm<RegForm>({ seat_group_id: online.length === 1 ? online[0].id : '', leader: blank(), members: [], consent: false, website: '' });
+    const f = useForm<RegForm>({
+        seat_group_id: online.length === 1 ? online[0].id : '',
+        leader: blank(),
+        members: [],
+        consent: false,
+        website: '',
+        turnstile: '',
+    });
+    // Turnstile tokens are single-use: a new check after every submit.
+    const [humanCheck, setHumanCheck] = useState(0);
     const groupSize = f.data.members.length + 1;
     const chooseZone = (id: string) => {
         f.setData('seat_group_id', id);
@@ -236,7 +247,7 @@ export default function Register({ event, open, notice, form, fields, zones, wai
                         className="space-y-6"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            f.post(`/e/${event.slug}`);
+                            f.post(`/e/${event.slug}`, { onFinish: () => setHumanCheck((n) => n + 1) });
                         }}
                     >
                         <input
@@ -354,9 +365,15 @@ export default function Register({ event, open, notice, form, fields, zones, wai
                                 once approved.
                             </p>
                         )}
+                        {turnstile_site_key && (
+                            <div>
+                                <Turnstile siteKey={turnstile_site_key} resetKey={humanCheck} onToken={(t) => f.setData('turnstile', t)} />
+                                <InputError message={errors.turnstile} />
+                            </div>
+                        )}
                         <button
                             className="bg-brand hover:bg-brand-dark w-full rounded-xl px-4 py-3 text-lg font-semibold text-white disabled:opacity-50"
-                            disabled={f.processing || !f.data.seat_group_id}
+                            disabled={f.processing || !f.data.seat_group_id || (!!turnstile_site_key && !f.data.turnstile)}
                         >
                             {f.processing ? 'Submitting…' : f.data.seat_group_id ? 'Register' : 'Choose a zone first'}
                         </button>
