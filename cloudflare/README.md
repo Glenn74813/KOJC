@@ -4,8 +4,13 @@ An online **demo** of KOJC EMS, served from the dev stack on this PC. It is not 
 runs on the cloud server and the on-site servers described in `docs/architecture.md`.
 
 ```
-Browser ──► https://kojc-ems.pages.dev          (Pages: admin + public registration; admin behind a passcode)
-Phone   ──► https://kojc-ems-scanner.pages.dev  (Pages: the scanner PWA, real HTTPS; /api/* forwarded)
+Staff    ──► https://kojc-demo.avtechsolutionsph.tech          (Pages kojc-ems: admin, behind a passcode;
+                                                                 events list and /e/* go to the registration site)
+Attendee ──► https://kojc-registration.avtechsolutionsph.tech  (Pages kojc-ems-registration: events, registration,
+                                                                 ticket links; staff pages go to the admin site)
+Phone    ──► https://kojc-scanner.avtechsolutionsph.tech       (Pages kojc-ems-scanner: the scanner PWA, real HTTPS;
+                                                                 /api/* forwarded)
+               (each also answers on https://<project>.pages.dev)
                │  functions/_middleware.js → service binding
                ▼
             kojc-ems-gateway  (Worker, no public URL; adds X-EMS-Gateway-Key)
@@ -13,6 +18,13 @@ Phone   ──► https://kojc-ems-scanner.pages.dev  (Pages: the scanner PWA, r
                ▼
             Cloudflare quick tunnel ──► this PC: Laravel on :8100 (make up) ──► the dev MySQL database
 ```
+
+**Custom domains.** In the demo's Cloudflare account (Workers & Pages → project → Custom domains → My DNS
+provider) add `kojc-demo…` to `kojc-ems`, `kojc-registration…` to `kojc-ems-registration` and `kojc-scanner…` to
+`kojc-ems-scanner`. Where avtechsolutionsph.tech's DNS is managed, add CNAME records (DNS only):
+`kojc-demo` → `kojc-ems.pages.dev`, `kojc-registration` → `kojc-ems-registration.pages.dev`,
+`kojc-scanner` → `kojc-ems-scanner.pages.dev`. The addresses each site redirects to are in the `[vars]` of
+`admin/wrangler.toml` and `registration/wrangler.toml`. Add the registration addresses to the Turnstile widget.
 
 **One database.** The sites use the same Laravel app and data as http://localhost:8100: a registration made online
 shows locally and the other way round.
@@ -25,9 +37,10 @@ Everything is free (`*.pages.dev`, Workers Free plan, quick tunnels). The trade-
   `429`; the script retries by itself, waiting a little longer each time). Re-running `demo-backend.sh` updates the Worker; the `pages.dev` addresses
   never change. A permanent setup needs a domain on Cloudflare and a named tunnel.
 * The demo accounts share a test password, so the **admin site needs a passcode** first (the browser asks for a user
-  name and password: any user name, the passcode as password; then sign in to EMS as usual). Attendee pages stay
-  open: the home page, the registration form (`/e/<slug>`) and signed ticket links (`/t/...`). The scanner site has
-  no passcode; phones need a pairing code and sign every request.
+  name and password: any user name, the passcode as password; then sign in to EMS as usual). Attendees use the
+  separate registration site, which has no passcode and serves only the events list, the registration forms
+  (`/e/<slug>`) and signed ticket links (`/t/...`). The scanner site has no passcode; phones need a pairing code and
+  sign every request.
 * The tunnel address cannot be used to go around the passcode: Laravel refuses requests that come through
   Cloudflare without the gateway's key (`App\Http\Middleware\CloudflareGateway`).
 * Only use demo or synthetic data here: the sites are on the public internet.

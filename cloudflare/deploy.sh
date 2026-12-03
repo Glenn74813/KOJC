@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Publishes the KOJC EMS online demo to Cloudflare: the gateway Worker, the admin site and the scanner site.
-#   ./deploy.sh            all three
-#   ./deploy.sh gateway    the Worker only
-#   ./deploy.sh admin      the admin site only (its pages come from Laravel; this only updates the passcode/routing)
+# Publishes the KOJC EMS online demo to Cloudflare: the gateway Worker, the admin, registration and scanner sites.
+#   ./deploy.sh               all four
+#   ./deploy.sh gateway       the Worker only
+#   ./deploy.sh admin         the admin site only (its pages come from Laravel; this only updates the passcode/routing)
+#   ./deploy.sh registration  the public registration site only (routing)
 #   ./deploy.sh scanner    the scanner site only (after scanner changes: rebuilds the PWA)
 # Needs `wrangler login` once (cloudflare/node_modules/.bin/wrangler login). Creates the Pages projects on first use
 # and stores the admin passcode (.local/cloudflare-demo/site-passcode) as the admin site's DEMO_PASSCODE secret.
@@ -43,6 +44,14 @@ if [[ "$WHAT" == all || "$WHAT" == admin ]]; then
   log "setting the admin passcode"
   tr -d '\n' < "$STATE/site-passcode" | "$WRANGLER" pages secret put DEMO_PASSCODE --project-name "$project" >/dev/null
   log "deploying the admin site"
+  "$WRANGLER" pages deploy --branch main --commit-dirty=true
+fi
+
+if [[ "$WHAT" == all || "$WHAT" == registration ]]; then
+  project="$(name_of registration)"
+  cd "$CF_DIR/registration"
+  ensure_project "$project"
+  log "deploying the registration site"
   "$WRANGLER" pages deploy --branch main --commit-dirty=true
 fi
 

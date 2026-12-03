@@ -76,10 +76,11 @@ fi
 
 cat >&2 <<MSG
 
-  Admin:     https://$(name_of admin).pages.dev   (passcode: any user name, password in $STATE/site-passcode;
+  Admin:     https://kojc-demo.avtechsolutionsph.tech   (passcode: any user name, password in $STATE/site-passcode;
              then sign in with a demo account as usual)
-  Public:    https://$(name_of admin).pages.dev/e/<event-slug>   (no passcode)
-  Scanner:   https://$(name_of scanner).pages.dev   (enroll with a pairing code; server URL = this address)
+  Public:    https://kojc-registration.avtechsolutionsph.tech   (events and registration, no passcode)
+  Scanner:   https://kojc-scanner.avtechsolutionsph.tech   (enroll with a pairing code; server URL = this address)
+  (also https://$(name_of admin).pages.dev, https://$(name_of registration).pages.dev, https://$(name_of scanner).pages.dev)
   Stop:      $CF_DIR/stop-demo.sh
 
 MSG

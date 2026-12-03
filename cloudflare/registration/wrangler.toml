@@ -1,0 +1,17 @@
+# Cloudflare Pages project for the KOJC EMS public registration (demo): what attendees open.
+# https://<name>.pages.dev, plus the custom domain kojc-registration.avtechsolutionsph.tech.
+# Change `name` if it is taken; the scripts read it from this file.
+name = "kojc-ems-registration"
+pages_build_output_dir = "static"
+compatibility_date = "2026-11-01"
+
+# Where staff pages are sent (functions/_middleware.js). The pages.dev address is used while visiting through
+# pages.dev, the custom domain while visiting through the custom domain.
+[vars]
+ADMIN_HOST = "kojc-demo.avtechsolutionsph.tech"
+ADMIN_PAGES_HOST = "kojc-ems.pages.dev"
+
+# Pages are served by Laravel on the host PC through the same gateway Worker as the admin site.
+[[services]]
+binding = "GATEWAY"
+service = "kojc-ems-gateway"
