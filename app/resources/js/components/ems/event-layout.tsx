@@ -9,6 +9,7 @@ interface EventRef {
     id: string;
     name: string;
     slug?: string;
+    status?: string;
 }
 
 /** Shell for every event page: breadcrumbs, tabs, flash messages. */
@@ -29,7 +30,8 @@ export default function EventLayout({
     const tabs = [
         { href: base, label: 'Overview', show: true },
         { href: `${base}/setup`, label: 'Seating', show: can('events.view') },
-        { href: `${base}/form`, label: 'Registration form', show: can('events.manage') },
+        // An archived event can no longer be changed, so its form editor is not offered.
+        { href: `${base}/form`, label: 'Registration form', show: can('events.manage') && event.status !== 'archived' },
         { href: `${base}/registrations`, label: 'Registrations', show: can('registrations.view') },
         { href: `${base}/imports`, label: 'CSV import', show: can('imports.manage') },
         { href: `${base}/live`, label: 'Live', show: can('dashboard.view') },

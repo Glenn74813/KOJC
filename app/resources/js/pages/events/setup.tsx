@@ -372,8 +372,8 @@ function EmergencySection({
                         e.preventDefault();
                         form.transform((d) => ({
                             ...d,
-                            effective_from: fromLocalInput(d.effective_from),
-                            effective_until: fromLocalInput(d.effective_until),
+                            effective_from: fromLocalInput(d.effective_from, tz),
+                            effective_until: fromLocalInput(d.effective_until, tz),
                         }));
                         form.post(`${base}/emergency-access`, { preserveScroll: true, onSuccess: () => form.reset() });
                     }}

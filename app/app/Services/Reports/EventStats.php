@@ -20,7 +20,8 @@ class EventStats
         $uniqueAdmitted = DB::table('ticket_admissions')->where('event_id', $event->id)->where('admit_count', '>', 0)->count();
 
         $byGate = DB::table('event_gates as g')->where('g.event_id', $event->id)
-            ->leftJoin('checkin_events as c', 'c.scanned_gate_id', '=', 'g.id')
+            // event_id in the join lets MySQL use the (event_id, scanned_gate_id, …) index instead of scanning every event's scans
+            ->leftJoin('checkin_events as c', fn ($j) => $j->on('c.event_id', '=', 'g.event_id')->on('c.scanned_gate_id', '=', 'g.id'))
             ->groupBy('g.id', 'g.gate_code', 'g.name', 'g.gate_type', 'g.status', 'g.sort_order')
             ->orderBy('g.sort_order')
             ->selectRaw("g.id, g.gate_code, g.name, g.gate_type, g.status,

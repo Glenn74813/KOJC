@@ -154,6 +154,7 @@ export class SyncEngine {
         this.rt.setSync({ reachable: true, lastError: null })
         return
       }
+      await this.checkCursorScope()
       if (!(await getMeta(META.fullDownloadDone, false, this.rt.db)) || this.forceSyncPending) {
         await this.fullDownload()
         if (this.forceSyncPending) {
@@ -266,6 +267,28 @@ export class SyncEngine {
     }
     if (res.force_sync && !forceSyncDone) this.forceSyncPending = true
     return res
+  }
+
+  /**
+   * The delta sequence and admissions cursor are counters of one server and one event. After switching to the
+   * backup server (or back), or being moved to another event, they mean nothing: start over with a full
+   * download. Stored before downloading, so a reload halfway through still finishes the download.
+   */
+  async checkCursorScope(): Promise<void> {
+    const d = this.rt.db
+    const eventId = this.rt.getState().config?.event?.id ?? ''
+    const scope = `${this.rt.activeServerUrl()}|${eventId}`
+    const stored = await getMeta<string | null>(META.cursorScope, null, d)
+    if (stored === scope) return
+    if (stored !== null) {
+      const eventChanged = stored.slice(stored.lastIndexOf('|') + 1) !== eventId
+      await setMeta(META.fullDownloadDone, false, d)
+      await setMeta(META.deltaSeq, 0, d)
+      await setMeta(META.admissionsCursor, null, d)
+      if (eventChanged) await d.admissions.clear() // who is inside the old event says nothing about the new one
+    }
+    // null = a phone updated from an app version without this key: its cursors are for the current server/event
+    await setMeta(META.cursorScope, scope, d)
   }
 
   /** Full keyset download (pages of 20k), written in chunks; old rows purged at the end. */

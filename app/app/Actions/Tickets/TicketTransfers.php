@@ -24,7 +24,7 @@ class TicketTransfers
     /** @return int tickets moved */
     public function move(Collection $ticketIds, SeatGroup $to, string $reason, bool $notify): int
     {
-        $tickets = $this->ordered($ticketIds)->filter(fn (Ticket $t) => $t->seat_group_id !== $to->id)->values();
+        $tickets = $this->ordered($ticketIds)->filter(fn (Ticket $t) => $t->status === 'active' && $t->seat_group_id !== $to->id)->values();
         $left = (int) $to->capacity - (int) $to->fresh()->allocated_count;
         if ($tickets->count() > $left) {
             throw new CapacityExceeded("{$to->name} has only ".number_format(max(0, $left)).' seats left; '.number_format($tickets->count()).' tickets were selected.');

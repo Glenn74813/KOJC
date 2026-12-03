@@ -118,21 +118,61 @@ class EventSeating
      */
     public function fixPrintedGates(Event $event): int
     {
+        // Stale: the printed gate is off, an exit/checkpoint, or in another zone; or no gate was printed at all
+        // (the zone had no open entry gate then) and the zone has one now.
         $stale = DB::table('tickets as t')
-            ->join('event_gates as g', 'g.id', '=', 't.assigned_gate_id')
+            ->leftJoin('event_gates as g', 'g.id', '=', 't.assigned_gate_id')
             ->join('seat_groups as s', 's.id', '=', 't.seat_group_id')
             ->leftJoin('attendees as a', 'a.id', '=', 't.attendee_id')
             ->where('t.event_id', $event->id)->where('t.status', 'active')
-            ->where(fn ($q) => $q->where('g.status', '!=', 'active')->orWhereNotIn('g.gate_type', ['entry', 'entry_exit'])
+            ->where(fn ($q) => $q->whereNull('g.id')->orWhere('g.status', '!=', 'active')->orWhereNotIn('g.gate_type', ['entry', 'entry_exit'])
                 ->orWhereColumn('g.venue_zone_id', '!=', 's.venue_zone_id')->orWhereNull('g.venue_zone_id'))
-            ->get(['t.id', 't.seat_group_id', 'a.registration_id']);
-        $groups = SeatGroup::whereIn('id', $stale->pluck('seat_group_id')->unique())->get()->keyBy('id');
-        foreach ($stale->values() as $i => $row) {
-            $gate = $groups[$row->seat_group_id]->ticketGate($row->registration_id, $row->id, $i + 1);
-            DB::table('tickets')->where('id', $row->id)->update(['assigned_gate_id' => $gate?->id, 'updated_at' => now()]);
+            ->orderBy('t.id')
+            ->get(['t.id', 't.seat_group_id', 't.assigned_gate_id', 'a.registration_id']);
+        if ($stale->isEmpty()) {
+            return 0;
         }
 
-        return $stale->count();
+        // Each zone's open entry gates, once per zone (not once per ticket: a zone can hold 40,000 tickets).
+        $gatesByGroup = SeatGroup::whereIn('id', $stale->pluck('seat_group_id')->unique())->get()
+            ->mapWithKeys(fn (SeatGroup $g) => [$g->id => $g->printableGates()->pluck('id')->values()->all()]);
+        // People registered together keep the gate their other (still valid) tickets show.
+        $shared = DB::table('tickets as t')->join('attendees as a', 'a.id', '=', 't.attendee_id')
+            ->where('t.event_id', $event->id)->where('t.status', 'active')->whereNotNull('t.assigned_gate_id')
+            ->whereIn('a.registration_id', $stale->pluck('registration_id')->filter()->unique())
+            ->whereNotIn('t.id', $stale->pluck('id'))
+            ->get(['a.registration_id', 't.seat_group_id', 't.assigned_gate_id'])
+            ->mapWithKeys(fn ($r) => [$r->registration_id.'|'.$r->seat_group_id => $r->assigned_gate_id])->all();
+
+        $byGate = [];
+        $slot = [];
+        foreach ($stale as $row) {
+            $gates = $gatesByGroup[$row->seat_group_id] ?? [];
+            $key = $row->registration_id ? $row->registration_id.'|'.$row->seat_group_id : null;
+            if (! $gates) {
+                $gate = null;
+            } elseif ($key && isset($shared[$key]) && in_array($shared[$key], $gates, true)) {
+                $gate = $shared[$key];
+            } else {
+                $n = $slot[$row->seat_group_id] = ($slot[$row->seat_group_id] ?? 0) + 1;
+                $gate = $gates[($n - 1) % count($gates)];
+                if ($key) {
+                    $shared[$key] = $gate;
+                }
+            }
+            if ($gate !== $row->assigned_gate_id) {
+                $byGate[$gate ?? ''][] = $row->id;
+            }
+        }
+
+        $changed = 0;
+        foreach ($byGate as $gate => $ids) {
+            foreach (array_chunk($ids, 1000) as $chunk) {
+                $changed += DB::table('tickets')->whereIn('id', $chunk)->update(['assigned_gate_id' => $gate === '' ? null : $gate, 'updated_at' => now()]);
+            }
+        }
+
+        return $changed;
     }
 
     private function syncGates(Event $event): bool

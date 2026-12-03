@@ -11,6 +11,7 @@ use App\Services\AuditLogger;
 use App\Services\Credentials\TicketSigner;
 use App\Support\Codes;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class TicketService
@@ -107,6 +108,14 @@ class TicketService
     public function moveSeatGroup(Ticket $ticket, SeatGroup $to, ?string $reason = null): Ticket
     {
         return DB::transaction(function () use ($ticket, $to, $reason) {
+            $locked = Ticket::whereKey($ticket->id)->lockForUpdate()->firstOrFail(['id', 'status', 'seat_group_id']);
+            if ($locked->status !== 'active') {
+                throw ValidationException::withMessages(['seat_group_id' => "Only active tickets can be moved; this one is {$locked->status}."]);
+            }
+            $ticket->seat_group_id = $locked->seat_group_id;
+            if ($ticket->seat_group_id === $to->id) {
+                return $ticket;
+            }
             $from = $ticket->seat_group_id;
             $this->capacity->reserve($to->id);
             $this->capacity->release($from);

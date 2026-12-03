@@ -61,13 +61,14 @@ export function eventToForm(e: Record<string, unknown>, tz: string): EventFormDa
     };
 }
 
-export function eventPayload(d: EventFormData) {
+/** The times were shown in `tz` (eventToForm), so they are read back in `tz`. */
+export function eventPayload(d: EventFormData, tz = 'Asia/Manila') {
     return {
         ...d,
-        starts_at: fromLocalInput(d.starts_at),
-        ends_at: fromLocalInput(d.ends_at),
-        registration_opens_at: fromLocalInput(d.registration_opens_at),
-        registration_closes_at: fromLocalInput(d.registration_closes_at),
+        starts_at: fromLocalInput(d.starts_at, tz),
+        ends_at: fromLocalInput(d.ends_at, tz),
+        registration_opens_at: fromLocalInput(d.registration_opens_at, tz),
+        registration_closes_at: fromLocalInput(d.registration_closes_at, tz),
     };
 }
 

@@ -28,6 +28,10 @@ class AdmissionProjector
         }
 
         DB::transaction(function () use ($e, $admits) {
+            // An exit scan of a ticket that never entered changes nothing (and must not make phones answer DUPLICATE).
+            if (! $admits && ! DB::table('ticket_admissions')->where('ticket_id', $e->ticket_id)->exists()) {
+                return;
+            }
             DB::table('ticket_admissions')->insertOrIgnore([
                 'ticket_id' => $e->ticket_id, 'event_id' => $e->event_id, 'state' => 'outside', 'admit_count' => 0, 'updated_at' => now(),
             ]);
@@ -35,7 +39,7 @@ class AdmissionProjector
             $isNewest = $state->last_event_at === null || $e->device_scanned_at >= $state->last_event_at;
 
             if ($admits) {
-                $this->detectConflicts($e, $state);
+                $this->detectConflicts($e, $state, $isNewest);
                 $update = [
                     'admit_count' => $state->admit_count + 1,
                     'first_admitted_at' => $state->first_admitted_at === null || $e->device_scanned_at < $state->first_admitted_at
@@ -57,7 +61,7 @@ class AdmissionProjector
         });
     }
 
-    private function detectConflicts(object $e, object $state): void
+    private function detectConflicts(object $e, object $state, bool $isNewest): void
     {
         // 1) Admitted although the ticket had already been cancelled/revoked.
         $ticket = DB::table('tickets')->leftJoin('ticket_types as tt', 'tt.id', '=', 'tickets.ticket_type_id')
@@ -68,9 +72,28 @@ class AdmissionProjector
         }
 
         // 2) Admitted again while already inside, unless re-entry without exit is allowed.
-        if ($state->state === 'inside' && $state->admit_count > 0 && $e->result_code !== ResultCode::OVERRIDE_ADMITTED
-            && ! ($ticket && $ticket->reentry_allowed !== null ? (bool) $ticket->reentry_allowed : $this->policy($e->event_id) === 'unlimited')) {
-            $this->raise($e, 'multi_device_admission', array_filter([$state->last_checkin_id]), array_filter([$state->last_device_id]));
+        $reentryFree = $ticket && $ticket->reentry_allowed !== null ? (bool) $ticket->reentry_allowed : $this->policy($e->event_id) === 'unlimited';
+        if ($e->result_code === ResultCode::OVERRIDE_ADMITTED || $reentryFree) {
+            return;
+        }
+        if ($isNewest) {
+            if ($state->state === 'inside' && $state->admit_count > 0) {
+                $this->raise($e, 'multi_device_admission', array_filter([$state->last_checkin_id]), array_filter([$state->last_device_id]));
+            }
+
+            return;
+        }
+        // A late upload (offline phone): judge it by the scans around its own time, not by the current state,
+        // so "admit 10:00, exit 10:05, admit 10:10" arriving out of order raises nothing.
+        $around = fn (string $op, string $dir) => DB::table('checkin_events')->where('ticket_id', $e->ticket_id)->where('id', '!=', $e->id)
+            ->whereIn('result_code', [...ResultCode::ADMITTING, ResultCode::EXIT_OK])
+            ->where('device_scanned_at', $op, $e->device_scanned_at)->orderBy('device_scanned_at', $dir)->first(['id', 'result_code', 'device_id']);
+        foreach ([$around('<', 'desc'), $around('>', 'asc')] as $other) {
+            if ($other && in_array($other->result_code, ResultCode::ADMITTING, true)) {
+                $this->raise($e, 'multi_device_admission', [$other->id], [$other->device_id]);
+
+                return;
+            }
         }
     }
 
@@ -116,6 +139,9 @@ class AdmissionProjector
     {
         $admits = in_array($e->result_code, ResultCode::ADMITTING, true);
         $state = DB::table('ticket_admissions')->where('ticket_id', $e->ticket_id)->first();
+        if (! $state && ! $admits) {
+            return;
+        }
         if (! $state) {
             DB::table('ticket_admissions')->insert([
                 'ticket_id' => $e->ticket_id, 'event_id' => $e->event_id, 'state' => $admits ? 'inside' : 'outside',

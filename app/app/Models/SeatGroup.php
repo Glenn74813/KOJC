@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Syncable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class SeatGroup extends Model
 {
@@ -53,13 +54,23 @@ class SeatGroup extends Model
      * so tickets are spread evenly over them (round-robin on the allocation counter) instead
      * of sending everyone to the primary gate. People who register together share one gate.
      */
-    public function ticketGate(?string $registrationId = null, ?string $excludeTicketId = null, ?int $slot = null): ?EventGate
+    /**
+     * The gates that may be printed on this zone's tickets, primary first: the zone's own open entry gates.
+     * Temporary (emergency) access is never printed.
+     *
+     * @return Collection<int, EventGate>
+     */
+    public function printableGates()
     {
-        // The zone's own open entry gates; temporary (emergency) access is never printed on a ticket.
-        $gates = $this->activeAccess()->whereNull('effective_until')->with('gate')->get()
+        return $this->activeAccess()->whereNull('effective_until')->with('gate')->get()
             ->filter(fn ($a) => $a->gate && $a->gate->status === 'active' && in_array($a->gate->gate_type, ['entry', 'entry_exit'], true))
             ->sortBy(fn ($a) => [$a->is_primary ? 0 : 1, $a->gate->sort_order, $a->gate->gate_code])
             ->pluck('gate')->unique('id')->values();
+    }
+
+    public function ticketGate(?string $registrationId = null, ?string $excludeTicketId = null, ?int $slot = null): ?EventGate
+    {
+        $gates = $this->printableGates();
         if ($gates->isEmpty()) {
             return null;
         }

@@ -89,7 +89,9 @@ class IngestCheckins
         $known = Event::whereIn('id', array_keys($eventIds))->pluck('id')->flip();
         $assigned = ScannerDeviceAssignment::where('device_id', $device->id)
             ->whereIn('event_id', array_keys($eventIds))->pluck('event_id')->flip();
-        // A scanned ticket must belong to the scan's event.
+        // A scanned ticket may not change another event's admissions. A ticket this server does not know yet
+        // (issued after the last sync, or the phone failed over to a server that is behind) is kept: the phone
+        // verified its signed QR, and rejecting would make the phone drop a real admission.
         $ticketEvents = DB::table('tickets')->whereIn('id', array_filter(array_column($rows, 'ticket_id')))->pluck('event_id', 'id');
         // An override must name a user who may approve overrides.
         $approvers = $this->approvers(array_filter(array_column($rows, 'override_by')));
@@ -97,7 +99,8 @@ class IngestCheckins
             $reason = match (true) {
                 ! isset($known[$row['event_id']]) => 'unknown event',
                 ! isset($assigned[$row['event_id']]) => 'device is not assigned to this event',
-                $row['ticket_id'] !== null && ($ticketEvents[$row['ticket_id']] ?? null) !== $row['event_id'] => 'ticket is not in this event',
+                $row['ticket_id'] !== null && isset($ticketEvents[$row['ticket_id']]) && $ticketEvents[$row['ticket_id']] !== $row['event_id']
+                    && ($row['admitted'] || $row['result_code'] === ResultCode::EXIT_OK) => 'ticket is not in this event',
                 $row['override_by'] !== null && ! isset($approvers[$row['override_by']]) => 'override_by may not approve overrides',
                 default => null,
             };

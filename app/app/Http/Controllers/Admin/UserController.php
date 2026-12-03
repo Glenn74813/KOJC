@@ -9,6 +9,7 @@ use App\Services\AuditLogger;
 use App\Support\Permissions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 class UserController extends Controller
@@ -43,8 +44,22 @@ class UserController extends Controller
         if (! empty($data['password'])) {
             $fields['password'] = $data['password'];
         }
+        // Never leave the system without an active Super Admin (only they manage users, roles and settings).
+        $staysSuper = in_array(Permissions::SUPER_ADMIN, $data['roles'] ?? [], true) && ($fields['status'] ?? $user->status) === 'active';
+        if ($user->hasRole(Permissions::SUPER_ADMIN) && $user->status === 'active' && ! $staysSuper
+            && User::role(Permissions::SUPER_ADMIN)->where('status', 'active')->count() === 1) {
+            return back()->withErrors(['roles' => 'This is the only active Super Admin. Give another user the Super Admin role first.']);
+        }
+        if ($user->is($request->user()) && ($fields['status'] ?? 'active') !== 'active') {
+            return back()->withErrors(['status' => 'You cannot disable your own account.']);
+        }
+        $signOut = ($fields['status'] ?? $user->status) !== 'active' || ! empty($fields['password']);
         $oldRoles = $user->getRoleNames()->all();
         $audit->update($user, $fields, 'user.updated');
+        if ($signOut) {
+            // "remember me" cookies stop working (open sessions are ended by EnsureUserIsActive / the new password)
+            $user->forceFill(['remember_token' => Str::random(60)])->saveQuietly();
+        }
         $this->applyRolesAndPin($user, $data);
         if ($oldRoles != ($data['roles'] ?? [])) {
             $audit->log('user.roles_changed', $user, ['roles' => $oldRoles], ['roles' => $data['roles'] ?? []]);

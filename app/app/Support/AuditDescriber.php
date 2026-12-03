@@ -50,13 +50,14 @@ final class AuditDescriber
         'to_seat_group_id' => 'SeatGroup',
         'assigned_gate_id' => 'EventGate',
         'event_gate_id' => 'EventGate',
-        'gate_id' => 'Gate',
+        'gate_id' => 'AnyGate', // the gate list (Gate) or an event's gate (EventGate: device entries)
         'event_id' => 'Event',
         'venue_id' => 'Venue',
         'zone_id' => 'VenueZone',
         'venue_zone_id' => 'VenueZone',
         'user_id' => 'User',
         'override_by' => 'User',
+        'staff_user_id' => 'User',
         'device_id' => 'ScannerDevice',
         'form_template_id' => 'FormTemplate',
     ];
@@ -74,6 +75,7 @@ final class AuditDescriber
         'venue_zone_id' => 'Zone',
         'user_id' => 'User',
         'override_by' => 'Approved by',
+        'staff_user_id' => 'Staff',
         'device_id' => 'Device',
         'form_template_id' => 'Form template',
         'allow_walkin' => 'Walk-ins',
@@ -163,7 +165,16 @@ final class AuditDescriber
         $type = Str::headline($log->subject_type);
         $name = $log->subject_id ? ($this->names[$log->subject_type][$log->subject_id] ?? null) : null;
 
-        return $name !== null ? "{$type} {$name}" : ($log->subject_id ? "{$type} …".substr($log->subject_id, -6).' (deleted)' : $type);
+        if ($name !== null) {
+            return "{$type} {$name}";
+        }
+        if (! $log->subject_id) {
+            return $type;
+        }
+        // Only a type we look up by name can be known to be deleted; other records just show a short id.
+        $short = "{$type} …".substr($log->subject_id, -6);
+
+        return isset(self::MODELS[$log->subject_type]) ? "{$short} (deleted)" : $short;
     }
 
     /** @return list<array{label: string, from: ?string, to: ?string}> */
@@ -193,7 +204,10 @@ final class AuditDescriber
             return $v ? 'Yes' : 'No';
         }
         if (isset(self::ID_FIELDS[$key]) && is_string($v)) {
-            return $this->names[self::ID_FIELDS[$key]][$v] ?? '…'.substr($v, -6).' (deleted)';
+            $type = self::ID_FIELDS[$key];
+            $name = $type === 'AnyGate' ? ($this->names['EventGate'][$v] ?? $this->names['Gate'][$v] ?? null) : ($this->names[$type][$v] ?? null);
+
+            return $name ?? '…'.substr($v, -6).' (deleted)';
         }
         if ($key === 'poster') {
             return 'image uploaded';
@@ -233,6 +247,10 @@ final class AuditDescriber
                     }
                 }
             }
+        }
+        if (isset($ids['AnyGate'])) {
+            $ids['Gate'] = [...($ids['Gate'] ?? []), ...$ids['AnyGate']];
+            $ids['EventGate'] = [...($ids['EventGate'] ?? []), ...$ids['AnyGate']];
         }
         foreach ($ids as $type => $list) {
             if (! isset(self::MODELS[$type])) {

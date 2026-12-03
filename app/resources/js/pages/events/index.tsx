@@ -40,7 +40,7 @@ export default function EventsIndex({ events, venues, statuses, policies, defaul
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.transform(eventPayload);
+        form.transform((d) => eventPayload(d, tz));
         form.post('/events');
     };
 

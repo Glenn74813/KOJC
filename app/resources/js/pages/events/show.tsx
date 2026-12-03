@@ -114,7 +114,7 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
                         className="grid gap-4 md:grid-cols-2"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            form.transform(eventPayload);
+                            form.transform((d) => eventPayload(d, tz));
                             form.put(`/events/${event.id}`, { preserveScroll: true });
                         }}
                     >
@@ -134,7 +134,7 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
                             <td>{fmtDate(s.starts_at, tz)}</td>
                             <td>{fmtDate(s.ends_at, tz)}</td>
                             <td>
-                                {can('events.manage') && (
+                                {can('events.manage') && event.status !== 'archived' && (
                                     <RowActions
                                         onEdit={() => {
                                             setEditingSession(s.id);
@@ -155,12 +155,12 @@ export default function EventShow({ event, venues, statuses, policies, summary, 
                         </tr>
                     ))}
                 </Table>
-                {can('events.manage') && (
+                {can('events.manage') && event.status !== 'archived' && (
                     <form
                         className="ems-form mt-3 grid gap-3 md:grid-cols-4"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            session.transform((d) => ({ ...d, starts_at: fromLocalInput(d.starts_at), ends_at: fromLocalInput(d.ends_at) }));
+                            session.transform((d) => ({ ...d, starts_at: fromLocalInput(d.starts_at, tz), ends_at: fromLocalInput(d.ends_at, tz) }));
                             const done = { preserveScroll: true, onSuccess: () => (session.reset(), setEditingSession(null)) };
                             if (editingSession) session.put(`/events/${event.id}/sessions/${editingSession}`, done);
                             else session.post(`/events/${event.id}/sessions`, done);

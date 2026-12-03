@@ -8,6 +8,7 @@ use App\Models\Event;
 use App\Models\Registration;
 use App\Services\AuditLogger;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ManageRegistration
 {
@@ -19,6 +20,9 @@ class ManageRegistration
 
     public function reject(Registration $registration, string $reason): void
     {
+        if (! in_array($registration->status, ['pending', 'waitlisted'], true)) {
+            throw ValidationException::withMessages(['reason' => "This registration is already {$registration->status}. Use Cancel to withdraw its tickets."]);
+        }
         $registration->update(['status' => 'rejected', 'rejected_reason' => $reason, 'waitlist_position' => null]);
         $this->audit->log('registration.rejected', $registration, [], [], $reason);
     }
@@ -44,14 +48,23 @@ class ManageRegistration
     public function promoteWaitlist(Event $event): int
     {
         $promoted = 0;
+        $full = []; // zones where someone earlier in the queue did not fit: later ones for that zone keep waiting
         $waiting = Registration::where('event_id', $event->id)->where('status', 'waitlisted')->orderBy('waitlist_position')->get();
         foreach ($waiting as $registration) {
+            $zone = $registration->seat_group_id ?? 'default';
+            if (isset($full[$zone])) {
+                continue;
+            }
             try {
                 if ($this->approve->handle($registration) !== 'approved') {
-                    break;
+                    $full[$zone] = true;
+
+                    continue;
                 }
-            } catch (CapacityExceeded) {
-                break;
+            } catch (CapacityExceeded|\RuntimeException) {
+                $full[$zone] = true;
+
+                continue;
             }
             $promoted++;
         }

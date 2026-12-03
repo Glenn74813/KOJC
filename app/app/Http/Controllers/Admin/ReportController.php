@@ -74,8 +74,9 @@ class ReportController extends Controller
     private function auditCsv($out, Event $event): void
     {
         Csv::put($out, ['time', 'action', 'user', 'device', 'subject', 'subject_id', 'reason', 'old', 'new', 'origin', 'ip']);
-        AuditLog::where('event_id', $event->id)->orWhereNull('event_id')->with('user:id,name')->orderBy('created_at')
-            ->chunk(2000, function ($rows) use ($out) {
+        // Paged by id (ULIDs, in time order): paging by created_at repeats or skips rows written in the same second.
+        AuditLog::where(fn ($q) => $q->where('event_id', $event->id)->orWhereNull('event_id'))->with('user:id,name')
+            ->chunkById(2000, function ($rows) use ($out) {
                 foreach ($rows as $r) {
                     Csv::put($out, [$r->created_at, $r->action, $r->user?->name, $r->device_id, $r->subject_type, $r->subject_id, $r->reason,
                         json_encode($r->old_values), json_encode($r->new_values), $r->origin, $r->ip]);
@@ -106,11 +107,13 @@ class ReportController extends Controller
             ->leftJoin('scanner_devices as d', 'd.id', '=', 'c.device_id')->leftJoin('users as u', 'u.id', '=', 'c.override_by')
             ->select('c.id', 'c.device_scanned_at', 'c.received_at', 'c.result_code', 'c.admitted', 'c.input_method', 'c.direction', 't.short_code',
                 's.name as seat_group', 'ag.gate_code as assigned_gate', 'sg.gate_code as scanned_gate', 'd.name as device', 'u.name as override_by', 'c.override_reason')
-            ->orderBy('c.device_scanned_at')->chunk(5000, function ($rows) use ($out) {
+            // Paged by scan id (ULIDs made on the phone at scan time, so in scan order): paging by time repeated or
+            // skipped rows when an offline phone uploaded older scans during the export.
+            ->chunkById(5000, function ($rows) use ($out) {
                 foreach ($rows as $r) {
                     Csv::put($out, (array) $r);
                 }
-            }, 'c.device_scanned_at');
+            }, 'c.id', 'id');
     }
 
     private function exceptionsCsv($out, Event $event): void

@@ -18,11 +18,16 @@ use Illuminate\Support\Facades\DB;
  */
 class TicketFeed
 {
+    /** Longest a transaction writing ticket changes is expected to stay open. */
+    public const SETTLE_SECONDS = 120;
+
     public const COLUMNS = ['id', 'short_code', 'seat_group_id', 'ticket_type_id', 'status', 'credential_version', 'name', 'masked_phone', 'phone_hash', 'is_walkin', 'seat'];
 
     /** Full download, keyset-paginated by ticket id. */
     public function page(Event $event, ?string $after, int $limit): array
     {
+        // Read before the rows, so a change saved in between is fetched again by the deltas, not lost.
+        $maxSeq = $this->settledSeq($event);
         $rows = $this->baseQuery($event)
             ->when($after, fn ($q) => $q->where('t.id', '>', $after))
             ->orderBy('t.id')
@@ -33,7 +38,7 @@ class TicketFeed
             'rows' => $rows->map(fn ($r) => $this->row($event, $r))->all(),
             'next_cursor' => $rows->count() === $limit ? $rows->last()->id : null,
             // The delta cursor to continue from after this full download.
-            'max_seq' => (int) DB::table('ticket_status_changes')->where('event_id', $event->id)->max('seq'),
+            'max_seq' => $maxSeq,
             'columns' => self::COLUMNS,
         ];
     }
@@ -43,17 +48,40 @@ class TicketFeed
     {
         $changes = DB::table('ticket_status_changes')
             ->where('event_id', $event->id)->where('seq', '>', $sinceSeq)
-            ->orderBy('seq')->limit($limit)->get(['seq', 'ticket_id']);
+            ->orderBy('seq')->limit($limit)->get(['seq', 'ticket_id', 'changed_at']);
 
         $ids = $changes->pluck('ticket_id')->unique()->values();
         $rows = $ids->isEmpty() ? collect() : $this->baseQuery($event)->whereIn('t.id', $ids)->get();
 
+        // Sequence numbers are taken when a change is written, not when its transaction commits, so a change with a
+        // lower number can still appear after a higher one was sent. The cursor only moves past changes older than
+        // SETTLE_SECONDS; newer ones are sent again next time (rows are the ticket's current state, so repeats are harmless).
+        $settled = now()->subSeconds(self::SETTLE_SECONDS);
+        $cursor = $sinceSeq;
+        foreach ($changes as $c) {
+            if (Carbon::parse($c->changed_at)->greaterThan($settled)) {
+                break;
+            }
+            $cursor = (int) $c->seq;
+        }
+
         return [
             'rows' => $rows->map(fn ($r) => $this->row($event, $r))->all(),
-            'max_seq' => (int) ($changes->last()->seq ?? $sinceSeq),
-            'has_more' => $changes->count() === $limit,
+            'max_seq' => $cursor,
+            'has_more' => $changes->count() === $limit && $cursor > $sinceSeq,
             'columns' => self::COLUMNS,
         ];
+    }
+
+    /** Highest delta sequence a phone may continue from: just before the oldest change of the last SETTLE_SECONDS. */
+    private function settledSeq(Event $event): int
+    {
+        $recent = DB::table('ticket_status_changes')->where('event_id', $event->id)
+            ->where('changed_at', '>', now()->subSeconds(self::SETTLE_SECONDS))->min('seq');
+
+        return $recent !== null
+            ? (int) $recent - 1
+            : (int) DB::table('ticket_status_changes')->where('event_id', $event->id)->max('seq');
     }
 
     /** Admission state from other devices (so a phone knows who is already inside). */
@@ -61,6 +89,7 @@ class TicketFeed
     {
         $rows = DB::table('ticket_admissions')
             ->where('event_id', $event->id)
+            ->where('admit_count', '>', 0) // an exit scan alone is not an admission
             ->when($since, fn ($q) => $q->where('updated_at', '>=', Carbon::parse($since)->subSeconds(2)))
             ->orderBy('updated_at')
             ->limit(20000)

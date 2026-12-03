@@ -90,11 +90,18 @@ class SeatController extends Controller
     public function update(Request $request, VenueSeat $seat)
     {
         $this->guard($request);
+        // Labels are printed on tickets and searched in capitals: one label, one seat, in the whole venue.
+        $request->merge(['label' => strtoupper(trim((string) $request->input('label')))]);
         $data = $request->validate([
-            'label' => ['required', 'string', 'max:40'],
+            'label' => ['required', 'string', 'max:40', Rule::unique('venue_seats', 'label')
+                ->where(fn ($q) => $q->whereIn('venue_zone_id', VenueZone::where('venue_id', $seat->zone->venue_id)->select('id')))
+                ->ignore($seat->id)],
             'status' => ['required', Rule::in(['available', 'blocked'])],
             'block_reason' => ['nullable', 'required_if:status,blocked', 'string', 'max:255'],
-        ], ['block_reason.required_if' => 'Say why the seat is blocked (e.g. broken chair).']);
+        ], [
+            'block_reason.required_if' => 'Say why the seat is blocked (e.g. broken chair).',
+            'label.unique' => 'Another seat in this venue already has that label.',
+        ]);
         if ($data['status'] === 'blocked' && ($held = VenueSeats::holders([$seat->id])[$seat->id] ?? null)) {
             return back()->with('error', "Seat {$seat->label} is on a ticket (".implode(', ', $held).'). Move that ticket to another seat or zone first.');
         }

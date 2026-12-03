@@ -29,9 +29,11 @@ interface PinLockout {
 }
 
 export class PinLockedError extends Error {
-  constructor(public readonly waitMs: number) {
+  readonly waitMs: number
+  constructor(waitMs: number) {
     super(`Too many wrong PINs. Overrides are locked for ${Math.ceil(waitMs / 60_000)} min.`)
     this.name = 'PinLockedError'
+    this.waitMs = waitMs
   }
 }
 

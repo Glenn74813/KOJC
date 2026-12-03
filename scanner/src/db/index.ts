@@ -75,6 +75,8 @@ export const META = {
   ticketGen: 'ticketGen',
   fullDownloadDone: 'fullDownloadDone',
   admissionsCursor: 'admissionsCursor',
+  /** "server URL|event id" the ticket list and the delta/admission cursors belong to */
+  cursorScope: 'cursorScope',
   lastSyncAt: 'lastSyncAt',
   lastUploadAt: 'lastUploadAt',
   lastHeartbeatAt: 'lastHeartbeatAt',

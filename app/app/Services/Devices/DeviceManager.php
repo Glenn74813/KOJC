@@ -144,8 +144,12 @@ class DeviceManager
     public function rotate(ScannerDevice $device, DeviceCredential $current): array
     {
         return DB::transaction(function () use ($device, $current) {
+            // The old credential stays valid until the phone first uses the new one (AuthenticateDevice revokes it
+            // then): if this response is lost on bad Wi-Fi, the phone keeps working and simply asks again. A new
+            // credential from an earlier, lost answer is never used, so it is withdrawn now.
+            DeviceCredential::where('rotated_from_id', $current->id)->whereNull('revoked_at')
+                ->update(['revoked_at' => now(), 'revoke_reason' => 'rotation retried']);
             [$plain, $credential] = $this->issueCredential($device, $current->event_id, $current->gate_id, $current->id);
-            $current->update(['revoked_at' => now(), 'revoke_reason' => 'rotated']);
             $device->update(['rotation_requested_at' => null]);
             $this->audit->log('device.credential_rotated', $device, [], ['credential_id' => $credential->id], null, $current->event_id, $device->id);
 

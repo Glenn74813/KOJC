@@ -32,10 +32,31 @@ export function toLocalInput(value: string | null | undefined, tz = 'Asia/Manila
     return `${get('year')}-${get('month')}-${get('day')}T${get('hour') === '24' ? '00' : get('hour')}:${get('minute')}`;
 }
 
-/** Convert a datetime-local value entered in Manila time to an ISO string with offset. */
-export function fromLocalInput(value: string): string | null {
+/** Milliseconds the timezone is ahead of UTC at that instant. */
+function tzOffsetMs(utcMs: number, tz: string): number {
+    const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        second: 'numeric',
+    }).formatToParts(new Date(utcMs));
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+    return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - Math.floor(utcMs / 1000) * 1000;
+}
+
+/** Convert a datetime-local value entered in the display timezone (the same one toLocalInput used) to a UTC ISO string. */
+export function fromLocalInput(value: string, tz = 'Asia/Manila'): string | null {
     if (!value) return null;
-    return `${value}:00+08:00`;
+    const m = value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (!m) return null;
+    const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    let utc = wall - tzOffsetMs(wall, tz);
+    utc = wall - tzOffsetMs(utc, tz); // second pass: right offset around daylight-saving changes
+    return new Date(utc).toISOString();
 }
 
 export function n(value: number | string | null | undefined): string {

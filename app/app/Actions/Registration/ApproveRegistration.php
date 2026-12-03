@@ -38,6 +38,11 @@ class ApproveRegistration
 
         try {
             $issued = DB::transaction(function () use ($registration, $type, $seatGroup) {
+                // Another request (double click, second admin, waitlist promotion) may have approved it meanwhile.
+                $current = Registration::whereKey($registration->id)->lockForUpdate()->value('status');
+                if (! in_array($current, ['pending', 'waitlisted'], true)) {
+                    return null;
+                }
                 $issued = [];
                 foreach ($registration->attendees as $attendee) {
                     if ($attendee->tickets()->where('status', 'active')->exists()) {
@@ -54,6 +59,9 @@ class ApproveRegistration
 
                 return $issued;
             });
+            if ($issued === null) {
+                return $registration->refresh()->status;
+            }
         } catch (CapacityExceeded) {
             if ($registration->form?->waitlist_enabled ?? true) {
                 if ($registration->status !== 'waitlisted') {

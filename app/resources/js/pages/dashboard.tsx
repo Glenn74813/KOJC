@@ -10,10 +10,11 @@ interface Row {
     status: string;
     starts_at: string;
     approved_capacity: number;
-    tickets: number;
-    inside: number;
-    pending: number;
-    open_conflicts: number;
+    // only for users with dashboard.view
+    tickets?: number;
+    inside?: number;
+    pending?: number;
+    open_conflicts?: number;
 }
 
 export default function Dashboard({ events }: { events: Row[] }) {
@@ -21,7 +22,10 @@ export default function Dashboard({ events }: { events: Row[] }) {
     const can = useCan();
     return (
         <PageShell title="Dashboard" breadcrumbs={[{ title: 'Dashboard', href: '/dashboard' }]}>
-            {events.length === 0 && (
+            {events.length === 0 && !can('events.view') && (
+                <p className="text-muted-foreground">Welcome. Your role has no event pages; use the menu on the left.</p>
+            )}
+            {events.length === 0 && can('events.view') && (
                 <p className="text-muted-foreground">
                     No events yet.{' '}
                     {can('events.manage') && (
@@ -41,26 +45,28 @@ export default function Dashboard({ events }: { events: Row[] }) {
                             </div>
                             <StatusBadge status={e.status} />
                         </div>
-                        <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Active tickets</dt>
-                                <dd className="font-semibold tabular-nums">
-                                    {n(e.tickets)} / {n(e.approved_capacity)}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Inside now</dt>
-                                <dd className="font-semibold tabular-nums">{n(e.inside)}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Pending approval</dt>
-                                <dd className="font-semibold tabular-nums">{n(e.pending)}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground text-xs">Open conflicts</dt>
-                                <dd className={e.open_conflicts ? 'font-semibold text-red-600' : 'font-semibold'}>{n(e.open_conflicts)}</dd>
-                            </div>
-                        </dl>
+                        {e.tickets !== undefined && (
+                            <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Active tickets</dt>
+                                    <dd className="font-semibold tabular-nums">
+                                        {n(e.tickets ?? 0)} / {n(e.approved_capacity)}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Inside now</dt>
+                                    <dd className="font-semibold tabular-nums">{n(e.inside ?? 0)}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Pending approval</dt>
+                                    <dd className="font-semibold tabular-nums">{n(e.pending ?? 0)}</dd>
+                                </div>
+                                <div>
+                                    <dt className="text-muted-foreground text-xs">Open conflicts</dt>
+                                    <dd className={e.open_conflicts ? 'font-semibold text-red-600' : 'font-semibold'}>{n(e.open_conflicts ?? 0)}</dd>
+                                </div>
+                            </dl>
+                        )}
                     </Link>
                 ))}
             </div>

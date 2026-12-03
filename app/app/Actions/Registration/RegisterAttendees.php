@@ -43,7 +43,9 @@ class RegisterAttendees
             throw ValidationException::withMessages(['leader.phone' => 'This mobile number is already registered for this event.']);
         }
 
-        $registration = DB::transaction(function () use ($event, $form, $data, $channel, $ip, $importBatchId, $seatGroup) {
+        // Creating and auto-approving succeed or fail together: when approval refuses (zone full and no waitlist,
+        // no zone on), no half-made "pending" registration is left behind to block the number from trying again.
+        return DB::transaction(function () use ($event, $form, $data, $channel, $ip, $importBatchId, $seatGroup, $autoApprove, $ticketType) {
             $members = $data['members'] ?? [];
             $registration = Registration::create([
                 'event_id' => $event->id,
@@ -65,14 +67,12 @@ class RegisterAttendees
             }
             $registration->update(['leader_attendee_id' => $leader->id]);
 
-            return $registration;
+            if ($autoApprove || ! ($form?->requires_approval ?? false)) {
+                $this->approve->handle($registration, $ticketType, $seatGroup);
+            }
+
+            return $registration->refresh();
         });
-
-        if ($autoApprove || ! ($form?->requires_approval ?? false)) {
-            $this->approve->handle($registration, $ticketType, $seatGroup);
-        }
-
-        return $registration->refresh();
     }
 
     private function createAttendee(Event $event, Registration $registration, array $p): Attendee

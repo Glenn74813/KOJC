@@ -126,6 +126,23 @@ describe('durable queue', () => {
 })
 
 describe('sync after reconnect', () => {
+  it('starts the ticket list over after switching to the backup server', async () => {
+    const { rt, server } = await enrolledRuntime('sync-failover')
+    server.state.changes.push({ seq: 90, row: wireRow(1) })
+    await rt.engine.syncNow()
+    expect(await getMeta(META.deltaSeq, 0, rt.db)).toBe(90)
+
+    // The backup's sequence numbers are its own: keeping 90 would hide its first 90 changes.
+    await rt.updateServers({ backupServerUrl: 'http://backup.local:8100', useBackup: true })
+    const before = server.state.requests.filter((r) => r.path.startsWith('/api/device/v1/tickets?')).length
+    await rt.engine.checkCursorScope()
+    expect(await getMeta(META.fullDownloadDone, true, rt.db)).toBe(false)
+    expect(await getMeta(META.deltaSeq, -1, rt.db)).toBe(0)
+    await rt.engine.syncNow() // full download from the backup; the cursor now comes from its own numbers
+    expect(server.state.requests.filter((r) => r.path.startsWith('/api/device/v1/tickets?')).length).toBe(before + 1)
+    expect(await getMeta(META.fullDownloadDone, false, rt.db)).toBe(true)
+  })
+
   it('a cancellation delivered via ticket-changes makes the next scan DENIED_STATUS', async () => {
     const { rt, server } = await enrolledRuntime('sync-cancel')
     server.state.down = true

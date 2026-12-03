@@ -228,8 +228,35 @@ class SyncBundle
         foreach (DB::table('seat_groups')->where('event_id', $manifest['event_id'])->pluck('id') as $sg) {
             $this->capacity->reconcile($sg);
         }
+        $this->mergeDuplicateConflicts($manifest['event_id']);
 
         return ['event_id' => $manifest['event_id'], 'counts' => $counts];
+    }
+
+    /**
+     * Both servers raise their own conflict for the same incident when they see each other's check-ins, and sync
+     * then copies each one across. Keep one open conflict per ticket and type: the lowest id, the same choice on
+     * both servers, with the others' check-ins and devices merged in. The duplicates are dismissed, and that
+     * dismissal syncs back, so both sides converge.
+     */
+    private function mergeDuplicateConflicts(string $eventId): void
+    {
+        $dupes = DB::table('admission_conflicts')->where('event_id', $eventId)->where('status', 'open')
+            ->groupBy('ticket_id', 'type')->havingRaw('COUNT(*) > 1')->get(['ticket_id', 'type']);
+        foreach ($dupes as $d) {
+            $all = DB::table('admission_conflicts')->where('event_id', $eventId)->where('ticket_id', $d->ticket_id)
+                ->where('type', $d->type)->where('status', 'open')->orderBy('id')->get();
+            $keep = $all->first();
+            $merge = fn (string $col) => array_values(array_unique(array_merge(
+                ...$all->map(fn ($c) => json_decode($c->{$col}, true) ?: [])->all())));
+            $now = now()->format('Y-m-d H:i:s.v');
+            DB::table('admission_conflicts')->where('id', $keep->id)->update([
+                'checkin_ids' => json_encode($merge('checkin_ids')), 'device_ids' => json_encode($merge('device_ids')), 'updated_at' => $now,
+            ]);
+            DB::table('admission_conflicts')->whereIn('id', $all->slice(1)->pluck('id'))->update([
+                'status' => 'dismissed', 'notes' => "Same incident as conflict {$keep->id} (raised on both servers).", 'updated_at' => $now,
+            ]);
+        }
     }
 
     /** Pass 1: checksum + signature over the whole file before anything is written. */

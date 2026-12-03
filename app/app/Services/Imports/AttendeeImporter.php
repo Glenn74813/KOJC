@@ -32,7 +32,7 @@ class AttendeeImporter
     {
         $batch->update(['status' => 'validating']);
         $event = $batch->event;
-        $seatGroups = SeatGroup::where('event_id', $event->id)->pluck('id', 'code')->mapWithKeys(fn ($id, $code) => [strtoupper($code) => $id]);
+        $seatGroups = SeatGroup::where('event_id', $event->id)->where('status', 'active')->pluck('id', 'code')->mapWithKeys(fn ($id, $code) => [strtoupper($code) => $id]);
         $existing = Attendee::where('event_id', $event->id)->whereNotNull('phone_bidx')
             ->whereHas('registration', fn ($q) => $q->whereNotIn('status', ['cancelled', 'rejected']))
             ->pluck('phone_bidx')->flip();
@@ -140,7 +140,8 @@ class AttendeeImporter
                 );
                 $committed += 1 + count($rows);
                 $results[] = [$key, $registration->reference_code, $registration->status, ''];
-            } catch (ValidationException|CapacityExceeded $e) {
+            } catch (ValidationException|CapacityExceeded|\RuntimeException $e) {
+                // one group failing (full zone, zone switched off meanwhile) must not stop the rest of the file
                 $results[] = [$key, '', 'failed', $e->getMessage()];
             }
         }
