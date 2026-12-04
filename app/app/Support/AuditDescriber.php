@@ -76,6 +76,8 @@ final class AuditDescriber
         'user_id' => 'User',
         'override_by' => 'Approved by',
         'staff_user_id' => 'Staff',
+        'ip_address' => 'IP address',
+        'remember_me' => 'Remember me',
         'leader_attendee_id' => 'Group ticket holder',
         'device_id' => 'Device',
         'form_template_id' => 'Form template',
@@ -95,6 +97,11 @@ final class AuditDescriber
 
     /** Actions whose generic wording ("Ticket seat group changed") reads poorly. */
     private const ACTIONS = [
+        'auth.login' => 'Signed in',
+        'auth.login_failed' => 'Failed sign-in',
+        'auth.lockout' => 'Locked out after too many failed sign-ins',
+        'auth.logout' => 'Signed out',
+        'auth.password_reset' => 'Reset their password',
         'pii.viewed' => 'Viewed personal details',
         'pii.selfie_viewed' => 'Viewed a registration selfie',
         'ticket.seat_group_changed' => 'Moved ticket to another zone',

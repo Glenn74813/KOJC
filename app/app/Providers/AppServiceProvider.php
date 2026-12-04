@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Listeners\RecordSignInActivity;
 use App\Services\AuditLogger;
 use App\Services\Messaging\LogSmsGateway;
 use App\Services\Messaging\SemaphoreSmsGateway;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
@@ -37,6 +39,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::subscribe(RecordSignInActivity::class); // login trail (audit log, auth.*)
         // Standard sync columns: origin, row_version, synced_at, timestamps.
         Blueprint::macro('syncable', function () {
             /** @var Blueprint $this */
