@@ -17,6 +17,7 @@ class EnsureUserIsActive
     {
         $user = $request->user();
         if ($user && $user->status !== 'active') {
+            $request->attributes->set('signout_reason', 'account disabled'); // shown in the sign-in history
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();

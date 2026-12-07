@@ -3,8 +3,9 @@ import { Field, NativeSelect } from '@/components/ems/field';
 import { RowActions } from '@/components/ems/seating-layout';
 import { Section, StatusBadge, Table } from '@/components/ems/ui';
 import { Button } from '@/components/ui/button';
-import { fmtDate, useTz } from '@/lib/ems';
+import { fmtDate, useCan, useTz } from '@/lib/ems';
 import { router, useForm } from '@inertiajs/react';
+import { History } from 'lucide-react';
 import { useState } from 'react';
 
 interface U {
@@ -20,6 +21,7 @@ interface U {
 
 export default function Users({ users, roles }: { users: U[]; roles: string[] }) {
     const tz = useTz();
+    const can = useCan();
     const [editing, setEditing] = useState<U | null>(null);
     const [open, setOpen] = useState(false);
     const form = useForm({ name: '', email: '', phone: '', status: 'active', roles: [] as string[], password: '', scanner_pin: '' });
@@ -160,7 +162,22 @@ export default function Users({ users, roles }: { users: U[]; roles: string[] })
                                         `Delete ${u.name}? Only accounts that never did anything can be deleted; otherwise set the status to Inactive.`,
                                     ) && router.delete(`/config/users/${u.id}`, { preserveScroll: true })
                                 }
-                            />
+                            >
+                                {can('audit.view') && (
+                                    <Button
+                                        size="icon"
+                                        variant="ghost"
+                                        className="size-8"
+                                        asChild
+                                        title="Sign-in history"
+                                        aria-label="Sign-in history"
+                                    >
+                                        <a href={`/sign-ins?user=${u.id}`}>
+                                            <History className="size-4" />
+                                        </a>
+                                    </Button>
+                                )}
+                            </RowActions>
                         </td>
                     </tr>
                 ))}

@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\RegistrationController;
 use App\Http\Controllers\Admin\RegistrationFormController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SeatController;
+use App\Http\Controllers\Admin\SignInHistoryController;
 use App\Http\Controllers\Admin\SyncController;
 use App\Http\Controllers\Admin\TicketController;
 use App\Http\Controllers\Admin\UserController;
@@ -108,6 +109,8 @@ Route::middleware(['auth'])->group(function () {
     Route::redirect('sync', '/config/sync');
 
     Route::get('audit', [AuditController::class, 'index'])->name('audit.index');
+    Route::get('sign-ins', [SignInHistoryController::class, 'index'])->name('sign-ins.index');
+    Route::get('sign-ins/export', [SignInHistoryController::class, 'export'])->name('sign-ins.export');
 
     Route::delete('devices/{device}', [DeviceController::class, 'destroy'])->name('devices.destroy');
     Route::get('devices/{device}', [DeviceController::class, 'show'])->name('devices.show');

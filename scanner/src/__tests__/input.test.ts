@@ -77,7 +77,9 @@ describe('HID and camera reach the same validate() pipeline', () => {
     const results: { method: InputMethod; code: ResultCode }[] = []
     const pending: Promise<void>[] = []
     const submit = vi.fn((raw: string, method: InputMethod) => {
-      pending.push(validate(raw, method, ctx).then((r) => void results.push({ method, code: r.decision.resultCode })))
+      // stored by scan order: the checks run in parallel and may finish in any order (the QR one verifies a signature)
+      const i = pending.length
+      pending.push(validate(raw, method, ctx).then((r) => void (results[i] = { method, code: r.decision.resultCode })))
     })
     const router = createInputRouter(submit)
     const clock = { t: 0 }

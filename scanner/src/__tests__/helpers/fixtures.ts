@@ -106,7 +106,8 @@ export function signQr(p: {
     eventId: p.eventId ?? EVENT,
     seatGroupId: p.seatGroupId ?? SG_A,
     credentialVersion: p.credentialVersion ?? 1,
-    expiresAt: p.expiresAt ?? Math.floor(NOW / 1000) + 86400,
+    // valid for a day after the fixed test clock or the real one, whichever is later (sync tests run on the real clock)
+    expiresAt: p.expiresAt ?? Math.floor(Math.max(NOW, Date.now()) / 1000) + 86400,
   })
   const sig = ed.sign(msg, key.secret)
   const all = new Uint8Array(msg.length + sig.length)

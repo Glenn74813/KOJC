@@ -57,7 +57,9 @@ class RecordSignInActivity
     public function logout(Logout $e): void
     {
         if ($e->user instanceof User) {
-            $this->record('auth.logout', $e->user);
+            // signed out by the system (e.g. the account was disabled) rather than by the person
+            $reason = request()->attributes->get('signout_reason');
+            $this->record('auth.logout', $e->user, $reason ? ['reason' => "signed out by the system: {$reason}"] : []);
         }
     }
 

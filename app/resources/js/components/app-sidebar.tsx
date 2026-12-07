@@ -10,6 +10,7 @@ import {
     ClipboardList,
     DoorOpen,
     LayoutGrid,
+    LogIn,
     RefreshCw,
     ScrollText,
     Settings2,
@@ -25,6 +26,7 @@ export function AppSidebar() {
         { title: 'Dashboard', url: '/dashboard', icon: LayoutGrid, show: true },
         { title: 'Events', url: '/events', icon: CalendarDays, show: can('events.view') },
         { title: 'Audit log', url: '/audit', icon: ScrollText, show: can('audit.view') },
+        { title: 'Sign-ins', url: '/sign-ins', icon: LogIn, show: can('audit.view') },
     ];
     // Configuration module: everything system-wide.
     const config: (NavItem & { show: boolean })[] = [

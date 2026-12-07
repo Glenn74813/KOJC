@@ -18,10 +18,16 @@ function wireRow(i: number, over: Partial<{ status: string; cred: number; code: 
   return [tid(i), over.code ?? `C${String(i).padStart(9, '0')}`, over.sg ?? SG_A, TT, over.status ?? 'active', over.cred ?? 1, `Attendee ${i}`, '0917***0000', null, false]
 }
 
+/** The fixture config moved to the real clock (these tests sync for real): event on now, lease valid. */
 function liveConfig() {
   const c = makeConfig()
-  c.server_time_ms = Date.now()
-  c.device.lease_expires_at = new Date(Date.now() + 3600_000).toISOString()
+  const now = Date.now()
+  c.server_time_ms = now
+  c.device.lease_expires_at = new Date(now + 3600_000).toISOString()
+  if (c.event) {
+    c.event.starts_at = new Date(now - 3600_000).toISOString()
+    c.event.ends_at = new Date(now + 8 * 3600_000).toISOString()
+  }
   return c
 }
 

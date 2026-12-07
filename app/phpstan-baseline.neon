@@ -187,12 +187,6 @@ parameters:
 			path: app/Actions/Tickets/TicketTransfers.php
 
 		-
-			message: '#^Relation ''user'' is not found in App\\Models\\AuditLog model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
-			path: app/Http/Controllers/Admin/AuditController.php
-
-		-
 			message: '#^Access to an undefined property App\\Models\\DeviceEnrollmentToken\:\:\$gate\.$#'
 			identifier: property.notFound
 			count: 1
@@ -469,12 +463,6 @@ parameters:
 			path: app/Http/Controllers/Admin/RegistrationFormController.php
 
 		-
-			message: '#^Access to an undefined property App\\Models\\AuditLog\:\:\$user\.$#'
-			identifier: property.notFound
-			count: 1
-			path: app/Http/Controllers/Admin/ReportController.php
-
-		-
 			message: '#^Relation ''assignments'' is not found in App\\Models\\ScannerDevice model\.$#'
 			identifier: larastan.relationExistence
 			count: 1
@@ -484,12 +472,6 @@ parameters:
 			message: '#^Relation ''currentAssignment'' is not found in App\\Models\\ScannerDevice model\.$#'
 			identifier: larastan.relationExistence
 			count: 2
-			path: app/Http/Controllers/Admin/ReportController.php
-
-		-
-			message: '#^Relation ''user'' is not found in App\\Models\\AuditLog model\.$#'
-			identifier: larastan.relationExistence
-			count: 1
 			path: app/Http/Controllers/Admin/ReportController.php
 
 		-
